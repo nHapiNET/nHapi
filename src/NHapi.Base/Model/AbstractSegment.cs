@@ -185,7 +185,7 @@ namespace NHapi.Base.Model
             if (number < 1 || number > items.Count)
             {
                 throw new HL7Exception(
-                    $"Can't retrieve optionality of field {number} from segment {GetType().FullName} - there are only {items[number - 1].Fields.Count} fields.",
+                    $"Can't retrieve optionality of field {number} from segment {GetType().FullName} - there are only {items.Count} fields.",
                     ErrorCode.APPLICATION_INTERNAL_ERROR);
             }
 
@@ -213,7 +213,7 @@ namespace NHapi.Base.Model
             if (number < 1 || number > items.Count)
             {
                 throw new HL7Exception(
-                    $"Can't retrieve max length of field {number} from segment {GetType().FullName} - there are only {items[number - 1].Fields.Count} fields.",
+                    $"Can't retrieve max length of field {number} from segment {GetType().FullName} - there are only {items.Count} fields.",
                     ErrorCode.APPLICATION_INTERNAL_ERROR);
             }
 
@@ -239,7 +239,7 @@ namespace NHapi.Base.Model
             if (number < 1 || number > items.Count)
             {
                 throw new HL7Exception(
-                    $"Can't retrieve cardinality of field {number} from segment {GetType().FullName} - there are only {items[number - 1].Fields.Count} fields.",
+                    $"Can't retrieve cardinality of field {number} from segment {GetType().FullName} - there are only {items.Count} fields.",
                     ErrorCode.APPLICATION_INTERNAL_ERROR);
             }
 
