@@ -26,8 +26,8 @@ public class EHC_E01_DIAGNOSIS : AbstractGroup {
 	///</summary>
 	public EHC_E01_DIAGNOSIS(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(DG1), true, false);
-	      this.add(typeof(NTE), false, true);
+	      this.Add(typeof(DG1), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_DIAGNOSIS - this is probably a bug in the source code generator.", e);
 	   }

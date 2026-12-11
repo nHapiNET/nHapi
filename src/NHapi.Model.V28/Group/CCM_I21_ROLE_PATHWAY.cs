@@ -27,8 +27,8 @@ public class CCM_I21_ROLE_PATHWAY : AbstractGroup {
 	///</summary>
 	public CCM_I21_ROLE_PATHWAY(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(ROL), true, false);
-	      this.add(typeof(PRD), true, false);
+	      this.Add(typeof(ROL), true, false, true);
+	      this.Add(typeof(PRD), true, false, true);
 	      this.add(typeof(VAR), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating CCM_I21_ROLE_PATHWAY - this is probably a bug in the source code generator.", e);
