@@ -69,6 +69,11 @@ namespace NHapi.Base.Model.Primitive
     /// <author>Neal Acharya.</author>
     public class CommonTM
     {
+        /// <summary>
+        /// The value of <see cref="GMTOffset"/> when no GMT offset has been set.
+        /// </summary>
+        public const int GMTOffsetNotSetValue = -99;
+
         private static readonly IHapiLog Log;
 
         private string valueRenamed;
@@ -90,7 +95,7 @@ namespace NHapi.Base.Model.Primitive
             Minute = 0;
             Second = 0;
             FractSecond = 0;
-            GMTOffset = -99;
+            GMTOffset = GMTOffsetNotSetValue;
         }
 
         /// <summary>
@@ -489,7 +494,7 @@ namespace NHapi.Base.Model.Primitive
         public virtual float FractSecond { get; private set; }
 
         /// <summary>
-        /// Returns the GMT offset value as an integer, -99 if not set.
+        /// Returns the GMT offset value as an integer, <see cref="GMTOffsetNotSetValue"/> if not set.
         /// </summary>
         public virtual int GMTOffset { get; private set; }
 
