@@ -56,7 +56,15 @@ Some localisations allow longer FT values, for example large report text in OBX-
 var parser = new PipeParser { ValidationContext = new DefaultValidation(16 * 1024 * 1024) };
 ```
 
-For full control, derive from `ValidationContextImpl` and add your own `RuleBinding` entries. The first argument scopes a rule to an HL7 version, such as `"2.3.1"`, or `"*"` for all versions. You can also set `ValidationContext = null` to skip validation entirely.
+For full control, derive from `ValidationContextImpl` and add your own `RuleBinding` entries. The first argument scopes a rule to an HL7 version, such as `"2.3.1"`, or `"*"` for all versions.
+
+To turn validation off entirely, use `NoValidation`, which has no rules:
+
+```csharp
+var parser = new PipeParser { ValidationContext = new NoValidation() };
+```
+
+A `null` context is also tolerated, but `NoValidation` is the recommended option.
 
 ## Change Log
 
