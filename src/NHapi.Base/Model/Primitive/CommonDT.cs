@@ -343,5 +343,24 @@ namespace NHapi.Base.Model.Primitive
                 throw new DataTypeException("An unexpected exception occurred", e);
             }
         }
+
+        /// <summary>
+        /// Returns the value as a <see cref="DateTime"/> with no time and <see cref="DateTimeKind.Unspecified"/>.
+        /// </summary>
+        /// <remarks>
+        /// Ported from Java HAPI's <c>CommonDT.getValueAsDate()</c>. Unlike HAPI, a missing month or day
+        /// defaults to 1, so <c>2023</c> returns 1 January 2023 and <c>202302</c> returns 1 February 2023.
+        /// </remarks>
+        /// <returns>The date.</returns>
+        /// <exception cref="DataTypeException">If no date value has been set.</exception>
+        public virtual DateTime GetValueAsDate()
+        {
+            if (Year == 0)
+            {
+                throw new DataTypeException("The DT datatype has no value to return as a date.");
+            }
+
+            return new DateTime(Year, Month == 0 ? 1 : Month, Day == 0 ? 1 : Day, 0, 0, 0, DateTimeKind.Unspecified);
+        }
     }
 }
