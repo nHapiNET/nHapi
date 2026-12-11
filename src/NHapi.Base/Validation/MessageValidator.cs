@@ -51,6 +51,7 @@ namespace NHapi.Base.Validation
         }
 
         /// <param name="theContext">context that determines which validation rules apply.
+        /// If <see langword="null"/>, no message or encoding rules are applied.
         /// </param>
         /// <param name="theFailOnErrorFlag">
         /// </param>
@@ -77,6 +78,11 @@ namespace NHapi.Base.Validation
         /// <throws>  HL7Exception if there is at least one error and this validator is set to fail on errors. </throws>
         public virtual bool Validate(IMessage message)
         {
+            if (myContext == null)
+            {
+                return true;
+            }
+
             var t = new Terser(message);
             var rules = myContext.getMessageRules(message.Version, t.Get("MSH-9-1"), t.Get("MSH-9-2"));
 
@@ -125,6 +131,11 @@ namespace NHapi.Base.Validation
         /// <throws>  HL7Exception if there is at least one error and this validator is set to fail on errors. </throws>
         public virtual bool Validate(string message, bool isXML, string version)
         {
+            if (myContext == null)
+            {
+                return true;
+            }
+
             var rules = myContext.getEncodingRules(version, isXML ? "XML" : "ER7");
             ValidationException toThrow = null;
             var result = true;
