@@ -64,8 +64,6 @@ To turn validation off entirely, use `NoValidation`, which has no rules:
 var parser = new PipeParser { ValidationContext = new NoValidation() };
 ```
 
-A `null` context is also tolerated, but `NoValidation` is the recommended option.
-
 ## Change Log
 
 ### nHapi 3.2.0 Announcement
