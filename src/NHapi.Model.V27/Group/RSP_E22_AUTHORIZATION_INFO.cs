@@ -27,8 +27,8 @@ public class RSP_E22_AUTHORIZATION_INFO : AbstractGroup {
 	///</summary>
 	public RSP_E22_AUTHORIZATION_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(IVC), true, false);
-	      this.add(typeof(PSG), true, false);
+	      this.Add(typeof(IVC), true, false, true);
+	      this.Add(typeof(PSG), true, false, true);
 	      this.add(typeof(RSP_E22_PSL_ITEM_INFO), true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating RSP_E22_AUTHORIZATION_INFO - this is probably a bug in the source code generator.", e);

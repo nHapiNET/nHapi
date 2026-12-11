@@ -27,9 +27,9 @@ public class EHC_E01_PROCEDURE : AbstractGroup {
 	///</summary>
 	public EHC_E01_PROCEDURE(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PR1), true, false);
-	      this.add(typeof(NTE), false, true);
-	      this.add(typeof(ROL), false, true);
+	      this.Add(typeof(PR1), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
+	      this.Add(typeof(ROL), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_PROCEDURE - this is probably a bug in the source code generator.", e);
 	   }

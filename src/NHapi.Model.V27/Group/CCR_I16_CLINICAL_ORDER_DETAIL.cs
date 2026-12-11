@@ -29,10 +29,10 @@ public class CCR_I16_CLINICAL_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public CCR_I16_CLINICAL_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(RXO), true, false);
-	      this.add(typeof(ODS), true, false);
-	      this.add(typeof(PR1), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(RXO), true, false, true);
+	      this.Add(typeof(ODS), true, false, true);
+	      this.Add(typeof(PR1), true, false, true);
 	      this.add(typeof(OBX), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating CCR_I16_CLINICAL_ORDER_DETAIL - this is probably a bug in the source code generator.", e);

@@ -51,7 +51,7 @@ public class EHC_E24 : AbstractMessage  {
 	      this.add(typeof(UAC), false, true);
 	      this.add(typeof(MSA), true, false);
 	      this.add(typeof(ERR), false, true);
-	      this.add(typeof(IVC), true, false);
+	      this.Add(typeof(IVC), true, false, true);
 	      this.add(typeof(EHC_E24_PSL_ITEM_INFO), true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E24 - this is probably a bug in the source code generator.", e);
