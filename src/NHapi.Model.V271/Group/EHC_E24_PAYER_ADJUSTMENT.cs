@@ -25,7 +25,7 @@ public class EHC_E24_PAYER_ADJUSTMENT : AbstractGroup {
 	///</summary>
 	public EHC_E24_PAYER_ADJUSTMENT(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(ADJ), true, false);
+	      this.Add(typeof(ADJ), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E24_PAYER_ADJUSTMENT - this is probably a bug in the source code generator.", e);
 	   }

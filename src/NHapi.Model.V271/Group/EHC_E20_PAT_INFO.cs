@@ -29,11 +29,11 @@ public class EHC_E20_PAT_INFO : AbstractGroup {
 	///</summary>
 	public EHC_E20_PAT_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PID), true, false);
-	      this.add(typeof(ACC), false, true);
+	      this.Add(typeof(PID), true, false, true);
+	      this.Add(typeof(ACC), false, true, true);
 	      this.add(typeof(EHC_E20_INSURANCE), true, true);
 	      this.add(typeof(EHC_E20_DIAGNOSIS), false, true);
-	      this.add(typeof(OBX), false, true);
+	      this.Add(typeof(OBX), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E20_PAT_INFO - this is probably a bug in the source code generator.", e);
 	   }
