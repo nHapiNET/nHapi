@@ -30,8 +30,8 @@ public class OSR_Q06_ORDER : AbstractGroup {
 	public OSR_Q06_ORDER(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
 	      this.add(typeof(ORC), true, false);
-	      this.add(typeof(OBR), false, false);
-	      this.add(typeof(Hxx), true, false);
+	      this.Add(typeof(OBR), false, false, true);
+	      this.Add(typeof(Hxx), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(CTI), false, true);
 	   } catch(HL7Exception e) {
