@@ -270,6 +270,92 @@
             Assert.That(actual, Is.EqualTo(wireText));
         }
 
+        // Option off (default): escape sequences in a value are passed through, so escaped
+        // escape sequences become live ones.
+        [TestCase(false, "\\E\\X41\\E\\", "\\X41\\", "\\X41\\")]
+        [TestCase(false, "\\E\\.br\\E\\", "\\.br\\", "\\.br\\")]
+        [TestCase(false, "\\X41\\", "\\X41\\", "\\X41\\")]
+        [TestCase(false, "C:\\E\\Temp\\E\\notes.txt", "C:\\Temp\\notes.txt", "C:\\E\\Temp\\E\\notes.txt")]
+        [TestCase(false, "C:\\E\\Xrays\\E\\scan.dcm", "C:\\Xrays\\scan.dcm", "C:\\Xrays\\scan.dcm")]
+
+        // Option on: every escape character is escaped, so values are literal text.
+        [TestCase(true, "\\E\\X41\\E\\", "\\X41\\", "\\E\\X41\\E\\")]
+        [TestCase(true, "\\E\\.br\\E\\", "\\.br\\", "\\E\\.br\\E\\")]
+        [TestCase(true, "\\X41\\", "\\X41\\", "\\E\\X41\\E\\")]
+        [TestCase(true, "C:\\E\\Temp\\E\\notes.txt", "C:\\Temp\\notes.txt", "C:\\E\\Temp\\E\\notes.txt")]
+        [TestCase(true, "C:\\E\\Xrays\\E\\scan.dcm", "C:\\Xrays\\scan.dcm", "C:\\E\\Xrays\\E\\scan.dcm")]
+        public void UnescapeThenEscape_EscapeAllEscapeCharactersOnEncode_ReturnsExpectedText(
+            bool escapeAllEscapeCharacters, string wireText, string expectedValue, string expectedWireText)
+        {
+            // Arrange
+            var options = new ParserOptions { EscapeAllEscapeCharactersOnEncode = escapeAllEscapeCharacters };
+
+            // Act
+            var value = Escape.UnescapeText(wireText, encodingCharacters);
+            var actual = Escape.EscapeText(value, encodingCharacters, options);
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(value, Is.EqualTo(expectedValue));
+                Assert.That(actual, Is.EqualTo(expectedWireText));
+            });
+        }
+
+        [Test]
+        public void EscapeText_NullParserOptions_UsesDefaultBehaviour()
+        {
+            // Arrange
+            var input = "\\.br\\";
+
+            // Act
+            var actual = Escape.EscapeText(input, encodingCharacters, null);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(input));
+        }
+
+        [Test]
+        public void ParserOptions_EscapeAllEscapeCharactersOnEncode_IsOffByDefault()
+        {
+            // Arrange / Act
+            var options = new ParserOptions();
+
+            // Assert
+            Assert.That(options.EscapeAllEscapeCharactersOnEncode, Is.False);
+        }
+
+        // Option off (default): escaped escape sequences become live ones on encode.
+        [TestCase(false, "\\E\\X41\\E\\", "\\X41\\")]
+        [TestCase(false, "\\E\\.br\\E\\", "\\.br\\")]
+        [TestCase(false, "\\X41\\", "\\X41\\")]
+        [TestCase(false, "C:\\E\\Temp\\E\\notes.txt", "C:\\E\\Temp\\E\\notes.txt")]
+
+        // Option on: escaped escape sequences are encoded exactly as they arrived.
+        [TestCase(true, "\\E\\X41\\E\\", "\\E\\X41\\E\\")]
+        [TestCase(true, "\\E\\.br\\E\\", "\\E\\.br\\E\\")]
+        [TestCase(true, "\\X41\\", "\\E\\X41\\E\\")]
+        [TestCase(true, "C:\\E\\Temp\\E\\notes.txt", "C:\\E\\Temp\\E\\notes.txt")]
+        public void WhenMessageParsedAndEncoded_EscapeAllEscapeCharactersOnEncode_ControlsEscaping(
+            bool escapeAllEscapeCharacters, string wireText, string expectedWireText)
+        {
+            // Arrange
+            const string header =
+                "MSH|^~\\&#|SENDER|FAC|RECEIVER|FAC|20260101120000||ADT^A01^ADT_A01|1|P|2.8\r"
+                + "EVN||20260101120000\r";
+            var message = header + $"PID|||{wireText}^^^HOSP^MR||Smith^John\r";
+            var expected = header + $"PID|||{expectedWireText}^^^HOSP^MR||Smith^John\r";
+
+            var parser = new PipeParser();
+            var options = new ParserOptions { EscapeAllEscapeCharactersOnEncode = escapeAllEscapeCharacters };
+
+            // Act
+            var actual = parser.Encode(parser.Parse(message), options);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
         #endregion
 
         #region IntegrationTests, some copied from Hapi

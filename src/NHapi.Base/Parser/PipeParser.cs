@@ -148,6 +148,27 @@ namespace NHapi.Base.Parser
         /// <exception cref="EncodingNotSupportedException">Thrown if the requested encoding is not supported by this parser.</exception>
         public static string Encode(IType source, EncodingCharacters encodingChars)
         {
+            return Encode(source, encodingChars, null);
+        }
+
+        /// <summary>
+        /// Returns given <see cref="IType"/> as a pipe-encoded string, using the given encoding characters
+        /// and parser options.
+        /// <para>
+        /// It is assumed that the Type represents a complete field rather than a component.
+        /// </para>
+        /// </summary>
+        /// <param name="source">An <see cref="IType"/> object from which to construct an encoded string.</param>
+        /// <param name="encodingChars">Encoding characters to be used.</param>
+        /// <param name="parserOptions">
+        /// Options which control how values are escaped, see <see cref="ParserOptions.EscapeAllEscapeCharactersOnEncode"/>.
+        /// If <see langword="null"/> the default options are used.
+        /// </param>
+        /// <returns>The encoded type.</returns>
+        /// <exception cref="HL7Exception">Thrown if the data fields in the group do not permit encoding (e.g. required fields are null).</exception>
+        /// <exception cref="EncodingNotSupportedException">Thrown if the requested encoding is not supported by this parser.</exception>
+        public static string Encode(IType source, EncodingCharacters encodingChars, ParserOptions parserOptions)
+        {
             if (source is Varies varies)
             {
                 if (varies.Data != null)
@@ -163,7 +184,7 @@ namespace NHapi.Base.Parser
                 for (var j = 1; j <= Terser.NumSubComponents(source, i); j++)
                 {
                     var p = Terser.GetPrimitive(source, i, j);
-                    comp.Append(EncodePrimitive(p, encodingChars));
+                    comp.Append(EncodePrimitive(p, encodingChars, parserOptions));
                     comp.Append(encodingChars.SubcomponentSeparator);
                 }
 
@@ -184,6 +205,24 @@ namespace NHapi.Base.Parser
         /// <exception cref="EncodingNotSupportedException">Thrown if the requested encoding is not supported by this parser.</exception>
         public static string Encode(IGroup source, EncodingCharacters encodingChars)
         {
+            return Encode(source, encodingChars, null);
+        }
+
+        /// <summary>
+        /// Returns given <see cref="IGroup"/> as a pipe-encoded string, using the given encoding characters
+        /// and parser options.
+        /// </summary>
+        /// <param name="source">An <see cref="IGroup"/> object from which to construct an encoded string.</param>
+        /// <param name="encodingChars">Encoding characters to be used.</param>
+        /// <param name="parserOptions">
+        /// Options which control how values are escaped, see <see cref="ParserOptions.EscapeAllEscapeCharactersOnEncode"/>.
+        /// If <see langword="null"/> the default options are used.
+        /// </param>
+        /// <returns>The encoded group.</returns>
+        /// <exception cref="HL7Exception">Thrown if the data fields in the group do not permit encoding (e.g. required fields are null).</exception>
+        /// <exception cref="EncodingNotSupportedException">Thrown if the requested encoding is not supported by this parser.</exception>
+        public static string Encode(IGroup source, EncodingCharacters encodingChars, ParserOptions parserOptions)
+        {
             var result = new StringBuilder();
 
             var names = source.Names;
@@ -194,11 +233,11 @@ namespace NHapi.Base.Parser
                 {
                     if (reps[rep] is IGroup)
                     {
-                        result.Append(Encode((IGroup)reps[rep], encodingChars));
+                        result.Append(Encode((IGroup)reps[rep], encodingChars, parserOptions));
                     }
                     else
                     {
-                        var segString = Encode((ISegment)reps[rep], encodingChars);
+                        var segString = Encode((ISegment)reps[rep], encodingChars, parserOptions);
                         if (segString.Length >= 4)
                         {
                             result.Append(segString);
@@ -221,6 +260,24 @@ namespace NHapi.Base.Parser
         /// <exception cref="EncodingNotSupportedException">Thrown if the requested encoding is not supported by this parser.</exception>
         public static string Encode(ISegment source, EncodingCharacters encodingChars)
         {
+            return Encode(source, encodingChars, null);
+        }
+
+        /// <summary>
+        /// Returns given <see cref="ISegment"/> as a pipe-encoded string, using the given encoding characters
+        /// and parser options.
+        /// </summary>
+        /// <param name="source">An <see cref="ISegment"/> object from which to construct an encoded string.</param>
+        /// <param name="encodingChars">Encoding characters to be used.</param>
+        /// <param name="parserOptions">
+        /// Options which control how values are escaped, see <see cref="ParserOptions.EscapeAllEscapeCharactersOnEncode"/>.
+        /// If <see langword="null"/> the default options are used.
+        /// </param>
+        /// <returns>The encoded segment.</returns>
+        /// <exception cref="HL7Exception">Thrown if the data fields in the segment do not permit encoding (e.g. required fields are null).</exception>
+        /// <exception cref="EncodingNotSupportedException">Thrown if the requested encoding is not supported by this parser.</exception>
+        public static string Encode(ISegment source, EncodingCharacters encodingChars, ParserOptions parserOptions)
+        {
             var result = new StringBuilder();
             result.Append(source.GetStructureName());
             result.Append(encodingChars.FieldSeparator);
@@ -241,7 +298,7 @@ namespace NHapi.Base.Parser
                     var reps = source.GetField(i);
                     for (var j = 0; j < reps.Length; j++)
                     {
-                        var fieldText = Encode(reps[j], encodingChars);
+                        var fieldText = Encode(reps[j], encodingChars, parserOptions);
 
                         // if this is MSH-2, then it shouldn't be escaped, so un-escape it again
                         if (IsDelimDefSegment(source.GetStructureName()) && i == 2)
@@ -769,7 +826,7 @@ namespace NHapi.Base.Parser
 
             // pass down to group encoding method which will operate recursively on
             // children ...
-            return Encode(source, encodingCharacters);
+            return Encode(source, encodingCharacters, parserOptions);
         }
 
         /// <inheritdoc />
@@ -815,11 +872,11 @@ namespace NHapi.Base.Parser
             return new EncodingCharacters(fieldSeparator, encodingCharacters);
         }
 
-        private static string EncodePrimitive(IPrimitive p, EncodingCharacters encodingChars)
+        private static string EncodePrimitive(IPrimitive p, EncodingCharacters encodingChars, ParserOptions parserOptions)
         {
             var val = p.Value == null
                 ? string.Empty
-                : Escape.EscapeText(p.Value, encodingChars);
+                : Escape.EscapeText(p.Value, encodingChars, parserOptions);
 
             return val;
         }
