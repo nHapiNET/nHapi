@@ -29,8 +29,8 @@ public class PTR_PCF_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public PTR_PCF_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(RXO), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(RXO), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(VAR), false, true);
 	      this.add(typeof(PTR_PCF_ORDER_OBSERVATION), false, true);
