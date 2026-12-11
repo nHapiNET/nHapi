@@ -6,6 +6,7 @@
     using global::NUnit.Framework;
 
     using NHapi.Base.Parser;
+    using NHapi.Base.Util;
     using NHapi.Base.Validation.Implementation;
     using NHapi.Model.V23.Datatype;
     using NHapi.Model.V23.Message;
@@ -60,6 +61,35 @@
 
             // Assert
             Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [TestCase("\n", "/X0A/")]
+        [TestCase("\r", "/X0D/")]
+        [TestCase("/", "/E/")]
+        public void EscapeText_CustomEscapeCharacter_UsesDeclaredEscapeCharacter(string input, string expected)
+        {
+            // Arrange
+            var customEncodingCharacters = new EncodingCharacters('|', "^~/&");
+
+            // Act
+            var actual = Escape.EscapeText(input, customEncodingCharacters);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void EscapeText_CustomTruncationCharacter_ReturnsUntruncatedResult()
+        {
+            // Arrange
+            var customEncodingCharacters = new EncodingCharacters('|', "^~\\&$");
+            var input = "Truncation$escape#";
+
+            // Act
+            var actual = Escape.EscapeText(input, customEncodingCharacters);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(input));
         }
 
         [Repeat(1000)]
@@ -154,6 +184,90 @@
             var actual = Escape.UnescapeText(uuenEncodedEscapeString, encodingCharacters);
 
             Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [TestCase("abcde\\P\\", "abcde#")]
+        [TestCase("\\P\\", "#")]
+        [TestCase("a\\P\\b\\P\\", "a#b#")]
+        public void UnescapeText_TruncationEscape_ReturnsDefaultTruncationCharacter(string input, string expected)
+        {
+            // Arrange
+            // Act
+            var actual = Escape.UnescapeText(input, encodingCharacters);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [TestCase("abcde\\P\\", "abcde$")]
+        [TestCase("abcde#\\P\\", "abcde#$")]
+        public void UnescapeText_TruncationEscape_ReturnsDeclaredTruncationCharacter(string input, string expected)
+        {
+            // Arrange
+            var customEncodingCharacters = new EncodingCharacters('|', "^~\\&$");
+
+            // Act
+            var actual = Escape.UnescapeText(input, customEncodingCharacters);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [TestCase("\\Q\\")]
+        [TestCase("a \\Q\\ b")]
+        [TestCase("\\Hello\\")]
+        [TestCase("\\Q\\F\\")]
+        [TestCase("unterminated \\Q")]
+        [TestCase("trailing escape \\")]
+        [TestCase("\\.br\\")]
+        [TestCase("\\H\\bold\\N\\")]
+        [TestCase("\\X41\\")]
+        [TestCase("\\C2842\\")]
+        [TestCase("\\M2442\\")]
+        [TestCase("\\Zlocal\\")]
+        public void UnescapeText_UnrecognisedOrPreservedSequence_IsKeptAsWritten(string input)
+        {
+            // Arrange
+            // Act
+            var actual = Escape.UnescapeText(input, encodingCharacters);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(input));
+        }
+
+        [TestCase("/X0A/", "\n")]
+        [TestCase("/X0D/", "\r")]
+        [TestCase("/E/", "/")]
+        [TestCase("/P/", "#")]
+        public void UnescapeText_CustomEscapeCharacter_UsesDeclaredEscapeCharacter(string input, string expected)
+        {
+            // Arrange
+            var customEncodingCharacters = new EncodingCharacters('|', "^~/&");
+
+            // Act
+            var actual = Escape.UnescapeText(input, customEncodingCharacters);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        #endregion
+
+        #region RoundTrip
+
+        [TestCase("\\X41\\")]
+        [TestCase("C:\\E\\Temp\\E\\notes.txt")]
+        [TestCase("\\.br\\")]
+        [TestCase("Before\\E\\after")]
+        public void UnescapeThenEscape_DefaultBehaviour_ReturnsOriginalText(string wireText)
+        {
+            // Arrange
+            // Act
+            var value = Escape.UnescapeText(wireText, encodingCharacters);
+            var actual = Escape.EscapeText(value, encodingCharacters);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(wireText));
         }
 
         #endregion
@@ -254,6 +368,50 @@
                 Assert.That(ft.Value, Is.EqualTo("H \\C00FF\\ N"));
                 Assert.That(PipeParser.Encode(ft, encodingCharacters), Is.EqualTo("H \\C00FF\\ N"));
             });
+        }
+
+        [TestCase("^~\\&", '#')]
+        [TestCase("^~\\&#", '#')]
+        [TestCase("^~\\&$", '$')]
+        public void WhenV28MessageParsed_TruncationEscapeDecodesToDeclaredTruncationCharacter(string msh2, char expectedTruncationCharacter)
+        {
+            // Arrange
+            var message =
+                $"MSH|{msh2}|SENDER|FAC|RECEIVER|FAC|20260101120000||ADT^A01^ADT_A01|1|P|2.8\r"
+                + "EVN||20260101120000\r"
+                + "PID|||abcde\\P\\^^^HOSP^MR||Smith^John";
+
+            var parser = new PipeParser();
+
+            // Act
+            var parsed = parser.Parse(message);
+            var terser = new Terser(parsed);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(terser.Get("/.PID-3-1"), Is.EqualTo($"abcde{expectedTruncationCharacter}"));
+                Assert.That(EncodingCharacters.FromMessage(parsed).TruncationCharacter, Is.EqualTo(expectedTruncationCharacter));
+                Assert.That(terser.Get("/.MSH-2"), Is.EqualTo(msh2));
+            });
+        }
+
+        [Test]
+        public void WhenV28MessageWithTruncationCharacterEncoded_Msh2IsRetained()
+        {
+            // Arrange
+            var message =
+                "MSH|^~\\&$|SENDER|FAC|RECEIVER|FAC|20260101120000||ADT^A01^ADT_A01|1|P|2.8\r"
+                + "EVN||20260101120000\r"
+                + "PID|||12345^^^HOSP^MR||Smith^John";
+
+            var parser = new PipeParser();
+
+            // Act
+            var encoded = parser.Encode(parser.Parse(message));
+
+            // Assert
+            Assert.That(encoded, Does.StartWith("MSH|^~\\&$|SENDER|"));
         }
 
         #endregion

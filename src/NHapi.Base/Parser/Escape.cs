@@ -216,42 +216,30 @@ namespace NHapi.Base.Parser
                     continue;
                 }
 
-                // If we haven't found this, there is one more option. Escape sequences of /.XXXXX/ are
-                // formatting codes. They should be left intact
-                var nextCharacterIndex = i + 1;
-                if (nextCharacterIndex < text.Length)
+                // \P\ is the truncation character escape (v2.7 onwards). It is only decoded here, because
+                // whether the truncation character needs escaping depends on the conformance length of the component.
+                var truncationEscapeSequence = lookup.TruncationEscapeSequence;
+                if (i + truncationEscapeSequence.Length <= text.Length
+                    && string.CompareOrdinal(text, i, truncationEscapeSequence, 0, truncationEscapeSequence.Length) == 0)
                 {
-                    var nextCharacter = text[nextCharacterIndex];
-                    var closingEscapeIndex = text.IndexOf(encodingCharacters.EscapeCharacter, nextCharacterIndex);
-                    var escapeSequenceLength = (closingEscapeIndex + 1) - i;
+                    result.Append(encodingCharacters.TruncationCharacter);
+                    i += truncationEscapeSequence.Length - 1;
+                    continue;
+                }
 
-                    switch (nextCharacter)
-                    {
-                        case '.':
-                        case 'C':
-                        case 'M':
-                        case 'X':
-                        case 'Z':
-                            if (closingEscapeIndex > 0)
-                            {
-                                var substring = text.Substring(i, escapeSequenceLength);
-                                result.Append(substring);
-                                i += substring.Length - 1;
-                            }
-
-                            break;
-                        case 'H':
-                        case 'N':
-                            var twoCharactersAheadIndex = i + 2;
-                            if (closingEscapeIndex == twoCharactersAheadIndex)
-                            {
-                                var substring = text.Substring(i, escapeSequenceLength);
-                                result.Append(substring);
-                                i += substring.Length - 1;
-                            }
-
-                            break;
-                    }
+                // Any other escape sequence is left intact exactly as written. This covers the formatting
+                // codes such as \.br\, \H\ and \N\, hexadecimal data \Xhh\, the character set codes \C..\ and
+                // \M..\, locally defined \Z..\ and unrecognised sequences. An escape character without a
+                // closing escape character is also kept.
+                var closingEscapeIndex = text.IndexOf(encodingCharacters.EscapeCharacter, i + 1);
+                if (closingEscapeIndex > 0)
+                {
+                    result.Append(text, i, (closingEscapeIndex + 1) - i);
+                    i = closingEscapeIndex;
+                }
+                else
+                {
+                    result.Append(currentCharacter);
                 }
             }
 
@@ -277,8 +265,6 @@ namespace NHapi.Base.Parser
 
         internal class EncodingLookups
         {
-            private const char TruncateChar = '#';
-
             private const char LineFeed = '\n';
 
             private const char CarriageReturn = '\r';
@@ -290,6 +276,11 @@ namespace NHapi.Base.Parser
             }
 
             public char[] Codes { get; } = { 'F', 'S', 'T', 'R', 'E' };
+
+            /// <summary>
+            /// Gets the escape sequence which decodes to the truncation character, for example \P\.
+            /// </summary>
+            public string TruncationEscapeSequence { get; private set; }
 
             public char[] SpecialCharacters { get; } = new char[8];
 
@@ -310,7 +301,7 @@ namespace NHapi.Base.Parser
                 SpecialCharacters[2] = encoding.SubcomponentSeparator;
                 SpecialCharacters[3] = encoding.RepetitionSeparator;
                 SpecialCharacters[4] = encoding.EscapeCharacter;
-                SpecialCharacters[5] = TruncateChar;
+                SpecialCharacters[5] = encoding.TruncationCharacter;
                 SpecialCharacters[6] = LineFeed;
                 SpecialCharacters[7] = CarriageReturn;
 
@@ -325,9 +316,11 @@ namespace NHapi.Base.Parser
                 // Escaping of truncation # is not implemented yet. It may only be escaped if it is the first character that
                 // exceeds the conformance length of the component (ch 2.5.5.2). As of now, this information is not
                 // available at this place.
-                TryAddEscapeSequence(TruncateChar, $"{TruncateChar}");
-                TryAddEscapeSequence(LineFeed, $"\\{LineFeedHexadecimal}\\");
-                TryAddEscapeSequence(CarriageReturn, $"\\{CarriageReturnHexadecimal}\\");
+                TryAddEscapeSequence(encoding.TruncationCharacter, $"{encoding.TruncationCharacter}");
+                TryAddEscapeSequence(LineFeed, $"{encoding.EscapeCharacter}{LineFeedHexadecimal}{encoding.EscapeCharacter}");
+                TryAddEscapeSequence(CarriageReturn, $"{encoding.EscapeCharacter}{CarriageReturnHexadecimal}{encoding.EscapeCharacter}");
+
+                TruncationEscapeSequence = $"{encoding.EscapeCharacter}P{encoding.EscapeCharacter}";
             }
 
             private void LoadHexadecimalConfiguration()

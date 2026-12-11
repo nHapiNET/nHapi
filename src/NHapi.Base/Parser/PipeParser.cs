@@ -798,7 +798,21 @@ namespace NHapi.Base.Parser
                 throw new HL7Exception($"Invalid message content: '{message}'");
             }
 
-            return new EncodingCharacters(message[3], message.Substring(4, 4));
+            var fieldSeparator = message[3];
+            var encodingCharacters = message.Substring(4, 4);
+
+            // The truncation character is used when MSH-2 has a fifth character. Anything which can't be one,
+            // such as a segment terminator or a repeat of another encoding character, is ignored as before.
+            var possibleTruncationCharacter = message[8];
+            if (possibleTruncationCharacter != fieldSeparator
+                && !char.IsWhiteSpace(possibleTruncationCharacter)
+                && !char.IsControl(possibleTruncationCharacter)
+                && encodingCharacters.IndexOf(possibleTruncationCharacter) == -1)
+            {
+                encodingCharacters += possibleTruncationCharacter;
+            }
+
+            return new EncodingCharacters(fieldSeparator, encodingCharacters);
         }
 
         private static string EncodePrimitive(IPrimitive p, EncodingCharacters encodingChars)
