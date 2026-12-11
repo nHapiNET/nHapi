@@ -227,6 +227,69 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Act / Assert
             Assert.That(() => ts.GetAsDate(), Throws.TypeOf<HL7Exception>());
         }
+
+        [TestCase("2010", 2010, 1, 1, 0)]
+        [TestCase("201007", 2010, 7, 1, 0)]
+        [TestCase("2010070112", 2010, 7, 1, 12)]
+        public void GetAsDate_ReducedPrecision_DefaultsMissingPartsAndKeepsValue(
+            string value, int year, int month, int day, int hour)
+        {
+            // Arrange
+            var ts = CreateTs(value);
+
+            // Act
+            var date = ts.GetAsDate();
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(date, Is.EqualTo(new DateTime(year, month, day, hour, 0, 0)));
+                Assert.That(date.Kind, Is.EqualTo(DateTimeKind.Unspecified));
+                Assert.That(ts.Value, Is.EqualTo(value));
+            });
+        }
+
+        /// <summary>
+        /// Earlier versions parsed with <c>DateTime.ParseExact</c>, which accepted a colon in the offset and a
+        /// decimal point with no digits. These values must keep their old result.
+        /// </summary>
+        [TestCase("20100101123045+01:00", "yyyyMMddHHmmsszzz")]
+        [TestCase("20100701123045-05:30", "yyyyMMddHHmmsszzz")]
+        [TestCase("20100101123045+1:00", "yyyyMMddHHmmsszzz")]
+        [TestCase("20100101123045.", "yyyyMMddHHmmss.FFFF")]
+        [TestCase("20100101123045.1234", "yyyyMMddHHmmss.FFFF")]
+        public void GetAsDate_LegacyForms_MatchPreviousBehaviour(string value, string format)
+        {
+            // Arrange
+            var ts = CreateTs(value);
+            var expected = DateTime.ParseExact(
+                value, format, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault);
+
+            // Act
+            var date = ts.GetAsDate();
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(date, Is.EqualTo(expected));
+                Assert.That(date.Kind, Is.EqualTo(expected.Kind));
+                Assert.That(ts.Value, Is.EqualTo(value));
+            });
+        }
+
+        [TestCase("20100101123045.12345")]
+        [TestCase("2010010112304")]
+        [TestCase("20101301")]
+        [TestCase("not a date")]
+        [TestCase("\"\"")]
+        public void GetAsDate_InvalidValue_ThrowsHL7Exception(string value)
+        {
+            // Arrange
+            var ts = CreateTs(value);
+
+            // Act / Assert
+            Assert.That(() => ts.GetAsDate(), Throws.TypeOf<HL7Exception>());
+        }
         #endregion
 
         #region GetAsDateTimeOffset
@@ -306,6 +369,28 @@ namespace NHapi.Base.NUnit.Model.Primitive
 
             // Act / Assert
             Assert.That(() => ts.GetAsDateTimeOffset(), Throws.TypeOf<HL7Exception>());
+        }
+
+        [TestCase("2010+0530", 2010, 1, 1, 0, 5, 30)]
+        [TestCase("201007-0400", 2010, 7, 1, 0, -4, 0)]
+        [TestCase("2010070112+0100", 2010, 7, 1, 12, 1, 0)]
+        [TestCase("20100701120000+01:00", 2010, 7, 1, 12, 1, 0)]
+        public void GetAsDateTimeOffset_ReducedPrecisionAndLegacyOffsets_KeepOffset(
+            string value, int year, int month, int day, int hour, int offsetHours, int offsetMinutes)
+        {
+            // Arrange
+            var ts = CreateTs(value);
+            var expected = new DateTimeOffset(year, month, day, hour, 0, 0, new TimeSpan(offsetHours, offsetMinutes, 0));
+
+            // Act
+            var date = ts.GetAsDateTimeOffset();
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(date.DateTime, Is.EqualTo(expected.DateTime));
+                Assert.That(date.Offset, Is.EqualTo(expected.Offset));
+            });
         }
         #endregion
 
