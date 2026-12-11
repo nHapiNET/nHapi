@@ -34,12 +34,12 @@ public class ORM_O01_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public ORM_O01_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(RQD), true, false);
-	      this.add(typeof(RQ1), true, false);
-	      this.add(typeof(RXO), true, false);
-	      this.add(typeof(ODS), true, false);
-	      this.add(typeof(ODT), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(RQD), true, false, true);
+	      this.Add(typeof(RQ1), true, false, true);
+	      this.Add(typeof(RXO), true, false, true);
+	      this.Add(typeof(ODS), true, false, true);
+	      this.Add(typeof(ODT), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(CTD), false, false);
 	      this.add(typeof(DG1), false, true);
