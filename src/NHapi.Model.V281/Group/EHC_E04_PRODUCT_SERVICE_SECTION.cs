@@ -26,7 +26,7 @@ public class EHC_E04_PRODUCT_SERVICE_SECTION : AbstractGroup {
 	///</summary>
 	public EHC_E04_PRODUCT_SERVICE_SECTION(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSS), true, false);
+	      this.Add(typeof(PSS), true, false, true);
 	      this.add(typeof(EHC_E04_PRODUCT_SERVICE_GROUP), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E04_PRODUCT_SERVICE_SECTION - this is probably a bug in the source code generator.", e);

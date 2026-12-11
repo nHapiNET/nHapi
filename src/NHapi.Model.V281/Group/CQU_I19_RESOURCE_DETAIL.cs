@@ -29,10 +29,10 @@ public class CQU_I19_RESOURCE_DETAIL : AbstractGroup {
 	///</summary>
 	public CQU_I19_RESOURCE_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(AIS), true, false);
-	      this.add(typeof(AIG), true, false);
-	      this.add(typeof(AIL), true, false);
-	      this.add(typeof(AIP), true, false);
+	      this.Add(typeof(AIS), true, false, true);
+	      this.Add(typeof(AIG), true, false, true);
+	      this.Add(typeof(AIL), true, false, true);
+	      this.Add(typeof(AIP), true, false, true);
 	      this.add(typeof(CQU_I19_RESOURCE_OBSERVATION), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating CQU_I19_RESOURCE_DETAIL - this is probably a bug in the source code generator.", e);
