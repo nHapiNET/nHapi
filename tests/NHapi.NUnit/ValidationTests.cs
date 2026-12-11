@@ -123,8 +123,8 @@ OBX|1|NM|||1.5||||||F";
             });
         }
 
-        [TestCase(DefaultValidation.DefaultMaxFtLength, false)]
-        [TestCase(DefaultValidation.DefaultMaxFtLength + 1, true)]
+        [TestCase(65536, false)]
+        [TestCase(65537, true)]
         public void DefaultValidation_DefaultMaxFtLength_IsUnchanged(int ftLength, bool shouldThrow)
         {
             // Arrange
