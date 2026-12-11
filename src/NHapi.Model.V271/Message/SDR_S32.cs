@@ -47,8 +47,8 @@ public class SDR_S32 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, false);
-	      this.add(typeof(SDD), true, false);
-	      this.add(typeof(SCD), false, true);
+	      this.Add(typeof(SDD), true, false, true);
+	      this.Add(typeof(SCD), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating SDR_S32 - this is probably a bug in the source code generator.", e);
 	   }

@@ -52,8 +52,8 @@ public class RSP_E22 : AbstractMessage  {
 	      this.add(typeof(UAC), false, true);
 	      this.add(typeof(MSA), true, false);
 	      this.add(typeof(ERR), false, true);
-	      this.add(typeof(QAK), true, false);
-	      this.add(typeof(QPD), true, false);
+	      this.Add(typeof(QAK), true, false, true);
+	      this.Add(typeof(QPD), true, false, true);
 	      this.add(typeof(RSP_E22_AUTHORIZATION_INFO), false, false);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating RSP_E22 - this is probably a bug in the source code generator.", e);
