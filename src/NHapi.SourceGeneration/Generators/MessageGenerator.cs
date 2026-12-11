@@ -245,7 +245,7 @@ namespace NHapi.SourceGeneration.Generators
                 var def = structs[i];
                 if (useFactory)
                 {
-                    source.Append("\t      this.add(factory.get");
+                    source.Append($"\t      this.{GroupGenerator.GetAddMethodName(def)}(factory.get");
                     source.Append((def is GroupDef) ? "Group" : "Segment");
                     source.Append("Class(\"");
                     source.Append(def.Name);
@@ -255,7 +255,7 @@ namespace NHapi.SourceGeneration.Generators
                 }
                 else
                 {
-                    source.Append("\t      this.add(typeof(");
+                    source.Append($"\t      this.{GroupGenerator.GetAddMethodName(def)}(typeof(");
                     source.Append(def.Name);
                     source.Append("), ");
                 }
@@ -263,6 +263,7 @@ namespace NHapi.SourceGeneration.Generators
                 source.Append(def.Required.ToString().ToLower());
                 source.Append(", ");
                 source.Append(def.Repeating.ToString().ToLower());
+                source.Append(GroupGenerator.GetChoiceArgument(def));
                 source.Append(");\r\n");
             }
 
@@ -301,9 +302,10 @@ namespace NHapi.SourceGeneration.Generators
         /// <summary> Queries the normative database for a list of segments comprising
         /// the message structure.  The returned list may also contain strings
         /// that denote repetition and optionality.  Choice indicators (i.e. begin choice,
-        /// next choice, end choice) for alternative segments are ignored, so that the class
-        /// structure allows all choices.  The matter of enforcing that only a single choice is
-        /// populated can't be handled by the class structure, and should be handled elsewhere.
+        /// next choice, end choice) for alternative segments are not returned as structures, so
+        /// that the class structure allows all choices, but the segments between them are flagged
+        /// with <see cref="SegmentDef.IsChoice"/>.  The matter of enforcing that only a single
+        /// choice is populated can't be handled by the class structure, and should be handled elsewhere.
         /// </summary>
         private static SegmentDef[] GetSegments(string message, string version)
         {
@@ -318,6 +320,7 @@ namespace NHapi.SourceGeneration.Generators
             temp_OleDbCommand.CommandText = sql;
             var rs = temp_OleDbCommand.ExecuteReader();
             var c = -1;
+            var inChoice = false;
             while (rs.Read())
             {
                 var name = SegmentGenerator.AltSegName(Convert.ToString(rs[1 - 1]));
@@ -326,12 +329,21 @@ namespace NHapi.SourceGeneration.Generators
                 var desc = Convert.ToString(rs[4 - 1]);
                 var groupName = Convert.ToString(rs[6 - 1]);
 
-                // ignore the "choice" directives ... the message class structure has to include all choices ...
-                //  if this is enforced (i.e. exception thrown if >1 choice populated) this will have to be done separately.
-                if (!(name.Equals("<") || name.Equals("|") || name.Equals(">")))
+                // the "choice" directives are not structures, the message class structure has to include all choices,
+                // but we flag the segments within a choice so the parser can accept any of them as the start of a group.
+                // if this is enforced (i.e. exception thrown if >1 choice populated) this will have to be done separately.
+                if (name.Equals("<"))
+                {
+                    inChoice = true;
+                }
+                else if (name.Equals(">"))
+                {
+                    inChoice = false;
+                }
+                else if (!name.Equals("|"))
                 {
                     c++;
-                    segments[c] = new SegmentDef(name, groupName, !optional, repeating, desc);
+                    segments[c] = new SegmentDef(name, groupName, !optional, repeating, inChoice, desc);
                 }
             }
 

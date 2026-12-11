@@ -3,6 +3,7 @@
     using global::NUnit.Framework;
 
     using NHapi.Base.Model;
+    using NHapi.Base.NUnit.Parser.ChoiceModel;
     using NHapi.Base.Parser;
     using NHapi.Model.V24.Message;
     using NHapi.Model.V24.Segment;
@@ -10,6 +11,41 @@
     [TestFixture]
     public class AbstractGroupTests
     {
+        [Test]
+        public void Add_WithChoiceElement_MarksStructureAsChoiceElement()
+        {
+            // Arrange
+            var group = new CHC_O01().ORDER.ORDER_DETAIL;
+
+            // Act / Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(group.Names, Is.EqualTo(new[] { "OBR", "RXO", "NTE" }));
+                Assert.That(group.IsChoiceElement("OBR"), Is.True);
+                Assert.That(group.IsChoiceElement("RXO"), Is.True);
+                Assert.That(group.IsChoiceElement("NTE"), Is.False);
+                Assert.That(group.IsRequired("RXO"), Is.True);
+                Assert.That(group.IsRepeating("RXO"), Is.False);
+                Assert.That(group.IsRepeating("NTE"), Is.True);
+            });
+        }
+
+        [Test]
+        public void Add_WithoutChoiceArgument_DoesNotMarkStructureAsChoiceElement()
+        {
+            // Arrange
+            var order = (IGroup)new NCH_O01().GetStructure("ORDER");
+            var group = (IGroup)order.GetStructure("ORDER_DETAIL");
+
+            // Act / Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(group.IsChoiceElement("OBR"), Is.False);
+                Assert.That(group.IsChoiceElement("RXO"), Is.False);
+                Assert.That(group.IsRequired("RXO"), Is.True);
+            });
+        }
+
         [Test]
         public void AddNonstandardSegment_WithKnownType_AllowsReturnOfSegment()
         {
