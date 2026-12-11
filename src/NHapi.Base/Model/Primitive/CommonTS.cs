@@ -155,7 +155,7 @@ namespace NHapi.Base.Model.Primitive
                         // change the offset value from an integer to a signed string
                         var offset = tm.GMTOffset;
                         var offsetStr = string.Empty;
-                        if (offset > -99)
+                        if (offset != CommonTM.GMTOffsetNotSetValue)
                         {
                             offsetStr = DataTypeUtil.PreAppendZeroes(Math.Abs(offset), 4);
                             if (tm.GMTOffset >= 0)
@@ -265,12 +265,11 @@ namespace NHapi.Base.Model.Primitive
                         dt.Value = dateVal;
 
                         // if the offset does not exist and a time value does not exist then
-                        // we must provide a default offset = to the local time zone
+                        // the value is in the local time of the sender, so we must not add an offset
                         if (timeVal == null && offsetExists == false)
                         {
-                            var defaultOffset = DataTypeUtil.LocalGMTOffset;
                             tm = new CommonTM();
-                            tm.Offset = defaultOffset;
+                            tm.Value = string.Empty;
                         } // end if
 
                         // if we have a time value then make a new time object and set it to the
