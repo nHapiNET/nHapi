@@ -48,8 +48,8 @@ public class EHC_E04 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(IVC), true, false);
-	      this.add(typeof(NTE), false, true);
+	      this.Add(typeof(IVC), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
 	      this.add(typeof(EHC_E04_PRODUCT_SERVICE_SECTION), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E04 - this is probably a bug in the source code generator.", e);

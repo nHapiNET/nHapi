@@ -31,9 +31,9 @@ public class EHC_E01_PRODUCT_SERVICE_GROUP : AbstractGroup {
 	///</summary>
 	public EHC_E01_PRODUCT_SERVICE_GROUP(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSG), true, false);
-	      this.add(typeof(LOC), false, true);
-	      this.add(typeof(ROL), false, true);
+	      this.Add(typeof(PSG), true, false, true);
+	      this.Add(typeof(LOC), false, true, true);
+	      this.Add(typeof(ROL), false, true, true);
 	      this.add(typeof(EHC_E01_PATIENT_INFO), false, true);
 	      this.add(typeof(EHC_E01_PRODUCT_SERVICE_LINE_ITEM), true, true);
 	      this.add(typeof(EHC_E01_PROCEDURE), false, true);

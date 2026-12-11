@@ -27,8 +27,8 @@ public class CCU_I20_ROLE_GOAL : AbstractGroup {
 	///</summary>
 	public CCU_I20_ROLE_GOAL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(ROL), true, false);
-	      this.add(typeof(PRD), true, false);
+	      this.Add(typeof(ROL), true, false, true);
+	      this.Add(typeof(PRD), true, false, true);
 	      this.add(typeof(VAR), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating CCU_I20_ROLE_GOAL - this is probably a bug in the source code generator.", e);
