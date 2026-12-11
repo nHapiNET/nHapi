@@ -30,12 +30,12 @@ public class ORR_O02_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public ORR_O02_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(RQD), true, false);
-	      this.add(typeof(RQ1), true, false);
-	      this.add(typeof(RXO), true, false);
-	      this.add(typeof(ODS), true, false);
-	      this.add(typeof(ODT), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(RQD), true, false, true);
+	      this.Add(typeof(RQ1), true, false, true);
+	      this.Add(typeof(RXO), true, false, true);
+	      this.Add(typeof(ODS), true, false, true);
+	      this.Add(typeof(ODT), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating ORR_O02_ORDER_DETAIL - this is probably a bug in the source code generator.", e);
 	   }
