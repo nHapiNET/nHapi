@@ -122,6 +122,36 @@
             Assert.That(result, Is.EqualTo("ADT_A01").IgnoreCase, "ADT_A01 returns ADT_A01");
         }
 
+        /// <summary>
+        /// Regression test for issue #917. Before the fix, reading the year appended the machine's local
+        /// offset (even "+0000" on a UTC machine), so the exact assertion fails in any timezone.
+        /// </summary>
+        [Test]
+        public void TestReadingDtmYear_DoesNotChangeEncodedValue()
+        {
+            // Arrange
+            var hl7Data =
+                "MSH|^~\\&|SENDER|FAC|RECEIVER|FAC|20100101120000||ADT^A01^ADT_A01|1|P|2.6\r"
+              + "EVN|A01\r"
+              + "PID|1||12345||Doe^John||20100101\r"
+              + "PV1|1|I";
+
+            var parser = new PipeParser();
+            var msg = (ADT_A01)parser.Parse(hl7Data);
+
+            // Act
+            var year = msg.PID.DateTimeOfBirth.Year;
+            var encoded = parser.Encode(msg);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(year, Is.EqualTo(2010));
+                Assert.That(msg.PID.DateTimeOfBirth.Value, Is.EqualTo("20100101"));
+                Assert.That(encoded, Does.Contain("PID|1||12345||Doe^John||20100101\r"));
+            });
+        }
+
         [Test]
         public void TestORUR01_HasDTMFieldParsed()
         {
