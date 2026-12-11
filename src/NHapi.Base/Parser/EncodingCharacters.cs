@@ -39,6 +39,11 @@ namespace NHapi.Base.Parser
     /// <author>Bryan Tripp (bryan_tripp@sourceforge.net).</author>
     public class EncodingCharacters : object, ICloneable
     {
+        /// <summary>
+        /// The default truncation character, used when MSH-2 does not declare one.
+        /// </summary>
+        public const char DefaultTruncationCharacter = '#';
+
         private readonly char[] encChars;
 
         /// <summary>
@@ -51,7 +56,9 @@ namespace NHapi.Base.Parser
         /// Consists of the characters that appear in
         /// MSH-2 (see section 2.8 of the HL7 spec). The characters are
         /// Component Separator, Repetition Separator, Escape Character, and
-        /// Subcomponent Separator (in that order).
+        /// Subcomponent Separator (in that order). From v2.7 onwards an optional
+        /// fifth character declares the Truncation Character. If it is absent, or
+        /// equal to the field separator, <see cref="DefaultTruncationCharacter"/> is used.
         /// </param>
         /// <exception cref="HL7Exception">If encoding characters are not unique.</exception>
         public EncodingCharacters(char fieldSeparator, string encodingCharacters)
@@ -62,6 +69,7 @@ namespace NHapi.Base.Parser
             }
 
             FieldSeparator = fieldSeparator;
+            TruncationCharacter = DefaultTruncationCharacter;
 
             encChars = new char[4];
 #if NET35
@@ -91,6 +99,11 @@ namespace NHapi.Base.Parser
                 }
 
                 SupportClass.GetCharsFromString(encodingCharacters, 0, 4, encChars, 0);
+
+                if (encodingCharacters.Length > 4 && encodingCharacters[4] != fieldSeparator)
+                {
+                    TruncationCharacter = encodingCharacters[4];
+                }
             }
         }
 
@@ -103,6 +116,30 @@ namespace NHapi.Base.Parser
             : this(
                 fieldSeparator,
                 new string(new[] { componentSeparator, repetitionSeparator, escapeCharacter, subcomponentSeparator }))
+        {
+        }
+
+        /// <summary>
+        /// Creates new EncodingCharacters object with the given character values,
+        /// including the truncation character introduced in v2.7.
+        /// </summary>
+        /// <param name="fieldSeparator">The field separator.</param>
+        /// <param name="componentSeparator">The component separator.</param>
+        /// <param name="repetitionSeparator">The repetition separator.</param>
+        /// <param name="escapeCharacter">The escape character.</param>
+        /// <param name="subcomponentSeparator">The subcomponent separator.</param>
+        /// <param name="truncationCharacter">The truncation character.</param>
+        /// <exception cref="HL7Exception">If encoding characters are not unique.</exception>
+        public EncodingCharacters(
+            char fieldSeparator,
+            char componentSeparator,
+            char repetitionSeparator,
+            char escapeCharacter,
+            char subcomponentSeparator,
+            char truncationCharacter)
+            : this(
+                fieldSeparator,
+                new string(new[] { componentSeparator, repetitionSeparator, escapeCharacter, subcomponentSeparator, truncationCharacter }))
         {
         }
 
@@ -120,6 +157,8 @@ namespace NHapi.Base.Parser
             encChars[2] = other.EscapeCharacter;
 
             encChars[3] = other.SubcomponentSeparator;
+
+            TruncationCharacter = other.TruncationCharacter;
         }
 
         /// <summary>
@@ -168,6 +207,12 @@ namespace NHapi.Base.Parser
         }
 
         /// <summary>
+        /// Gets or sets the truncation character (the fifth character of MSH-2, from v2.7).
+        /// </summary>
+        /// <remarks>The default value is <see cref="DefaultTruncationCharacter"/>.</remarks>
+        public virtual char TruncationCharacter { get; set; }
+
+        /// <summary>
         /// Returns an instance using the MSH-1 and MSH-2 values of the given message.
         /// </summary>
         /// <param name="message">The message.</param>
@@ -199,6 +244,10 @@ namespace NHapi.Base.Parser
         /// Returns the encoding characters (not including field separator)
         /// as a string.
         /// </summary>
+        /// <remarks>
+        /// The truncation character is not included, so the result stays compatible with
+        /// earlier versions. Use <see cref="TruncationCharacter"/> to read it.
+        /// </remarks>
         public override string ToString()
         {
             return new string(encChars);
@@ -217,7 +266,8 @@ namespace NHapi.Base.Parser
                        ComponentSeparator == other.ComponentSeparator &&
                        EscapeCharacter == other.EscapeCharacter &&
                        RepetitionSeparator == other.RepetitionSeparator &&
-                       SubcomponentSeparator == other.SubcomponentSeparator;
+                       SubcomponentSeparator == other.SubcomponentSeparator &&
+                       TruncationCharacter == other.TruncationCharacter;
             }
 
             return false;
@@ -226,7 +276,7 @@ namespace NHapi.Base.Parser
         public override int GetHashCode()
         {
             return 7 * ComponentSeparator * EscapeCharacter * FieldSeparator * RepetitionSeparator *
-                     SubcomponentSeparator;
+                     SubcomponentSeparator * TruncationCharacter;
         }
     }
 }

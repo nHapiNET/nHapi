@@ -232,6 +232,106 @@
             Assert.That(actual, Is.EqualTo(expected));
         }
 
+        [TestCase('|', null, '#')]
+        [TestCase('|', "^~\\&", '#')]
+        [TestCase('|', "^~\\&#", '#')]
+        [TestCase('|', "^~\\&$", '$')]
+        [TestCase('|', "^~\\&|", '#')]
+        public void Constructor_TruncationCharacter_ReturnsExpectedResult(char fieldSeparator, string encodingCharacters, char expected)
+        {
+            // Arrange / Act
+            var sut = new EncodingCharacters(fieldSeparator, encodingCharacters);
+
+            // Assert
+            Assert.That(sut.TruncationCharacter, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Constructor_TruncationCharacterNotUnique_ThrowsHl7Exception()
+        {
+            // Arrange / Act / Assert
+            Assert.That(
+                () => new EncodingCharacters('|', "^~\\&^"),
+                Throws.TypeOf<HL7Exception>());
+        }
+
+        [Test]
+        public void Constructor_WithTruncationCharacter_ReturnsExpectedResult()
+        {
+            // Arrange / Act
+            var sut = new EncodingCharacters('|', '^', '~', '\\', '&', '$');
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(sut.FieldSeparator, Is.EqualTo('|'));
+                Assert.That(sut.ComponentSeparator, Is.EqualTo('^'));
+                Assert.That(sut.RepetitionSeparator, Is.EqualTo('~'));
+                Assert.That(sut.EscapeCharacter, Is.EqualTo('\\'));
+                Assert.That(sut.SubcomponentSeparator, Is.EqualTo('&'));
+                Assert.That(sut.TruncationCharacter, Is.EqualTo('$'));
+                Assert.That(sut.ToString(), Is.EqualTo("^~\\&"));
+            });
+        }
+
+        [Test]
+        public void Constructor_CopiesTruncationCharacter()
+        {
+            // Arrange
+            var input = new EncodingCharacters('|', "^~\\&$");
+
+            // Act
+            var sut = new EncodingCharacters(input);
+
+            // Assert
+            Assert.That(sut.TruncationCharacter, Is.EqualTo('$'));
+        }
+
+        [Test]
+        public void Clone_WithTruncationCharacter_ReturnsEqualInstance()
+        {
+            // Arrange
+            var sut = new EncodingCharacters('|', "^~\\&$");
+
+            // Act
+            var clone = (EncodingCharacters)sut.Clone();
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(clone, Is.Not.SameAs(sut));
+                Assert.That(clone, Is.EqualTo(sut));
+                Assert.That(clone.TruncationCharacter, Is.EqualTo('$'));
+                Assert.That(clone.GetHashCode(), Is.EqualTo(sut.GetHashCode()));
+            });
+        }
+
+        [Test]
+        public void Equals_DefaultAndExplicitDefaultTruncationCharacter_AreEqual()
+        {
+            // Arrange
+            var fourCharacters = new EncodingCharacters('|', "^~\\&");
+            var fiveCharacters = new EncodingCharacters('|', "^~\\&#");
+
+            Assert.Multiple(() =>
+            {
+                // Act / Assert
+                Assert.That(fiveCharacters, Is.EqualTo(fourCharacters));
+                Assert.That(fiveCharacters.GetHashCode(), Is.EqualTo(fourCharacters.GetHashCode()));
+            });
+        }
+
+        [Test]
+        public void Equals_DifferentTruncationCharacter_AreNotEqual()
+        {
+            // Arrange
+            var hash = new EncodingCharacters('|', "^~\\&#");
+            var dollar = new EncodingCharacters('|', "^~\\&$");
+
+            // Act / Assert
+            Assert.That(dollar, Is.Not.EqualTo(hash));
+        }
+
         private static readonly object[] EncodingCharactersConstructorTestData =
         {
             new object[] { new EncodingCharacters('|', "^~\\&") },
