@@ -51,10 +51,10 @@ public class EHC_E20 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(IVC), true, false);
-	      this.add(typeof(CTD), true, true);
-	      this.add(typeof(LOC), false, true);
-	      this.add(typeof(ROL), false, true);
+	      this.Add(typeof(IVC), true, false, true);
+	      this.Add(typeof(CTD), true, true, true);
+	      this.Add(typeof(LOC), false, true, true);
+	      this.Add(typeof(ROL), false, true, true);
 	      this.add(typeof(EHC_E20_PAT_INFO), true, true);
 	      this.add(typeof(EHC_E20_PSL_ITEM_INFO), true, true);
 	   } catch(HL7Exception e) {

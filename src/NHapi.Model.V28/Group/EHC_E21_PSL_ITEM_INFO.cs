@@ -27,9 +27,9 @@ public class EHC_E21_PSL_ITEM_INFO : AbstractGroup {
 	///</summary>
 	public EHC_E21_PSL_ITEM_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSL), true, false);
-	      this.add(typeof(NTE), false, true);
-	      this.add(typeof(AUT), false, false);
+	      this.Add(typeof(PSL), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
+	      this.Add(typeof(AUT), false, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E21_PSL_ITEM_INFO - this is probably a bug in the source code generator.", e);
 	   }
