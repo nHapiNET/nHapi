@@ -52,9 +52,9 @@ public class RSP_E03 : AbstractMessage  {
 	      this.add(typeof(UAC), false, true);
 	      this.add(typeof(MSA), true, false);
 	      this.add(typeof(ERR), false, true);
-	      this.add(typeof(QAK), true, false);
-	      this.add(typeof(QPD), true, false);
-	      this.add(typeof(IPR), false, true);
+	      this.Add(typeof(QAK), true, false, true);
+	      this.Add(typeof(QPD), true, false, true);
+	      this.Add(typeof(IPR), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating RSP_E03 - this is probably a bug in the source code generator.", e);
 	   }
