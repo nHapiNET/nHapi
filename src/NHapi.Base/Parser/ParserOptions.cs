@@ -16,6 +16,7 @@
             DisableWhitespaceTrimmingOnAllXmlNodes = false;
             XmlNodeNamesToDisableWhitespaceTrimming = new HashSet<string>(StringComparer.Ordinal);
             PrettyPrintEncodedXml = true;
+            EscapeAllEscapeCharactersOnEncode = false;
         }
 
         /// <summary>
@@ -177,5 +178,34 @@
         /// </summary>
         /// <remarks>The default value is <see langword="true"/>.</remarks>
         public bool PrettyPrintEncodedXml { get; set; }
+
+        /// <summary>
+        /// <para>
+        /// If set to <see langword="true"/>, the <see cref="PipeParser"/> escapes every escape character
+        /// in a value when encoding, so values are always treated as literal text. For example the value
+        /// <c>\X41\</c> is encoded as <c>\E\X41\E\</c> and the value <c>C:\Xrays\</c> as <c>C:\E\Xrays\E\</c>.
+        /// This means a value parsed from <c>\E\X41\E\</c> or <c>\E\.br\E\</c> is encoded exactly as it arrived.
+        /// </para>
+        /// <para>
+        /// If set to <see langword="false"/>, escape sequences found in a value, such as the formatting codes
+        /// <c>\.br\</c>, <c>\H\</c> and <c>\N\</c>, hexadecimal data <c>\Xhh\</c> and the character set codes
+        /// <c>\C..\</c>, <c>\M..\</c> and <c>\Z..\</c>, are passed through unescaped. This lets you write
+        /// formatted text into a value, but an escaped escape sequence such as <c>\E\X41\E\</c> becomes a live
+        /// <c>\X41\</c> sequence when the message is encoded again.
+        /// </para>
+        /// <para>
+        /// When this setting is <see langword="true"/>, formatting sequences which arrived unescaped, such as
+        /// <c>\.br\</c> in an FT value, are escaped on encode too, because a parsed value can't show whether a
+        /// sequence was written escaped or unescaped.
+        /// </para>
+        /// <para>
+        /// This setting applies only to <see cref="PipeParser"/>. It has no effect on parsing.
+        /// </para>
+        /// </summary>
+        /// <remarks>
+        /// The default value is <see langword="false"/>, which keeps the existing behaviour. The default is
+        /// planned to change to <see langword="true"/> in a future major version.
+        /// </remarks>
+        public bool EscapeAllEscapeCharactersOnEncode { get; set; }
     }
 }

@@ -81,6 +81,24 @@ namespace NHapi.Base.Parser
         /// <returns></returns>
         public static string EscapeText(string text, EncodingCharacters encodingCharacters)
         {
+            return EscapeText(text, encodingCharacters, null);
+        }
+
+        /// <summary>
+        /// Escape string, using the given parser options.
+        /// </summary>
+        /// <param name="text">The text to escape.</param>
+        /// <param name="encodingCharacters">The encoding characters of the message.</param>
+        /// <param name="parserOptions">
+        /// Options which control escaping. If <see cref="ParserOptions.EscapeAllEscapeCharactersOnEncode"/> is
+        /// <see langword="true"/>, every escape character is escaped, so the text is treated as literal text.
+        /// Otherwise formatting, hexadecimal and character set sequences such as \.br\ are passed through.
+        /// If <see langword="null"/> the default options are used.
+        /// </param>
+        /// <returns>The escaped text.</returns>
+        public static string EscapeText(string text, EncodingCharacters encodingCharacters, ParserOptions parserOptions)
+        {
+            var escapeAllEscapeCharacters = parserOptions?.EscapeAllEscapeCharactersOnEncode ?? false;
             var lookup = BuildEncodingLookups(encodingCharacters);
             var result = new StringBuilder();
 
@@ -95,8 +113,9 @@ namespace NHapi.Base.Parser
                     continue;
                 }
 
-                // Formatting escape sequences such as \.br\ should be left alone
-                if (currentCharacter == encodingCharacters.EscapeCharacter)
+                // Formatting escape sequences such as \.br\ should be left alone, unless every
+                // escape character has to be escaped
+                if (currentCharacter == encodingCharacters.EscapeCharacter && !escapeAllEscapeCharacters)
                 {
                     var nextCharacterIndex = i + 1;
 
