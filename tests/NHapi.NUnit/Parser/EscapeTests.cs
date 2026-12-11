@@ -216,8 +216,8 @@
         [TestCase("\\Q\\")]
         [TestCase("a \\Q\\ b")]
         [TestCase("\\Hello\\")]
-        [TestCase("\\Q\\F\\")]
         [TestCase("unterminated \\Q")]
+        [TestCase("unterminated known code \\X41")]
         [TestCase("trailing escape \\")]
         [TestCase("\\.br\\")]
         [TestCase("\\H\\bold\\N\\")]
@@ -233,6 +233,22 @@
 
             // Assert
             Assert.That(actual, Is.EqualTo(input));
+        }
+
+        [TestCase("a\\b c\\F\\", "a\\b c|")]
+        [TestCase("\\Q\\F\\", "\\Q|")]
+        [TestCase("trailing \\", "trailing \\")]
+        [TestCase("\\", "\\")]
+        [TestCase("unknown \\Q no closing", "unknown \\Q no closing")]
+        [TestCase("\\q\\T\\", "\\q&")]
+        public void UnescapeText_StrayEscapeCharacter_IsKeptLiterallyAndDecodingContinues(string input, string expected)
+        {
+            // Arrange
+            // Act
+            var actual = Escape.UnescapeText(input, encodingCharacters);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(expected));
         }
 
         [TestCase("/X0A/", "\n")]

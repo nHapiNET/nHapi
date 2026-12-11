@@ -187,9 +187,23 @@ namespace NHapi.Base.Parser
         /// <summary>
         /// Un-escape the string.
         /// </summary>
-        /// <param name="text"></param>
-        /// <param name="encodingCharacters"></param>
-        /// <returns></returns>
+        /// <remarks>
+        /// <para>
+        /// The delimiter escapes (\F\, \S\, \T\, \R\, \E\), the truncation escape \P\ and the line feed and
+        /// carriage return hexadecimal escapes are decoded. Other terminated sequences which start with a known
+        /// escape code, such as \.br\, \H\, \N\, \Xhh\, \C..\, \M..\ and \Z..\, are kept exactly as written.
+        /// </para>
+        /// <para>
+        /// Chapter 2 (section 2.7) says the escape character SHALL be escaped in data, but gives no receiver
+        /// rule for malformed sequences. An escape character which isn't followed by a known escape code, or
+        /// which has no closing escape character, is kept as a literal character and decoding carries on after
+        /// it. For example "a\b c\F\" is decoded as "a\b c|", "\Q\" is kept as "\Q\" and a trailing escape
+        /// character is kept.
+        /// </para>
+        /// </remarks>
+        /// <param name="text">The text to un-escape.</param>
+        /// <param name="encodingCharacters">The encoding characters of the message.</param>
+        /// <returns>The un-escaped text.</returns>
         public static string UnescapeText(string text, EncodingCharacters encodingCharacters)
         {
             // If the escape char isn't found, we don't need to look for escape sequences
@@ -246,23 +260,57 @@ namespace NHapi.Base.Parser
                     continue;
                 }
 
-                // Any other escape sequence is left intact exactly as written. This covers the formatting
-                // codes such as \.br\, \H\ and \N\, hexadecimal data \Xhh\, the character set codes \C..\ and
-                // \M..\, locally defined \Z..\ and unrecognised sequences. An escape character without a
-                // closing escape character is also kept.
-                var closingEscapeIndex = text.IndexOf(encodingCharacters.EscapeCharacter, i + 1);
-                if (closingEscapeIndex > 0)
+                // Any other terminated sequence which starts with a known escape code is left intact exactly as
+                // written. This covers the formatting codes such as \.br\, \H\ and \N\, hexadecimal data \Xhh\,
+                // the character set codes \C..\ and \M..\ and locally defined \Z..\.
+                var nextCharacterIndex = i + 1;
+                if (nextCharacterIndex < text.Length && IsKnownEscapeCode(text[nextCharacterIndex]))
                 {
-                    result.Append(text, i, (closingEscapeIndex + 1) - i);
-                    i = closingEscapeIndex;
+                    var closingEscapeIndex = text.IndexOf(encodingCharacters.EscapeCharacter, nextCharacterIndex);
+                    if (closingEscapeIndex > 0)
+                    {
+                        result.Append(text, i, (closingEscapeIndex + 1) - i);
+                        i = closingEscapeIndex;
+                        continue;
+                    }
                 }
-                else
-                {
-                    result.Append(currentCharacter);
-                }
+
+                // Otherwise this is a stray escape character: one not followed by a known escape code, or one
+                // with no closing escape character. Chapter 2 (section 2.7) says the escape character SHALL be
+                // escaped in data, but gives no receiver rule for malformed sequences. We keep the stray escape
+                // character literally and carry on decoding after it, so "a\b c\F\" becomes "a\b c|" and a
+                // terminated unknown sequence such as "\Q\" is kept as written.
+                result.Append(currentCharacter);
             }
 
             return result.ToString();
+        }
+
+        /// <summary>
+        /// Returns <see langword="true"/> if the character is an escape code defined by the standard:
+        /// F, S, T, R, E, P, X, Z, C, M, H, N, or '.' for the formatting codes.
+        /// </summary>
+        private static bool IsKnownEscapeCode(char character)
+        {
+            switch (character)
+            {
+                case 'F':
+                case 'S':
+                case 'T':
+                case 'R':
+                case 'E':
+                case 'P':
+                case 'X':
+                case 'Z':
+                case 'C':
+                case 'M':
+                case 'H':
+                case 'N':
+                case '.':
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         /// <summary>
