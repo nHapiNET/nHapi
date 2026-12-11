@@ -272,7 +272,7 @@
         #region RoundTrip
 
         [TestCase("\\X41\\")]
-        [TestCase("C:\\E\\Temp\\E\\notes.txt")]
+        [TestCase("C:\\E\\Tools\\E\\notes.txt")]
         [TestCase("\\.br\\")]
         [TestCase("Before\\E\\after")]
         public void UnescapeThenEscape_DefaultBehaviour_ReturnsOriginalText(string wireText)
@@ -291,14 +291,14 @@
         [TestCase(false, "\\E\\X41\\E\\", "\\X41\\", "\\X41\\")]
         [TestCase(false, "\\E\\.br\\E\\", "\\.br\\", "\\.br\\")]
         [TestCase(false, "\\X41\\", "\\X41\\", "\\X41\\")]
-        [TestCase(false, "C:\\E\\Temp\\E\\notes.txt", "C:\\Temp\\notes.txt", "C:\\E\\Temp\\E\\notes.txt")]
+        [TestCase(false, "C:\\E\\Tools\\E\\notes.txt", "C:\\Tools\\notes.txt", "C:\\E\\Tools\\E\\notes.txt")]
         [TestCase(false, "C:\\E\\Xrays\\E\\scan.dcm", "C:\\Xrays\\scan.dcm", "C:\\Xrays\\scan.dcm")]
 
         // Option on: every escape character is escaped, so values are literal text.
         [TestCase(true, "\\E\\X41\\E\\", "\\X41\\", "\\E\\X41\\E\\")]
         [TestCase(true, "\\E\\.br\\E\\", "\\.br\\", "\\E\\.br\\E\\")]
         [TestCase(true, "\\X41\\", "\\X41\\", "\\E\\X41\\E\\")]
-        [TestCase(true, "C:\\E\\Temp\\E\\notes.txt", "C:\\Temp\\notes.txt", "C:\\E\\Temp\\E\\notes.txt")]
+        [TestCase(true, "C:\\E\\Tools\\E\\notes.txt", "C:\\Tools\\notes.txt", "C:\\E\\Tools\\E\\notes.txt")]
         [TestCase(true, "C:\\E\\Xrays\\E\\scan.dcm", "C:\\Xrays\\scan.dcm", "C:\\E\\Xrays\\E\\scan.dcm")]
         public void UnescapeThenEscape_EscapeAllEscapeCharactersOnEncode_ReturnsExpectedText(
             bool escapeAllEscapeCharacters, string wireText, string expectedValue, string expectedWireText)
@@ -345,13 +345,13 @@
         [TestCase(false, "\\E\\X41\\E\\", "\\X41\\")]
         [TestCase(false, "\\E\\.br\\E\\", "\\.br\\")]
         [TestCase(false, "\\X41\\", "\\X41\\")]
-        [TestCase(false, "C:\\E\\Temp\\E\\notes.txt", "C:\\E\\Temp\\E\\notes.txt")]
+        [TestCase(false, "C:\\E\\Tools\\E\\notes.txt", "C:\\E\\Tools\\E\\notes.txt")]
 
         // Option on: escaped escape sequences are encoded exactly as they arrived.
         [TestCase(true, "\\E\\X41\\E\\", "\\E\\X41\\E\\")]
         [TestCase(true, "\\E\\.br\\E\\", "\\E\\.br\\E\\")]
         [TestCase(true, "\\X41\\", "\\E\\X41\\E\\")]
-        [TestCase(true, "C:\\E\\Temp\\E\\notes.txt", "C:\\E\\Temp\\E\\notes.txt")]
+        [TestCase(true, "C:\\E\\Tools\\E\\notes.txt", "C:\\E\\Tools\\E\\notes.txt")]
         public void WhenMessageParsedAndEncoded_EscapeAllEscapeCharactersOnEncode_ControlsEscaping(
             bool escapeAllEscapeCharacters, string wireText, string expectedWireText)
         {
