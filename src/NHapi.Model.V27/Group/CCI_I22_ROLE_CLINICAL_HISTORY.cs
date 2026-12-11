@@ -27,8 +27,8 @@ public class CCI_I22_ROLE_CLINICAL_HISTORY : AbstractGroup {
 	///</summary>
 	public CCI_I22_ROLE_CLINICAL_HISTORY(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(ROL), true, false);
-	      this.add(typeof(PRD), true, false);
+	      this.Add(typeof(ROL), true, false, true);
+	      this.Add(typeof(PRD), true, false, true);
 	      this.add(typeof(VAR), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating CCI_I22_ROLE_CLINICAL_HISTORY - this is probably a bug in the source code generator.", e);

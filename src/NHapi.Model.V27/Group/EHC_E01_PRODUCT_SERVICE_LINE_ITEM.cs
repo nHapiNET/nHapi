@@ -30,12 +30,12 @@ public class EHC_E01_PRODUCT_SERVICE_LINE_ITEM : AbstractGroup {
 	///</summary>
 	public EHC_E01_PRODUCT_SERVICE_LINE_ITEM(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSL), true, false);
-	      this.add(typeof(NTE), false, true);
-	      this.add(typeof(ADJ), false, true);
-	      this.add(typeof(AUT), false, false);
-	      this.add(typeof(LOC), false, true);
-	      this.add(typeof(ROL), false, true);
+	      this.Add(typeof(PSL), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
+	      this.Add(typeof(ADJ), false, true, true);
+	      this.Add(typeof(AUT), false, false, true);
+	      this.Add(typeof(LOC), false, true, true);
+	      this.Add(typeof(ROL), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_PRODUCT_SERVICE_LINE_ITEM - this is probably a bug in the source code generator.", e);
 	   }
