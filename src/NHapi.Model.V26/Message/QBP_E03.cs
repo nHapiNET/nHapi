@@ -47,8 +47,8 @@ public class QBP_E03 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(QPD), true, false);
-	      this.add(typeof(RCP), true, false);
+	      this.Add(typeof(QPD), true, false, true);
+	      this.Add(typeof(RCP), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating QBP_E03 - this is probably a bug in the source code generator.", e);
 	   }
