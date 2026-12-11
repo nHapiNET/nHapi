@@ -94,9 +94,11 @@ namespace NHapi.NUnit
 
             public string SectionReference => null;
 
-            public ValidationException[] test(NHapi.Base.Model.IMessage msg) => Test(msg);
+            ValidationException[] IMessageRule.test(NHapi.Base.Model.IMessage msg) => Fail();
 
-            public ValidationException[] Test(NHapi.Base.Model.IMessage msg) =>
+            ValidationException[] IMessageRule.Test(NHapi.Base.Model.IMessage msg) => Fail();
+
+            private static ValidationException[] Fail() =>
                 new[] { new ValidationException("Always fails") };
         }
 #pragma warning restore SA1201

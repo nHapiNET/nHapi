@@ -37,11 +37,6 @@ namespace NHapi.Base.Validation.Implementation
     public class DefaultValidation : ValidationContextImpl
     {
         /// <summary>
-        /// The default maximum number of characters allowed in an FT (formatted text) value.
-        /// </summary>
-        public const int DefaultMaxFtLength = 65536;
-
-        /// <summary>
         /// Initializes a new instance of the <see cref="DefaultValidation"/> class, which limits
         /// FT (formatted text) values to <see cref="DefaultMaxFtLength"/> characters.
         /// </summary>
@@ -84,5 +79,10 @@ namespace NHapi.Base.Validation.Implementation
             PrimitiveRuleBindings.Add(new RuleBinding("*", "ID", size200));
             PrimitiveRuleBindings.Add(new RuleBinding("*", "IS", size200));
         }
+
+        /// <summary>
+        /// Gets the default maximum number of characters allowed in an FT (formatted text) value.
+        /// </summary>
+        public static int DefaultMaxFtLength { get; } = 65536;
     }
 }
