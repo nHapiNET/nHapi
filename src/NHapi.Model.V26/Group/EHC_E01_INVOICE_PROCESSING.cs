@@ -25,7 +25,7 @@ public class EHC_E01_INVOICE_PROCESSING : AbstractGroup {
 	///</summary>
 	public EHC_E01_INVOICE_PROCESSING(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(IPR), true, false);
+	      this.Add(typeof(IPR), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_INVOICE_PROCESSING - this is probably a bug in the source code generator.", e);
 	   }
