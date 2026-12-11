@@ -710,20 +710,12 @@ namespace NHapi.Base.Model.Primitive
             if (indexOfPoint != -1)
             {
                 var digits = valueRenamed.Substring(indexOfPoint + 1);
-                if (digits.Length == 0 || digits.Length > 7)
+                if (digits.Length == 0
+                    || digits.Length > 7
+                    || !long.TryParse(digits.PadRight(7, '0'), NumberStyles.None, CultureInfo.InvariantCulture, out fractionTicks))
                 {
                     throw new DataTypeException("The fractional second value of the TM datatype is not valid.");
                 }
-
-                foreach (var digit in digits)
-                {
-                    if (digit < '0' || digit > '9')
-                    {
-                        throw new DataTypeException("The fractional second value of the TM datatype is not valid.");
-                    }
-                }
-
-                fractionTicks = long.Parse(digits.PadRight(7, '0'), NumberStyles.None, CultureInfo.InvariantCulture);
             }
 
             return new TimeSpan(0, Hour, Minute, Second).Add(TimeSpan.FromTicks(fractionTicks));
