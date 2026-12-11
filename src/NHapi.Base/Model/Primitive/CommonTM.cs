@@ -69,11 +69,6 @@ namespace NHapi.Base.Model.Primitive
     /// <author>Neal Acharya.</author>
     public class CommonTM
     {
-        /// <summary>
-        /// The value of <see cref="GMTOffset"/> when no GMT offset has been set.
-        /// </summary>
-        public const int GMTOffsetNotSetValue = -99;
-
         private static readonly IHapiLog Log;
 
         private string valueRenamed;
@@ -107,6 +102,11 @@ namespace NHapi.Base.Model.Primitive
         {
             Value = val;
         }
+
+        /// <summary>
+        /// The value of <see cref="GMTOffset"/> when no GMT offset has been set.
+        /// </summary>
+        public static int GMTOffsetNotSetValue => -99;
 
         /// <summary> Returns the HL7 TM string value.</summary>
         /// <summary> This method takes in a string HL7 Time value and performs validations
