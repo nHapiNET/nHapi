@@ -21,11 +21,5 @@ namespace NHapi.Base.Validation.Implementation
     /// </example>
     public class NoValidation : ValidationContextImpl
     {
-        /// <summary>
-        /// Initializes a new instance of the <see cref="NoValidation"/> class with no rules.
-        /// </summary>
-        public NoValidation()
-        {
-        }
     }
 }
