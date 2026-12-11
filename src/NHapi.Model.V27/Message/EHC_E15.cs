@@ -49,8 +49,8 @@ public class EHC_E15 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(PMT), true, false);
-	      this.add(typeof(PYE), true, false);
+	      this.Add(typeof(PMT), true, false, true);
+	      this.Add(typeof(PYE), true, false, true);
 	      this.add(typeof(EHC_E15_PAYMENT_REMITTANCE_DETAIL_INFO), false, true);
 	      this.add(typeof(EHC_E15_ADJUSTMENT_PAYEE), false, true);
 	   } catch(HL7Exception e) {

@@ -25,7 +25,7 @@ public class RSP_E22_PSL_ITEM_INFO : AbstractGroup {
 	///</summary>
 	public RSP_E22_PSL_ITEM_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSL), true, false);
+	      this.Add(typeof(PSL), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating RSP_E22_PSL_ITEM_INFO - this is probably a bug in the source code generator.", e);
 	   }

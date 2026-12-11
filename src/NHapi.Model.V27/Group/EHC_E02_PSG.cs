@@ -26,8 +26,8 @@ public class EHC_E02_PSG : AbstractGroup {
 	///</summary>
 	public EHC_E02_PSG(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSG), true, false);
-	      this.add(typeof(PSL), false, true);
+	      this.Add(typeof(PSG), true, false, true);
+	      this.Add(typeof(PSL), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E02_PSG - this is probably a bug in the source code generator.", e);
 	   }

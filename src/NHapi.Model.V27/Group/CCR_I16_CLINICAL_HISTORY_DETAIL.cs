@@ -36,17 +36,17 @@ public class CCR_I16_CLINICAL_HISTORY_DETAIL : AbstractGroup {
 	///</summary>
 	public CCR_I16_CLINICAL_HISTORY_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(ODS), true, false);
-	      this.add(typeof(PR1), true, false);
-	      this.add(typeof(RF1), true, false);
-	      this.add(typeof(AL1), true, false);
-	      this.add(typeof(IAM), true, false);
-	      this.add(typeof(ACC), true, false);
-	      this.add(typeof(RMI), true, false);
-	      this.add(typeof(DB1), true, false);
-	      this.add(typeof(DG1), true, false);
-	      this.add(typeof(DRG), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(ODS), true, false, true);
+	      this.Add(typeof(PR1), true, false, true);
+	      this.Add(typeof(RF1), true, false, true);
+	      this.Add(typeof(AL1), true, false, true);
+	      this.Add(typeof(IAM), true, false, true);
+	      this.Add(typeof(ACC), true, false, true);
+	      this.Add(typeof(RMI), true, false, true);
+	      this.Add(typeof(DB1), true, false, true);
+	      this.Add(typeof(DG1), true, false, true);
+	      this.Add(typeof(DRG), true, false, true);
 	      this.add(typeof(OBX), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating CCR_I16_CLINICAL_HISTORY_DETAIL - this is probably a bug in the source code generator.", e);

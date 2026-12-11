@@ -26,8 +26,8 @@ public class EHC_E01_INSURANCE : AbstractGroup {
 	///</summary>
 	public EHC_E01_INSURANCE(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(IN1), true, false);
-	      this.add(typeof(IN2), false, false);
+	      this.Add(typeof(IN1), true, false, true);
+	      this.Add(typeof(IN2), false, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_INSURANCE - this is probably a bug in the source code generator.", e);
 	   }

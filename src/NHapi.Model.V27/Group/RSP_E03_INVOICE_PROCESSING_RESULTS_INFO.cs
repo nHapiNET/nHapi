@@ -25,7 +25,7 @@ public class RSP_E03_INVOICE_PROCESSING_RESULTS_INFO : AbstractGroup {
 	///</summary>
 	public RSP_E03_INVOICE_PROCESSING_RESULTS_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(IPR), true, false);
+	      this.Add(typeof(IPR), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating RSP_E03_INVOICE_PROCESSING_RESULTS_INFO - this is probably a bug in the source code generator.", e);
 	   }
