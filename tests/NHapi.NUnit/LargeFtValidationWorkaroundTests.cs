@@ -78,6 +78,20 @@ namespace NHapi.NUnit
             }
         }
 
+        [Test]
+        public void NullValidationContext_LargeFt_Parses()
+        {
+            // Arrange
+            var message = CreateV231OruWithFtObservation(LargeFtLength);
+            var parser = new PipeParser { ValidationContext = null };
+
+            // Act
+            var oru = (V231.Message.ORU_R01)parser.Parse(message);
+
+            // Assert
+            AssertLargeFtParsed(oru);
+        }
+
 #pragma warning disable SA1201
         private static string CreateV231OruWithFtObservation(int ftLength)
         {
