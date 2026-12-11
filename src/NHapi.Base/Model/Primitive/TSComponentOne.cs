@@ -27,7 +27,6 @@
 namespace NHapi.Base.Model.Primitive
 {
     using System;
-    using System.Text.RegularExpressions;
 
     /// <summary>
     /// <para>
@@ -56,10 +55,6 @@ namespace NHapi.Base.Model.Primitive
     /// </version>
     public class TSComponentOne : AbstractPrimitive
     {
-        private static readonly Regex LegacyOffsetWithColon = new Regex(@"([+-])(\d{1,2}):(\d{2})$");
-
-        private static readonly Regex LegacyEmptyFraction = new Regex(@"^(\d{14})\.(?=[+-]|$)");
-
         private CommonTS myDetail;
 
         /// <param name="theMessage">message to which this Type belongs.
@@ -390,18 +385,43 @@ namespace NHapi.Base.Model.Primitive
         /// </remarks>
         private static CommonTS ToCommonTS(string value)
         {
-            var match = LegacyOffsetWithColon.Match(value);
-            if (match.Success)
+            // +H:MM or +HH:MM at the end becomes +HHMM
+            var indexOfColon = value.Length - 3;
+            if (indexOfColon > 0 && value[indexOfColon] == ':' && IsDigits(value, indexOfColon + 1, 2))
             {
-                value = value.Substring(0, match.Index)
-                    + match.Groups[1].Value
-                    + match.Groups[2].Value.PadLeft(2, '0')
-                    + match.Groups[3].Value;
+                var indexOfSign = value.LastIndexOfAny(new[] { '+', '-' }, indexOfColon - 1);
+                var hourDigits = indexOfColon - indexOfSign - 1;
+                if (indexOfSign != -1 && (hourDigits == 1 || hourDigits == 2) && IsDigits(value, indexOfSign + 1, hourDigits))
+                {
+                    value = value.Substring(0, indexOfSign + 1)
+                        + value.Substring(indexOfSign + 1, hourDigits).PadLeft(2, '0')
+                        + value.Substring(indexOfColon + 1);
+                }
             }
 
-            value = LegacyEmptyFraction.Replace(value, "$1");
+            // YYYYMMDDHHMMSS. with no fractional digits drops the decimal point
+            if (value.Length > 14
+                && value[14] == '.'
+                && IsDigits(value, 0, 14)
+                && (value.Length == 15 || value[15] == '+' || value[15] == '-'))
+            {
+                value = value.Remove(14, 1);
+            }
 
             return new CommonTS(value);
+        }
+
+        private static bool IsDigits(string value, int startIndex, int count)
+        {
+            for (var i = startIndex; i < startIndex + count; i++)
+            {
+                if (value[i] < '0' || value[i] > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 }
