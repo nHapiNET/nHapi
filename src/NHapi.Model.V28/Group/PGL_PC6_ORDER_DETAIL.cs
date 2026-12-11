@@ -29,8 +29,8 @@ public class PGL_PC6_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public PGL_PC6_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(Hxx), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(Hxx), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(VAR), false, true);
 	      this.add(typeof(PGL_PC6_ORDER_OBSERVATION), false, true);
