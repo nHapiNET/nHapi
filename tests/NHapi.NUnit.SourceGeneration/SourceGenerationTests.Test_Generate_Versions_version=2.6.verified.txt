@@ -29896,8 +29896,8 @@ public class EHC_E01_DIAGNOSIS : AbstractGroup {
 	///</summary>
 	public EHC_E01_DIAGNOSIS(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(DG1), true, false);
-	      this.add(typeof(NTE), false, true);
+	      this.Add(typeof(DG1), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_DIAGNOSIS - this is probably a bug in the source code generator.", e);
 	   }
@@ -30030,8 +30030,8 @@ public class EHC_E01_INSURANCE : AbstractGroup {
 	///</summary>
 	public EHC_E01_INSURANCE(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(IN1), true, false);
-	      this.add(typeof(IN2), false, false);
+	      this.Add(typeof(IN1), true, false, true);
+	      this.Add(typeof(IN2), false, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_INSURANCE - this is probably a bug in the source code generator.", e);
 	   }
@@ -30100,7 +30100,7 @@ public class EHC_E01_INVOICE_PROCESSING : AbstractGroup {
 	///</summary>
 	public EHC_E01_INVOICE_PROCESSING(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(IPR), true, false);
+	      this.Add(typeof(IPR), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_INVOICE_PROCESSING - this is probably a bug in the source code generator.", e);
 	   }
@@ -30159,13 +30159,13 @@ public class EHC_E01_PATIENT_INFO : AbstractGroup {
 	///</summary>
 	public EHC_E01_PATIENT_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PID), true, false);
-	      this.add(typeof(PV1), false, false);
-	      this.add(typeof(PV2), false, false);
-	      this.add(typeof(ACC), false, true);
+	      this.Add(typeof(PID), true, false, true);
+	      this.Add(typeof(PV1), false, false, true);
+	      this.Add(typeof(PV2), false, false, true);
+	      this.Add(typeof(ACC), false, true, true);
 	      this.add(typeof(EHC_E01_INSURANCE), true, true);
 	      this.add(typeof(EHC_E01_DIAGNOSIS), false, true);
-	      this.add(typeof(OBX), false, true);
+	      this.Add(typeof(OBX), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_PATIENT_INFO - this is probably a bug in the source code generator.", e);
 	   }
@@ -30568,9 +30568,9 @@ public class EHC_E01_PROCEDURE : AbstractGroup {
 	///</summary>
 	public EHC_E01_PROCEDURE(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PR1), true, false);
-	      this.add(typeof(NTE), false, true);
-	      this.add(typeof(ROL), false, true);
+	      this.Add(typeof(PR1), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
+	      this.Add(typeof(ROL), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_PROCEDURE - this is probably a bug in the source code generator.", e);
 	   }
@@ -30787,9 +30787,9 @@ public class EHC_E01_PRODUCT_SERVICE_GROUP : AbstractGroup {
 	///</summary>
 	public EHC_E01_PRODUCT_SERVICE_GROUP(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSG), true, false);
-	      this.add(typeof(LOC), false, true);
-	      this.add(typeof(ROL), false, true);
+	      this.Add(typeof(PSG), true, false, true);
+	      this.Add(typeof(LOC), false, true, true);
+	      this.Add(typeof(ROL), false, true, true);
 	      this.add(typeof(EHC_E01_PATIENT_INFO), false, true);
 	      this.add(typeof(EHC_E01_PRODUCT_SERVICE_LINE_ITEM), true, true);
 	      this.add(typeof(EHC_E01_PROCEDURE), false, true);
@@ -31325,12 +31325,12 @@ public class EHC_E01_PRODUCT_SERVICE_LINE_ITEM : AbstractGroup {
 	///</summary>
 	public EHC_E01_PRODUCT_SERVICE_LINE_ITEM(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSL), true, false);
-	      this.add(typeof(NTE), false, true);
-	      this.add(typeof(ADJ), false, true);
-	      this.add(typeof(AUT), false, false);
-	      this.add(typeof(LOC), false, true);
-	      this.add(typeof(ROL), false, true);
+	      this.Add(typeof(PSL), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
+	      this.Add(typeof(ADJ), false, true, true);
+	      this.Add(typeof(AUT), false, false, true);
+	      this.Add(typeof(LOC), false, true, true);
+	      this.Add(typeof(ROL), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_PRODUCT_SERVICE_LINE_ITEM - this is probably a bug in the source code generator.", e);
 	   }
@@ -31716,7 +31716,7 @@ public class EHC_E01_PRODUCT_SERVICE_SECTION : AbstractGroup {
 	///</summary>
 	public EHC_E01_PRODUCT_SERVICE_SECTION(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSS), true, false);
+	      this.Add(typeof(PSS), true, false, true);
 	      this.add(typeof(EHC_E01_PRODUCT_SERVICE_GROUP), true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01_PRODUCT_SERVICE_SECTION - this is probably a bug in the source code generator.", e);
@@ -31850,7 +31850,7 @@ public class EHC_E02_PRODUCT_SERVICE_SECTION : AbstractGroup {
 	///</summary>
 	public EHC_E02_PRODUCT_SERVICE_SECTION(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSS), true, false);
+	      this.Add(typeof(PSS), true, false, true);
 	      this.add(typeof(EHC_E02_PSG), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E02_PRODUCT_SERVICE_SECTION - this is probably a bug in the source code generator.", e);
@@ -31984,8 +31984,8 @@ public class EHC_E02_PSG : AbstractGroup {
 	///</summary>
 	public EHC_E02_PSG(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSG), true, false);
-	      this.add(typeof(PSL), false, true);
+	      this.Add(typeof(PSG), true, false, true);
+	      this.Add(typeof(PSL), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E02_PSG - this is probably a bug in the source code generator.", e);
 	   }
@@ -32118,8 +32118,8 @@ public class EHC_E04_PRODUCT_SERVICE_GROUP : AbstractGroup {
 	///</summary>
 	public EHC_E04_PRODUCT_SERVICE_GROUP(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSG), true, false);
-	      this.add(typeof(PSL), false, true);
+	      this.Add(typeof(PSG), true, false, true);
+	      this.Add(typeof(PSL), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E04_PRODUCT_SERVICE_GROUP - this is probably a bug in the source code generator.", e);
 	   }
@@ -32252,7 +32252,7 @@ public class EHC_E04_PRODUCT_SERVICE_SECTION : AbstractGroup {
 	///</summary>
 	public EHC_E04_PRODUCT_SERVICE_SECTION(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSS), true, false);
+	      this.Add(typeof(PSS), true, false, true);
 	      this.add(typeof(EHC_E04_PRODUCT_SERVICE_GROUP), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E04_PRODUCT_SERVICE_SECTION - this is probably a bug in the source code generator.", e);
@@ -34129,8 +34129,8 @@ public class EHC_E20_DIAGNOSIS : AbstractGroup {
 	///</summary>
 	public EHC_E20_DIAGNOSIS(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(DG1), true, false);
-	      this.add(typeof(NTE), false, true);
+	      this.Add(typeof(DG1), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E20_DIAGNOSIS - this is probably a bug in the source code generator.", e);
 	   }
@@ -34263,8 +34263,8 @@ public class EHC_E20_INSURANCE : AbstractGroup {
 	///</summary>
 	public EHC_E20_INSURANCE(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(IN1), true, false);
-	      this.add(typeof(IN2), false, false);
+	      this.Add(typeof(IN1), true, false, true);
+	      this.Add(typeof(IN2), false, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E20_INSURANCE - this is probably a bug in the source code generator.", e);
 	   }
@@ -34337,11 +34337,11 @@ public class EHC_E20_PAT_INFO : AbstractGroup {
 	///</summary>
 	public EHC_E20_PAT_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PID), true, false);
-	      this.add(typeof(ACC), false, true);
+	      this.Add(typeof(PID), true, false, true);
+	      this.Add(typeof(ACC), false, true, true);
 	      this.add(typeof(EHC_E20_INSURANCE), true, true);
 	      this.add(typeof(EHC_E20_DIAGNOSIS), false, true);
-	      this.add(typeof(OBX), false, true);
+	      this.Add(typeof(OBX), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E20_PAT_INFO - this is probably a bug in the source code generator.", e);
 	   }
@@ -34714,11 +34714,11 @@ public class EHC_E20_PSL_ITEM_INFO : AbstractGroup {
 	///</summary>
 	public EHC_E20_PSL_ITEM_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSL), true, false);
-	      this.add(typeof(NTE), false, true);
-	      this.add(typeof(ADJ), false, true);
-	      this.add(typeof(LOC), false, true);
-	      this.add(typeof(ROL), false, true);
+	      this.Add(typeof(PSL), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
+	      this.Add(typeof(ADJ), false, true, true);
+	      this.Add(typeof(LOC), false, true, true);
+	      this.Add(typeof(ROL), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E20_PSL_ITEM_INFO - this is probably a bug in the source code generator.", e);
 	   }
@@ -35089,9 +35089,9 @@ public class EHC_E21_PSL_ITEM_INFO : AbstractGroup {
 	///</summary>
 	public EHC_E21_PSL_ITEM_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSL), true, false);
-	      this.add(typeof(NTE), false, true);
-	      this.add(typeof(AUT), false, false);
+	      this.Add(typeof(PSL), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
+	      this.Add(typeof(AUT), false, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E21_PSL_ITEM_INFO - this is probably a bug in the source code generator.", e);
 	   }
@@ -35239,7 +35239,7 @@ public class EHC_E24_PAYER_ADJUSTMENT : AbstractGroup {
 	///</summary>
 	public EHC_E24_PAYER_ADJUSTMENT(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(ADJ), true, false);
+	      this.Add(typeof(ADJ), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E24_PAYER_ADJUSTMENT - this is probably a bug in the source code generator.", e);
 	   }
@@ -35294,8 +35294,8 @@ public class EHC_E24_PSL_ITEM_INFO : AbstractGroup {
 	///</summary>
 	public EHC_E24_PSL_ITEM_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSL), true, false);
-	      this.add(typeof(AUT), false, false);
+	      this.Add(typeof(PSL), true, false, true);
+	      this.Add(typeof(AUT), false, false, true);
 	      this.add(typeof(EHC_E24_PAYER_ADJUSTMENT), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E24_PSL_ITEM_INFO - this is probably a bug in the source code generator.", e);
@@ -75596,12 +75596,12 @@ public class ORM_O01_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public ORM_O01_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(RQD), true, false);
-	      this.add(typeof(RQ1), true, false);
-	      this.add(typeof(RXO), true, false);
-	      this.add(typeof(ODS), true, false);
-	      this.add(typeof(ODT), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(RQD), true, false, true);
+	      this.Add(typeof(RQ1), true, false, true);
+	      this.Add(typeof(RXO), true, false, true);
+	      this.Add(typeof(ODS), true, false, true);
+	      this.Add(typeof(ODT), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(CTD), false, false);
 	      this.add(typeof(DG1), false, true);
@@ -78309,12 +78309,12 @@ public class ORR_O02_ORDER : AbstractGroup {
 	public ORR_O02_ORDER(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
 	      this.add(typeof(ORC), true, false);
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(RQD), true, false);
-	      this.add(typeof(RQ1), true, false);
-	      this.add(typeof(RXO), true, false);
-	      this.add(typeof(ODS), true, false);
-	      this.add(typeof(ODT), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(RQD), true, false, true);
+	      this.Add(typeof(RQ1), true, false, true);
+	      this.Add(typeof(RXO), true, false, true);
+	      this.Add(typeof(ODS), true, false, true);
+	      this.Add(typeof(ODT), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(CTI), false, true);
 	   } catch(HL7Exception e) {
@@ -81489,12 +81489,12 @@ public class OSR_Q06_ORDER : AbstractGroup {
 	   try {
 	      this.add(typeof(ORC), true, false);
 	      this.add(typeof(OSR_Q06_TIMING), false, true);
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(RQD), true, false);
-	      this.add(typeof(RQ1), true, false);
-	      this.add(typeof(RXO), true, false);
-	      this.add(typeof(ODS), true, false);
-	      this.add(typeof(ODT), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(RQD), true, false, true);
+	      this.Add(typeof(RQ1), true, false, true);
+	      this.Add(typeof(RXO), true, false, true);
+	      this.Add(typeof(ODS), true, false, true);
+	      this.Add(typeof(ODT), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(CTI), false, true);
 	   } catch(HL7Exception e) {
@@ -90985,8 +90985,8 @@ public class PGL_PC6_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public PGL_PC6_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(Hxx), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(Hxx), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(VAR), false, true);
 	      this.add(typeof(PGL_PC6_ORDER_OBSERVATION), false, true);
@@ -93376,8 +93376,8 @@ public class PPG_PCG_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public PPG_PCG_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(Hxx), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(Hxx), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(VAR), false, true);
 	      this.add(typeof(PPG_PCG_ORDER_OBSERVATION), false, true);
@@ -95848,8 +95848,8 @@ public class PPP_PCB_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public PPP_PCB_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(Hxx), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(Hxx), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(VAR), false, true);
 	      this.add(typeof(PPP_PCB_ORDER_OBSERVATION), false, true);
@@ -98482,8 +98482,8 @@ public class PPR_PC1_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public PPR_PC1_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(Hxx), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(Hxx), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(VAR), false, true);
 	      this.add(typeof(PPR_PC1_ORDER_OBSERVATION), false, true);
@@ -100982,8 +100982,8 @@ public class PPT_PCL_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public PPT_PCL_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(Hxx), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(Hxx), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(VAR), false, true);
 	      this.add(typeof(PPT_PCL_ORDER_OBSERVATION), false, true);
@@ -103983,8 +103983,8 @@ public class PPV_PCA_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public PPV_PCA_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(Hxx), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(Hxx), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(VAR), false, true);
 	      this.add(typeof(PPV_PCA_ORDER_OBSERVATION), false, true);
@@ -106096,8 +106096,8 @@ public class PRR_PC5_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public PRR_PC5_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(Hxx), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(Hxx), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(VAR), false, true);
 	      this.add(typeof(PRR_PC5_ORDER_OBSERVATION), false, true);
@@ -108586,8 +108586,8 @@ public class PTR_PCF_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public PTR_PCF_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(Hxx), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(Hxx), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(VAR), false, true);
 	      this.add(typeof(PTR_PCF_ORDER_OBSERVATION), false, true);
@@ -132374,7 +132374,7 @@ public class RSP_E03_INVOICE_PROCESSING_RESULTS_INFO : AbstractGroup {
 	///</summary>
 	public RSP_E03_INVOICE_PROCESSING_RESULTS_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(IPR), true, false);
+	      this.Add(typeof(IPR), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating RSP_E03_INVOICE_PROCESSING_RESULTS_INFO - this is probably a bug in the source code generator.", e);
 	   }
@@ -132429,8 +132429,8 @@ public class RSP_E22_AUTHORIZATION_INFO : AbstractGroup {
 	///</summary>
 	public RSP_E22_AUTHORIZATION_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(IVC), true, false);
-	      this.add(typeof(PSG), true, false);
+	      this.Add(typeof(IVC), true, false, true);
+	      this.Add(typeof(PSG), true, false, true);
 	      this.add(typeof(RSP_E22_PSL_ITEM_INFO), true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating RSP_E22_AUTHORIZATION_INFO - this is probably a bug in the source code generator.", e);
@@ -132579,7 +132579,7 @@ public class RSP_E22_PSL_ITEM_INFO : AbstractGroup {
 	///</summary>
 	public RSP_E22_PSL_ITEM_INFO(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(PSL), true, false);
+	      this.Add(typeof(PSL), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating RSP_E22_PSL_ITEM_INFO - this is probably a bug in the source code generator.", e);
 	   }
@@ -176108,12 +176108,12 @@ public class EHC_E01 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(IVC), true, false);
-	      this.add(typeof(PYE), false, false);
-	      this.add(typeof(CTD), false, true);
-	      this.add(typeof(AUT), false, false);
-	      this.add(typeof(LOC), false, true);
-	      this.add(typeof(ROL), false, true);
+	      this.Add(typeof(IVC), true, false, true);
+	      this.Add(typeof(PYE), false, false, true);
+	      this.Add(typeof(CTD), false, true, true);
+	      this.Add(typeof(AUT), false, false, true);
+	      this.Add(typeof(LOC), false, true, true);
+	      this.Add(typeof(ROL), false, true, true);
 	      this.add(typeof(EHC_E01_PRODUCT_SERVICE_SECTION), true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E01 - this is probably a bug in the source code generator.", e);
@@ -176721,10 +176721,10 @@ public class EHC_E02 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(IVC), true, false);
-	      this.add(typeof(PYE), true, false);
-	      this.add(typeof(CTD), false, true);
-	      this.add(typeof(NTE), false, true);
+	      this.Add(typeof(IVC), true, false, true);
+	      this.Add(typeof(PYE), true, false, true);
+	      this.Add(typeof(CTD), false, true, true);
+	      this.Add(typeof(NTE), false, true, true);
 	      this.add(typeof(EHC_E02_PRODUCT_SERVICE_SECTION), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E02 - this is probably a bug in the source code generator.", e);
@@ -177235,8 +177235,8 @@ public class EHC_E04 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(IVC), true, false);
-	      this.add(typeof(NTE), false, true);
+	      this.Add(typeof(IVC), true, false, true);
+	      this.Add(typeof(NTE), false, true, true);
 	      this.add(typeof(EHC_E04_PRODUCT_SERVICE_SECTION), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E04 - this is probably a bug in the source code generator.", e);
@@ -179246,8 +179246,8 @@ public class EHC_E15 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(PMT), true, false);
-	      this.add(typeof(PYE), true, false);
+	      this.Add(typeof(PMT), true, false, true);
+	      this.Add(typeof(PYE), true, false, true);
 	      this.add(typeof(EHC_E15_PAYMENT_REMITTANCE_DETAIL_INFO), false, true);
 	      this.add(typeof(EHC_E15_ADJUSTMENT_PAYEE), false, true);
 	   } catch(HL7Exception e) {
@@ -179683,10 +179683,10 @@ public class EHC_E20 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(IVC), true, false);
-	      this.add(typeof(CTD), true, true);
-	      this.add(typeof(LOC), false, true);
-	      this.add(typeof(ROL), false, true);
+	      this.Add(typeof(IVC), true, false, true);
+	      this.Add(typeof(CTD), true, true, true);
+	      this.Add(typeof(LOC), false, true, true);
+	      this.Add(typeof(ROL), false, true, true);
 	      this.add(typeof(EHC_E20_PAT_INFO), true, true);
 	      this.add(typeof(EHC_E20_PSL_ITEM_INFO), true, true);
 	   } catch(HL7Exception e) {
@@ -180339,7 +180339,7 @@ public class EHC_E21 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(IVC), true, false);
+	      this.Add(typeof(IVC), true, false, true);
 	      this.add(typeof(EHC_E21_PSL_ITEM_INFO), true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E21 - this is probably a bug in the source code generator.", e);
@@ -180679,7 +180679,7 @@ public class EHC_E24 : AbstractMessage  {
 	      this.add(typeof(UAC), false, true);
 	      this.add(typeof(MSA), true, false);
 	      this.add(typeof(ERR), false, true);
-	      this.add(typeof(IVC), true, false);
+	      this.Add(typeof(IVC), true, false, true);
 	      this.add(typeof(EHC_E24_PSL_ITEM_INFO), true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E24 - this is probably a bug in the source code generator.", e);
@@ -209310,8 +209310,8 @@ public class QBP_E03 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(QPD), true, false);
-	      this.add(typeof(RCP), true, false);
+	      this.Add(typeof(QPD), true, false, true);
+	      this.Add(typeof(RCP), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating QBP_E03 - this is probably a bug in the source code generator.", e);
 	   }
@@ -209583,8 +209583,8 @@ public class QBP_E22 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, true);
-	      this.add(typeof(QPD), true, false);
-	      this.add(typeof(RCP), true, false);
+	      this.Add(typeof(QPD), true, false, true);
+	      this.Add(typeof(RCP), true, false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating QBP_E22 - this is probably a bug in the source code generator.", e);
 	   }
@@ -227747,8 +227747,8 @@ public class RSP_E03 : AbstractMessage  {
 	      this.add(typeof(UAC), false, true);
 	      this.add(typeof(MSA), true, false);
 	      this.add(typeof(ERR), false, true);
-	      this.add(typeof(QAK), true, false);
-	      this.add(typeof(QPD), true, false);
+	      this.Add(typeof(QAK), true, false, true);
+	      this.Add(typeof(QPD), true, false, true);
 	      this.add(typeof(RSP_E03_INVOICE_PROCESSING_RESULTS_INFO), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating RSP_E03 - this is probably a bug in the source code generator.", e);
@@ -228200,8 +228200,8 @@ public class RSP_E22 : AbstractMessage  {
 	      this.add(typeof(UAC), false, true);
 	      this.add(typeof(MSA), true, false);
 	      this.add(typeof(ERR), false, true);
-	      this.add(typeof(QAK), true, false);
-	      this.add(typeof(QPD), true, false);
+	      this.Add(typeof(QAK), true, false, true);
+	      this.Add(typeof(QPD), true, false, true);
 	      this.add(typeof(RSP_E22_AUTHORIZATION_INFO), false, false);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating RSP_E22 - this is probably a bug in the source code generator.", e);
@@ -233034,8 +233034,8 @@ public class SDR_S31 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, false);
-	      this.add(typeof(SDD), true, false);
-	      this.add(typeof(SCD), false, true);
+	      this.Add(typeof(SDD), true, false, true);
+	      this.Add(typeof(SCD), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating SDR_S31 - this is probably a bug in the source code generator.", e);
 	   }
@@ -233307,8 +233307,8 @@ public class SDR_S32 : AbstractMessage  {
 	      this.add(typeof(MSH), true, false);
 	      this.add(typeof(SFT), false, true);
 	      this.add(typeof(UAC), false, false);
-	      this.add(typeof(SDD), true, false);
-	      this.add(typeof(SCD), false, true);
+	      this.Add(typeof(SDD), true, false, true);
+	      this.Add(typeof(SCD), false, true, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating SDR_S32 - this is probably a bug in the source code generator.", e);
 	   }

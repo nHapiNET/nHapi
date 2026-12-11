@@ -330,7 +330,7 @@ namespace NHapi.SourceGeneration.Generators
                 {
                     if (useFactory)
                     {
-                        source.Append("\t      this.add(factory.get");
+                        source.Append($"\t      this.{GetAddMethodName(def)}(factory.get");
                         source.Append((def is GroupDef) ? "Group" : "Segment");
                         source.Append("Class(\"");
                         source.Append(def.Name);
@@ -340,7 +340,7 @@ namespace NHapi.SourceGeneration.Generators
                     }
                     else
                     {
-                        source.Append("\t      this.add(typeof(");
+                        source.Append($"\t      this.{GetAddMethodName(def)}(typeof(");
                         source.Append(def.Name);
                         source.Append("), ");
                     }
@@ -348,6 +348,7 @@ namespace NHapi.SourceGeneration.Generators
                     source.Append(def.Required.ToString().ToLower());
                     source.Append(", ");
                     source.Append(def.Repeating.ToString().ToLower());
+                    source.Append(GetChoiceArgument(def));
                     source.Append(");\r\n");
                 }
             }
@@ -641,6 +642,30 @@ namespace NHapi.SourceGeneration.Generators
             }
 
             return groupStart + offset;
+        }
+
+        /// <summary>
+        /// Returns the name of the <c>AbstractGroup</c> method used to add the structure in generated source.
+        /// Choice elements use the <c>Add(Type, bool, bool, bool)</c> overload, other structures keep using
+        /// the original <c>add(Type, bool, bool)</c> so that regenerated models only change where needed.
+        /// </summary>
+        internal static string GetAddMethodName(IStructureDef def)
+        {
+            return IsChoice(def) ? "Add" : "add";
+        }
+
+        /// <summary>
+        /// Returns the trailing choice argument for the generated add call, or an empty string if the
+        /// structure is not a choice element.
+        /// </summary>
+        internal static string GetChoiceArgument(IStructureDef def)
+        {
+            return IsChoice(def) ? ", true" : string.Empty;
+        }
+
+        private static bool IsChoice(IStructureDef def)
+        {
+            return def is SegmentDef { IsChoice: true };
         }
 
         private static bool StructuresContainsSegmentWithGroupName(IStructureDef[] structureDefs, string structureName)

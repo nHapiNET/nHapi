@@ -39,11 +39,24 @@ namespace NHapi.SourceGeneration.Generators
 
         /// <summary>Creates new SegmentDef. </summary>
         public SegmentDef(string name, string groupName, bool required, bool repeating, string description)
+            : this(name, groupName, required, repeating, false, description)
+        {
+        }
+
+        /// <summary>Creates new SegmentDef. </summary>
+        /// <param name="name">The segment name.</param>
+        /// <param name="groupName">The group name, if this is a group start or end indicator.</param>
+        /// <param name="required">Whether the segment is required.</param>
+        /// <param name="repeating">Whether the segment can repeat.</param>
+        /// <param name="choice">Whether the segment is one of a set of choice alternatives.</param>
+        /// <param name="description">The segment description.</param>
+        public SegmentDef(string name, string groupName, bool required, bool repeating, bool choice, string description)
         {
             this.name = name;
             GroupName = groupName;
             Required = required;
             Repeating = repeating;
+            IsChoice = choice;
             Description = description;
         }
 
@@ -66,6 +79,12 @@ namespace NHapi.SourceGeneration.Generators
 
         /// <summary> Returns true if this structure can repeat in the Group.  </summary>
         public virtual bool Repeating { get; }
+
+        /// <summary>
+        /// Returns true if this segment is one of a set of alternatives in a choice
+        /// (denoted by <c>&lt; ... | ... &gt;</c> in the HL7 abstract message syntax).
+        /// </summary>
+        public virtual bool IsChoice { get; }
 
         /// <summary> Returns a text description of the structure.</summary>
         public virtual string Description { get; }

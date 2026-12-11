@@ -424,9 +424,31 @@ namespace NHapi.Base.Model
         /// </returns>
         protected internal virtual string Add(Type c, bool required, bool repeating)
         {
+            return Add(c, required, repeating, false);
+        }
+
+        /// <summary> Adds a new Structure (group or segment) to this Group, indicating whether
+        /// it is one of a set of choice alternatives.  A place for the Structure is added to
+        /// the group but there are initially zero repetitions.
+        /// <para>
+        /// A choice element is one of a set of alternative structures (denoted by
+        /// <c>&lt; A | B | C &gt;</c> in the HL7 abstract message syntax), of which one must be
+        /// present, but no more than one.  The parser treats any of the choice elements as a
+        /// valid first child of the group.
+        /// </para>
+        /// </summary>
+        /// <param name="c">The type of the structure to add.</param>
+        /// <param name="required">Whether the structure is required.</param>
+        /// <param name="repeating">Whether the structure can repeat.</param>
+        /// <param name="choiceElement">Whether the structure is a choice element.</param>
+        /// <returns> the actual name used to store this structure (may be appended with
+        /// an integer if there are duplicates in the same Group).
+        /// </returns>
+        protected internal virtual string Add(Type c, bool required, bool repeating, bool choiceElement)
+        {
             var name = GetStructureName(c);
 
-            return Insert(c, required, repeating, false, items.Count, name);
+            return Insert(c, required, repeating, choiceElement, items.Count, name);
         }
 
         /// <summary>
