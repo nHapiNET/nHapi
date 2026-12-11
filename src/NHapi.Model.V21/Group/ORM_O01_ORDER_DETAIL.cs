@@ -30,9 +30,9 @@ public class ORM_O01_ORDER_DETAIL : AbstractGroup {
 	///</summary>
 	public ORM_O01_ORDER_DETAIL(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.add(typeof(OBR), true, false);
-	      this.add(typeof(ORO), true, false);
-	      this.add(typeof(RX1), true, false);
+	      this.Add(typeof(OBR), true, false, true);
+	      this.Add(typeof(ORO), true, false, true);
+	      this.Add(typeof(RX1), true, false, true);
 	      this.add(typeof(NTE), false, true);
 	      this.add(typeof(OBX), false, true);
 	      this.add(typeof(NTE), false, true);
