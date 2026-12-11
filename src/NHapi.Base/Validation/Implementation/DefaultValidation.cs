@@ -36,16 +36,51 @@ namespace NHapi.Base.Validation.Implementation
     /// </version>
     public class DefaultValidation : ValidationContextImpl
     {
+        /// <summary>
+        /// The default maximum number of characters allowed in an FT (formatted text) value.
+        /// </summary>
+        public const int DefaultMaxFtLength = 65536;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DefaultValidation"/> class, which limits
+        /// FT (formatted text) values to <see cref="DefaultMaxFtLength"/> characters.
+        /// </summary>
         public DefaultValidation()
+            : this(DefaultMaxFtLength)
         {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DefaultValidation"/> class with a custom
+        /// maximum length for FT (formatted text) values. All other rules match the parameterless
+        /// constructor.
+        /// </summary>
+        /// <remarks>
+        /// Use this when a localisation allows FT values longer than <see cref="DefaultMaxFtLength"/>
+        /// characters, for example large OBX-5 report text.
+        /// </remarks>
+        /// <param name="maxFtLength">The maximum number of characters allowed in an FT value.</param>
+        /// <exception cref="System.ArgumentOutOfRangeException">
+        /// Thrown when <paramref name="maxFtLength"/> is less than 1.
+        /// </exception>
+        public DefaultValidation(int maxFtLength)
+        {
+            if (maxFtLength < 1)
+            {
+                throw new System.ArgumentOutOfRangeException(
+                    nameof(maxFtLength),
+                    maxFtLength,
+                    "The maximum FT length must be at least 1.");
+            }
+
             IRule trim = new TrimLeadingWhitespace();
             PrimitiveRuleBindings.Add(new RuleBinding("*", "FT", trim));
             PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", trim));
             PrimitiveRuleBindings.Add(new RuleBinding("*", "TX", trim));
 
             IRule size200 = new SizeRule(200);
-            IRule size65536 = new SizeRule(65536);
-            PrimitiveRuleBindings.Add(new RuleBinding("*", "FT", size65536));
+            IRule sizeFt = new SizeRule(maxFtLength);
+            PrimitiveRuleBindings.Add(new RuleBinding("*", "FT", sizeFt));
             PrimitiveRuleBindings.Add(new RuleBinding("*", "ID", size200));
             PrimitiveRuleBindings.Add(new RuleBinding("*", "IS", size200));
         }
