@@ -39,11 +39,6 @@ namespace NHapi.Base.Parser
     /// <author>Bryan Tripp (bryan_tripp@sourceforge.net).</author>
     public class EncodingCharacters : object, ICloneable
     {
-        /// <summary>
-        /// The default truncation character, used when MSH-2 does not declare one.
-        /// </summary>
-        public const char DefaultTruncationCharacter = '#';
-
         private readonly char[] encChars;
 
         /// <summary>
@@ -160,6 +155,11 @@ namespace NHapi.Base.Parser
 
             TruncationCharacter = other.TruncationCharacter;
         }
+
+        /// <summary>
+        /// Gets the default truncation character, used when MSH-2 does not declare one.
+        /// </summary>
+        public static char DefaultTruncationCharacter { get; } = '#';
 
         /// <summary>
         /// Returns the field separator.
