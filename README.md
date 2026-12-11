@@ -48,6 +48,8 @@ For more options please read the [Getting Started](https://github.com/nHapiNET/n
 
 ## Customising Validation
 
+> `DefaultValidation(int maxFtLength)` and `NoValidation` are new in the next release and aren't in 3.2.4. For equivalents that work on 3.2.4, see [Customising Validation](https://github.com/nHapiNET/nHapi/wiki/Customising-Validation) on the wiki.
+
 Parsers apply `DefaultValidation` unless you set another `ValidationContext`. It trims leading whitespace from FT, ST and TX values and limits value lengths: 65,536 characters for FT (formatted text) and 200 for ID and IS.
 
 Some localisations allow longer FT values, for example large report text in OBX-5. You can raise the FT limit and keep the other default rules:
