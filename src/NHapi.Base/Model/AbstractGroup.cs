@@ -444,7 +444,7 @@ namespace NHapi.Base.Model
         /// <returns> the actual name used to store this structure (may be appended with
         /// an integer if there are duplicates in the same Group).
         /// </returns>
-        protected internal virtual string Add(Type c, bool required, bool repeating, bool choiceElement)
+        protected internal string Add(Type c, bool required, bool repeating, bool choiceElement)
         {
             var name = GetStructureName(c);
 
