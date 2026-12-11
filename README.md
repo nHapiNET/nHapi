@@ -46,6 +46,18 @@ From your console of choice assuming you have dotnet core installed.
 
 For more options please read the [Getting Started](https://github.com/nHapiNET/nHapi/wiki/Getting-Started) page of the wiki.
 
+## Customising Validation
+
+Parsers apply `DefaultValidation` unless you set another `ValidationContext`. It trims leading whitespace from FT, ST and TX values and limits value lengths: 65,536 characters for FT (formatted text) and 200 for ID and IS.
+
+Some localisations allow longer FT values, for example large report text in OBX-5. You can raise the FT limit and keep the other default rules:
+
+```csharp
+var parser = new PipeParser { ValidationContext = new DefaultValidation(16 * 1024 * 1024) };
+```
+
+For full control, derive from `ValidationContextImpl` and add your own `RuleBinding` entries. The first argument scopes a rule to an HL7 version, such as `"2.3.1"`, or `"*"` for all versions. You can also set `ValidationContext = null` to skip validation entirely.
+
 ## Change Log
 
 ### nHapi 3.2.0 Announcement
