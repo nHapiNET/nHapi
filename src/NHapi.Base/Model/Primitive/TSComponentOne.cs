@@ -27,8 +27,6 @@
 namespace NHapi.Base.Model.Primitive
 {
     using System;
-    using System.Globalization;
-    using System.Threading;
 
     /// <summary>
     /// <para>
@@ -241,24 +239,83 @@ namespace NHapi.Base.Model.Primitive
         /// <summary>
         /// Get the value as a date.  Throws hl7Exception if error.
         /// </summary>
-        /// <returns>Data/Time.</returns>
+        /// <remarks>
+        /// <para>
+        /// This delegates to <see cref="CommonTS.GetValueAsDate"/>, as Java HAPI's
+        /// <c>TSComponentOne.getValueAsDate()</c> delegates to <c>CommonTS</c>, so every DTM precision,
+        /// YYYY[MM[DD[HH[MM[SS[.S[S[S[S]]]]]]]]][+/-ZZZZ], is supported.
+        /// </para>
+        /// <para>
+        /// If the value has a GMT offset (+/-ZZZZ), the date and time are converted to the local time zone
+        /// of this machine and returned with <see cref="DateTimeKind.Local"/>. For example,
+        /// <c>20100101123045+0100</c> on a machine in UTC returns 11:30:45. This is the behaviour earlier
+        /// versions had for values with seconds and an offset, and it now applies to every precision.
+        /// </para>
+        /// <para>
+        /// If the value has no offset, the date and time are returned as written, with
+        /// <see cref="DateTimeKind.Unspecified"/>. A missing month or day defaults to 1.
+        /// </para>
+        /// <para>
+        /// Use <see cref="GetAsDateTimeOffset"/> to get the date and time as written, with their offset.
+        /// </para>
+        /// </remarks>
+        /// <returns>Data/Time, or <see cref="DateTime.MinValue"/> if the value is null or empty.</returns>
+        /// <exception cref="HL7Exception">If the value cannot be parsed.</exception>
         public virtual DateTime GetAsDate()
         {
             try
             {
-                var dateFormats = new string[] { LongDateTimeFormat, ShortDateTimeFormat, LongDateTimeFormatWithSecond, LongDateTimeFormatWithOffset, LongDateTimeFormatWithFractionOfSecond };
-                var val = DateTime.MinValue;
-                var culture = Thread.CurrentThread.CurrentCulture;
-                if (Value != null && Value.Length > 0)
+                if (Value == null || Value.Length == 0)
                 {
-                    val = DateTime.ParseExact(Value, dateFormats, culture, DateTimeStyles.NoCurrentDateDefault);
+                    return DateTime.MinValue;
                 }
 
-                return val;
+                return ToCommonTS(Value).GetValueAsDate()
+                    ?? throw new DataTypeException("The value has no date.");
             }
             catch (Exception)
             {
                 throw new HL7Exception("Could not get field as dateTime");
+            }
+        }
+
+        /// <summary>
+        /// Get the value as a <see cref="DateTimeOffset"/>, keeping any GMT offset (+/-ZZZZ) in the value.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// This delegates to <see cref="CommonTS.GetValueAsDateTimeOffset"/> and is the way to get the date
+        /// and time as written in the value, together with its offset. Unlike <see cref="GetAsDate"/>,
+        /// nothing is converted to local time.
+        /// </para>
+        /// <para>
+        /// If the value has no offset, the offset of the local time zone of this machine
+        /// (<see cref="TimeZoneInfo.Local"/>) at that date and time is used, as Java HAPI does. This is the
+        /// default the <see cref="CommonTS"/> and <see cref="CommonTM"/> documentation gives for a missing
+        /// offset. HL7 defines a value without an offset as the sender's local time, so callers who know
+        /// the sender's time zone should check whether <see cref="GMTOffset"/> equals
+        /// <see cref="CommonTM.GMTOffsetNotSetValue"/> and apply that zone instead.
+        /// </para>
+        /// </remarks>
+        /// <returns>
+        /// Date/Time with offset, or <see cref="DateTimeOffset.MinValue"/> if the value is null or empty.
+        /// </returns>
+        /// <exception cref="HL7Exception">If the value cannot be parsed.</exception>
+        public virtual DateTimeOffset GetAsDateTimeOffset()
+        {
+            try
+            {
+                if (Value == null || Value.Length == 0)
+                {
+                    return DateTimeOffset.MinValue;
+                }
+
+                return ToCommonTS(Value).GetValueAsDateTimeOffset()
+                    ?? throw new DataTypeException("The value has no date.");
+            }
+            catch (Exception)
+            {
+                throw new HL7Exception("Could not get field as dateTimeOffset");
             }
         }
 
@@ -314,6 +371,57 @@ namespace NHapi.Base.Model.Primitive
                 throw new HL7Exception(
                     "Could not format the date " + value + " to a long date.  Format must be " + LongDateTimeFormat);
             }
+        }
+
+        /// <summary>
+        /// Builds a separate <see cref="CommonTS"/> from an HL7 date/time value, so reading it as a date
+        /// never changes <see cref="Value"/>.
+        /// </summary>
+        /// <remarks>
+        /// Earlier versions parsed with <c>DateTime.ParseExact</c>, which also accepted an offset with a
+        /// colon (<c>+01:00</c> or <c>+1:00</c>) and a decimal point with no fractional digits
+        /// (<c>20100101123045.</c>). <see cref="CommonTS"/> only accepts the HL7 forms, so these are
+        /// rewritten first to keep those values working.
+        /// </remarks>
+        private static CommonTS ToCommonTS(string value)
+        {
+            // +H:MM or +HH:MM at the end becomes +HHMM
+            var indexOfColon = value.Length - 3;
+            if (indexOfColon > 0 && value[indexOfColon] == ':' && IsDigits(value, indexOfColon + 1, 2))
+            {
+                var indexOfSign = value.LastIndexOfAny(new[] { '+', '-' }, indexOfColon - 1);
+                var hourDigits = indexOfColon - indexOfSign - 1;
+                if (indexOfSign != -1 && (hourDigits == 1 || hourDigits == 2) && IsDigits(value, indexOfSign + 1, hourDigits))
+                {
+                    value = value.Substring(0, indexOfSign + 1)
+                        + value.Substring(indexOfSign + 1, hourDigits).PadLeft(2, '0')
+                        + value.Substring(indexOfColon + 1);
+                }
+            }
+
+            // YYYYMMDDHHMMSS. with no fractional digits drops the decimal point
+            if (value.Length > 14
+                && value[14] == '.'
+                && IsDigits(value, 0, 14)
+                && (value.Length == 15 || value[15] == '+' || value[15] == '-'))
+            {
+                value = value.Remove(14, 1);
+            }
+
+            return new CommonTS(value);
+        }
+
+        private static bool IsDigits(string value, int startIndex, int count)
+        {
+            for (var i = startIndex; i < startIndex + count; i++)
+            {
+                if (value[i] < '0' || value[i] > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 }

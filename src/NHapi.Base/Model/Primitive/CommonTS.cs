@@ -276,13 +276,13 @@ namespace NHapi.Base.Model.Primitive
                         // input time value (as long as the time val has time + offset or just time only)
                         if (timeVal != null && timeValIsOffsetOnly == false)
                         {
-                            // must make sure that the time component contains both hours and minutes
-                            // at the very least -- must be at least 4chars in length.
-                            if (timeValLessOffset.Length < 4)
+                            // must make sure that the time component contains at least the hours
+                            // -- must be at least 2 chars in length, as in Java HAPI.
+                            if (timeValLessOffset.Length < 2)
                             {
                                 var msg = "The length of the time component for the TM datatype" +
                                                  " value does not conform to the allowable format" +
-                                                 " YYYY[MM[DD[HHMM[SS[.S[S[S[S]]]]]]]][+/-ZZZZ].";
+                                                 " YYYY[MM[DD[HH[MM[SS[.S[S[S[S]]]]]]]]][+/-ZZZZ].";
                                 var e = new DataTypeException(msg);
                                 throw e;
                             } // end if
@@ -314,7 +314,7 @@ namespace NHapi.Base.Model.Primitive
                                 timeVal = timeVal.Substring(1);
                             } // end if
 
-                            var signedOffset = int.Parse(timeVal);
+                            var signedOffset = int.Parse(timeVal, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
                             tm.Offset = signedOffset;
                         } // end if
                     }
@@ -727,6 +727,98 @@ namespace NHapi.Base.Model.Primitive
             {
                 throw new DataTypeException("An unexpected exception occurred", e);
             } // end catch
+        }
+
+        /// <summary>
+        /// Returns the value as a <see cref="DateTimeOffset"/>, keeping any GMT offset in the value.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Ported from Java HAPI's <c>CommonTS.getValueAsCalendar()</c>. Every precision,
+        /// YYYY[MM[DD[HH[MM[SS[.S[S[S[S]]]]]]]]][+/-ZZZZ], is supported.
+        /// </para>
+        /// <para>
+        /// If the value has no offset, the offset of the local time zone of this machine at that date and
+        /// time is used, as HAPI does. Unlike HAPI, a missing month or day defaults to 1 and fractional
+        /// seconds keep .NET precision.
+        /// </para>
+        /// </remarks>
+        /// <returns>The date and time with offset, or null if no value has been set.</returns>
+        /// <exception cref="DataTypeException">If the value cannot be represented.</exception>
+        public virtual DateTimeOffset? GetValueAsDateTimeOffset()
+        {
+            if (!TryGetDateTime(out var dateTime, out var offset))
+            {
+                return null;
+            }
+
+            try
+            {
+                return new DateTimeOffset(dateTime, offset ?? TimeZoneInfo.Local.GetUtcOffset(dateTime));
+            }
+            catch (ArgumentException e)
+            {
+                throw new DataTypeException("The TS datatype value cannot be represented as a DateTimeOffset.", e);
+            }
+        }
+
+        /// <summary>
+        /// Returns the value as a <see cref="DateTime"/>.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Ported from Java HAPI's <c>CommonTS.getValueAsDate()</c>. If the value has a GMT offset, the
+        /// date and time are converted to the local time zone of this machine and returned with
+        /// <see cref="DateTimeKind.Local"/>. If it has no offset, they are returned as written with
+        /// <see cref="DateTimeKind.Unspecified"/>.
+        /// </para>
+        /// <para>
+        /// Unlike HAPI, a missing month or day defaults to 1 and fractional seconds keep .NET precision.
+        /// </para>
+        /// </remarks>
+        /// <returns>The date and time, or null if no value has been set.</returns>
+        /// <exception cref="DataTypeException">If the value cannot be represented.</exception>
+        public virtual DateTime? GetValueAsDate()
+        {
+            if (!TryGetDateTime(out var dateTime, out var offset))
+            {
+                return null;
+            }
+
+            if (!offset.HasValue)
+            {
+                return dateTime;
+            }
+
+            try
+            {
+                return new DateTimeOffset(dateTime, offset.Value).LocalDateTime;
+            }
+            catch (ArgumentException e)
+            {
+                throw new DataTypeException("The TS datatype value cannot be represented as a DateTime.", e);
+            }
+        }
+
+        private bool TryGetDateTime(out DateTime dateTime, out TimeSpan? offset)
+        {
+            dateTime = default(DateTime);
+            offset = null;
+
+            var dateValue = dt?.Value;
+            if (string.IsNullOrEmpty(dateValue) || dateValue.Equals("\"\""))
+            {
+                return false;
+            }
+
+            dateTime = dt.GetValueAsDate();
+            if (tm != null)
+            {
+                dateTime = dateTime.Add(tm.GetValueAsTimeSpan());
+                offset = tm.GetGMTOffsetAsTimeSpan();
+            }
+
+            return true;
         }
     }
 }
