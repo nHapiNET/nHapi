@@ -102,69 +102,36 @@ namespace NHapi.Base.Parser
             var lookup = BuildEncodingLookups(encodingCharacters);
             var result = new StringBuilder();
 
-            for (var i = 0; i < text.Length; i++)
+            var i = 0;
+            while (i < text.Length)
             {
-                var charReplaced = false;
                 var currentCharacter = text[i];
-
-                if (!lookup.SpecialCharacters.Contains(currentCharacter))
-                {
-                    result.Append(currentCharacter);
-                    continue;
-                }
 
                 // Formatting escape sequences such as \.br\ should be left alone, unless every
                 // escape character has to be escaped
+                var passThroughLength = 0;
                 if (currentCharacter == encodingCharacters.EscapeCharacter && !escapeAllEscapeCharacters)
                 {
-                    var nextCharacterIndex = i + 1;
-
-                    if (nextCharacterIndex < text.Length)
-                    {
-                        var nextCharacter = text[nextCharacterIndex];
-
-                        // Check for \.br\
-                        switch (nextCharacter)
-                        {
-                            case '.':
-                            case 'C':
-                            case 'M':
-                            case 'X':
-                            case 'Z':
-                                var nextEscapeCharacterIndex = text.IndexOf(currentCharacter, nextCharacterIndex);
-                                if (nextEscapeCharacterIndex > 0)
-                                {
-                                    result.Append(text, i, (nextEscapeCharacterIndex + 1) - i);
-                                    charReplaced = true;
-                                    i = nextEscapeCharacterIndex;
-                                }
-
-                                break;
-
-                            case 'H':
-                            case 'N':
-                                var twoCharactersAheadIndex = i + 2;
-                                if (twoCharactersAheadIndex < text.Length && text[twoCharactersAheadIndex] == encodingCharacters.EscapeCharacter)
-                                {
-                                    if (twoCharactersAheadIndex > 0)
-                                    {
-                                        result.Append(text, i, (twoCharactersAheadIndex + 1) - i);
-                                        charReplaced = true;
-                                        i = twoCharactersAheadIndex;
-                                    }
-                                }
-
-                                break;
-                        }
-                    }
+                    passThroughLength = GetPassThroughLength(text, i, currentCharacter);
                 }
 
-                if (charReplaced)
+                if (passThroughLength > 0)
                 {
+                    result.Append(text, i, passThroughLength);
+                    i += passThroughLength;
                     continue;
                 }
 
-                result.Append(lookup.EscapeSequences[currentCharacter]);
+                if (lookup.SpecialCharacters.Contains(currentCharacter))
+                {
+                    result.Append(lookup.EscapeSequences[currentCharacter]);
+                }
+                else
+                {
+                    result.Append(currentCharacter);
+                }
+
+                i++;
             }
 
             return result.ToString();
@@ -216,74 +183,130 @@ namespace NHapi.Base.Parser
             var result = new StringBuilder();
             var lookup = BuildEncodingLookups(encodingCharacters);
 
-            for (var i = 0; i < text.Length; i++)
+            var i = 0;
+            while (i < text.Length)
             {
                 var currentCharacter = text[i];
 
-                if (currentCharacter != encodingCharacters.EscapeCharacter)
+                if (currentCharacter == encodingCharacters.EscapeCharacter
+                    && TryMatchEscapeSequence(text, i, encodingCharacters, lookup, result, out var consumedLength))
                 {
-                    result.Append(currentCharacter);
+                    i += consumedLength;
                     continue;
                 }
 
-                var foundEncoding = false;
-
-                foreach (var keyValuePair in lookup.EscapeSequences)
-                {
-                    var escapeSequence = keyValuePair.Value;
-                    var character = keyValuePair.Key;
-                    var escapeSequenceLength = escapeSequence.Length;
-
-                    var canExtractSubstring = i + escapeSequenceLength <= text.Length;
-                    if (canExtractSubstring && text.Substring(i, escapeSequenceLength).Equals(escapeSequence))
-                    {
-                        result.Append(character);
-                        i += escapeSequenceLength - 1;
-                        foundEncoding = true;
-                        break;
-                    }
-                }
-
-                if (foundEncoding)
-                {
-                    continue;
-                }
-
-                // \P\ is the truncation character escape (v2.7 onwards). It is only decoded here, because
-                // whether the truncation character needs escaping depends on the conformance length of the component.
-                var truncationEscapeSequence = lookup.TruncationEscapeSequence;
-                if (i + truncationEscapeSequence.Length <= text.Length
-                    && string.CompareOrdinal(text, i, truncationEscapeSequence, 0, truncationEscapeSequence.Length) == 0)
-                {
-                    result.Append(encodingCharacters.TruncationCharacter);
-                    i += truncationEscapeSequence.Length - 1;
-                    continue;
-                }
-
-                // Any other terminated sequence which starts with a known escape code is left intact exactly as
-                // written. This covers the formatting codes such as \.br\, \H\ and \N\, hexadecimal data \Xhh\,
-                // the character set codes \C..\ and \M..\ and locally defined \Z..\.
-                var nextCharacterIndex = i + 1;
-                if (nextCharacterIndex < text.Length && IsKnownEscapeCode(text[nextCharacterIndex]))
-                {
-                    var closingEscapeIndex = text.IndexOf(encodingCharacters.EscapeCharacter, nextCharacterIndex);
-                    if (closingEscapeIndex > 0)
-                    {
-                        result.Append(text, i, (closingEscapeIndex + 1) - i);
-                        i = closingEscapeIndex;
-                        continue;
-                    }
-                }
-
-                // Otherwise this is a stray escape character: one not followed by a known escape code, or one
-                // with no closing escape character. Chapter 2 (section 2.7) says the escape character SHALL be
-                // escaped in data, but gives no receiver rule for malformed sequences. We keep the stray escape
-                // character literally and carry on decoding after it, so "a\b c\F\" becomes "a\b c|" and a
-                // terminated unknown sequence such as "\Q\" is kept as written.
+                // Either an ordinary character, or a stray escape character: one not followed by a known escape
+                // code, or one with no closing escape character. Chapter 2 (section 2.7) says the escape character
+                // SHALL be escaped in data, but gives no receiver rule for malformed sequences. We keep the stray
+                // escape character literally and carry on decoding after it, so "a\b c\F\" becomes "a\b c|" and
+                // a terminated unknown sequence such as "\Q\" is kept as written.
                 result.Append(currentCharacter);
+                i++;
             }
 
             return result.ToString();
+        }
+
+        /// <summary>
+        /// Returns the length of the formatting, hexadecimal or character set escape sequence, such as \.br\, \H\,
+        /// \Xhh\, \C..\, \M..\ or \Z..\, which starts at <paramref name="index"/> and should be passed through
+        /// when escaping, or 0 if there isn't one.
+        /// </summary>
+        /// <param name="text">The text being escaped.</param>
+        /// <param name="index">The index of an escape character in <paramref name="text"/>.</param>
+        /// <param name="escapeCharacter">The escape character.</param>
+        /// <returns>The number of characters to pass through, or 0.</returns>
+        private static int GetPassThroughLength(string text, int index, char escapeCharacter)
+        {
+            var nextCharacterIndex = index + 1;
+            if (nextCharacterIndex >= text.Length)
+            {
+                return 0;
+            }
+
+            switch (text[nextCharacterIndex])
+            {
+                case '.':
+                case 'C':
+                case 'M':
+                case 'X':
+                case 'Z':
+                    var nextEscapeCharacterIndex = text.IndexOf(escapeCharacter, nextCharacterIndex);
+                    return nextEscapeCharacterIndex > 0 ? (nextEscapeCharacterIndex + 1) - index : 0;
+
+                case 'H':
+                case 'N':
+                    var twoCharactersAheadIndex = index + 2;
+                    return twoCharactersAheadIndex < text.Length && text[twoCharactersAheadIndex] == escapeCharacter
+                        ? (twoCharactersAheadIndex + 1) - index
+                        : 0;
+
+                default:
+                    return 0;
+            }
+        }
+
+        /// <summary>
+        /// Tries to decode the escape sequence which starts at <paramref name="index"/>, appending the decoded text
+        /// to <paramref name="result"/>.
+        /// </summary>
+        /// <remarks>
+        /// The delimiter and hexadecimal line break escapes are decoded first, then the truncation escape \P\
+        /// (v2.7 onwards). Whether the truncation character needs escaping depends on the conformance length of the
+        /// component, so it is only decoded here. Any other terminated sequence which starts with a known escape
+        /// code is appended exactly as written. This covers the formatting codes such as \.br\, \H\ and \N\,
+        /// hexadecimal data \Xhh\, the character set codes \C..\ and \M..\ and locally defined \Z..\.
+        /// </remarks>
+        /// <param name="text">The text being un-escaped.</param>
+        /// <param name="index">The index of an escape character in <paramref name="text"/>.</param>
+        /// <param name="encodingCharacters">The encoding characters of the message.</param>
+        /// <param name="lookup">The escape sequence lookups for <paramref name="encodingCharacters"/>.</param>
+        /// <param name="result">The builder to append the decoded text to.</param>
+        /// <param name="consumedLength">The number of characters of <paramref name="text"/> that were decoded.</param>
+        /// <returns><see langword="true"/> if an escape sequence was decoded, otherwise <see langword="false"/>.</returns>
+        private static bool TryMatchEscapeSequence(
+            string text,
+            int index,
+            EncodingCharacters encodingCharacters,
+            EncodingLookups lookup,
+            StringBuilder result,
+            out int consumedLength)
+        {
+            foreach (var keyValuePair in lookup.EscapeSequences)
+            {
+                var escapeSequence = keyValuePair.Value;
+                if (index + escapeSequence.Length <= text.Length
+                    && text.Substring(index, escapeSequence.Length).Equals(escapeSequence))
+                {
+                    result.Append(keyValuePair.Key);
+                    consumedLength = escapeSequence.Length;
+                    return true;
+                }
+            }
+
+            var truncationEscapeSequence = lookup.TruncationEscapeSequence;
+            if (index + truncationEscapeSequence.Length <= text.Length
+                && string.CompareOrdinal(text, index, truncationEscapeSequence, 0, truncationEscapeSequence.Length) == 0)
+            {
+                result.Append(encodingCharacters.TruncationCharacter);
+                consumedLength = truncationEscapeSequence.Length;
+                return true;
+            }
+
+            var nextCharacterIndex = index + 1;
+            if (nextCharacterIndex < text.Length && IsKnownEscapeCode(text[nextCharacterIndex]))
+            {
+                var closingEscapeIndex = text.IndexOf(encodingCharacters.EscapeCharacter, nextCharacterIndex);
+                if (closingEscapeIndex > 0)
+                {
+                    consumedLength = (closingEscapeIndex + 1) - index;
+                    result.Append(text, index, consumedLength);
+                    return true;
+                }
+            }
+
+            consumedLength = 0;
+            return false;
         }
 
         /// <summary>
