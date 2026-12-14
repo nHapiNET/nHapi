@@ -174,6 +174,10 @@ namespace NHapi.Base.Model.Primitive
 
                     try
                     {
+                        // clear any parts left over from an earlier value, so a shorter value
+                        // (for example "13" after "1230+0100") does not keep them
+                        ResetParts();
+
                         // If the GMT offset exists then extract it from the input string and store it
                         // in another variable called tempOffset. Also, store the time value
                         // (without the offset)in a separate variable called timeVal.
@@ -360,7 +364,9 @@ namespace NHapi.Base.Model.Primitive
                 }
                 else
                 {
-                    // set the private value field to null or empty space.
+                    // set the private value field to null or empty space, and clear the parts
+                    // and offset of any earlier value, as the value no longer has any.
+                    ResetParts();
                     valueRenamed = value;
                 }
             }
@@ -726,7 +732,9 @@ namespace NHapi.Base.Model.Primitive
         /// </summary>
         /// <remarks>
         /// Ported from the time zone part of Java HAPI's <c>CommonTM.getValueAsCalendar()</c>, which only
-        /// applies the offset when it is set and not omitted.
+        /// applies the offset when it is set and not omitted. Setting <see cref="Value"/> to null, empty or
+        /// <c>""</c> clears the offset, so this returns null after that, unless <see cref="Offset"/> is
+        /// set again.
         /// </remarks>
         /// <returns>The GMT offset, or null.</returns>
         public virtual TimeSpan? GetGMTOffsetAsTimeSpan()
@@ -737,6 +745,16 @@ namespace NHapi.Base.Model.Primitive
             }
 
             return new TimeSpan(GMTOffset / 100, GMTOffset % 100, 0);
+        }
+
+        private void ResetParts()
+        {
+            Hour = 0;
+            Minute = 0;
+            Second = 0;
+            FractSecond = 0;
+            GMTOffset = GMTOffsetNotSetValue;
+            omitOffsetFg = 'n';
         }
     }
 }
