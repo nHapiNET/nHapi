@@ -251,8 +251,10 @@ namespace NHapi.Base.Parser
         /// to <paramref name="result"/>.
         /// </summary>
         /// <remarks>
-        /// The delimiter and hexadecimal line break escapes are decoded first, then the truncation escape \P\
-        /// (v2.7 onwards). Whether the truncation character needs escaping depends on the conformance length of the
+        /// The delimiter and hexadecimal line break escapes are decoded first, then the truncation escape \P\.
+        /// \P\ is defined from v2.8. v2.7 introduced the truncation character but no escape code for it. So \P\ is
+        /// only decoded when <see cref="EncodingCharacters.HasTruncationCharacter"/> is set, and is otherwise kept
+        /// as written. Whether the truncation character needs escaping depends on the conformance length of the
         /// component, so it is only decoded here. Any other terminated sequence which starts with a known escape
         /// code is appended exactly as written. This covers the formatting codes such as \.br\, \H\ and \N\,
         /// hexadecimal data \Xhh\, the character set codes \C..\ and \M..\ and locally defined \Z..\.
@@ -285,7 +287,8 @@ namespace NHapi.Base.Parser
             }
 
             var truncationEscapeSequence = lookup.TruncationEscapeSequence;
-            if (index + truncationEscapeSequence.Length <= text.Length
+            if (encodingCharacters.HasTruncationCharacter
+                && index + truncationEscapeSequence.Length <= text.Length
                 && string.CompareOrdinal(text, index, truncationEscapeSequence, 0, truncationEscapeSequence.Length) == 0)
             {
                 result.Append(encodingCharacters.TruncationCharacter);

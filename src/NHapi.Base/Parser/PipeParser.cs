@@ -597,7 +597,7 @@ namespace NHapi.Base.Parser
                             throw new HL7Exception($"Current segment does not implement ISegment and therefore cannot be parsed.");
                         }
 
-                        Parse(next, segments[i], GetEncodingChars(@string), repetition, parserOptions);
+                        Parse(next, segments[i], GetEncodingChars(@string, message.Version), repetition, parserOptions);
                     }
                 }
             }
@@ -844,11 +844,13 @@ namespace NHapi.Base.Parser
         /// Returns object that contains the field separator and encoding characters
         /// for this message.
         /// <para>
-        /// There's an additional character starting with v2.7 (truncation), but we will
-        /// accept it in messages of any version.
+        /// From v2.8, MSH-2 has a fifth character, the truncation character, and the truncation escape \P\ is
+        /// decoded. Before v2.8 a fifth character is ignored and \P\ is kept as written.
         /// </para>
         /// </summary>
-        private static EncodingCharacters GetEncodingChars(string message)
+        /// <param name="message">The message text.</param>
+        /// <param name="version">The HL7 version of the message, or <see langword="null"/> if it isn't known.</param>
+        private static EncodingCharacters GetEncodingChars(string message, string version)
         {
             if (message.Length < 9)
             {
@@ -869,7 +871,7 @@ namespace NHapi.Base.Parser
                 encodingCharacters += possibleTruncationCharacter;
             }
 
-            return new EncodingCharacters(fieldSeparator, encodingCharacters);
+            return EncodingCharacters.Create(fieldSeparator, encodingCharacters, version);
         }
 
         private static string EncodePrimitive(IPrimitive p, EncodingCharacters encodingChars, ParserOptions parserOptions)
@@ -977,7 +979,7 @@ namespace NHapi.Base.Parser
                     $"Encoding characters (MSH-2) value '{encCharString}' invalid -- must be 4 or 5 characters", ErrorCode.DATA_TYPE_ERROR);
             }
 
-            return new EncodingCharacters(fieldSep, encCharString);
+            return EncodingCharacters.Create(fieldSep, encCharString, msh.Message.Version);
         }
 
         /// <returns>
@@ -985,7 +987,7 @@ namespace NHapi.Base.Parser
         /// </returns>
         private MessageStructure GetStructure(string message)
         {
-            var encodingCharacters = GetEncodingChars(message);
+            var encodingCharacters = GetEncodingChars(message, null);
             var explicitlyDefined = true;
             string wholeFieldNine;
             string messageStructure;
