@@ -55,13 +55,14 @@ namespace NHapi.Base.NUnit.Model.Primitive
         #endregion
 
         #region Offset
-        [TestCase("ar-SA", -1000)]
-        [TestCase("ar-SA", -1200)]
-        [TestCase("he-IL", -1000)]
-        [TestCase("he-IL", -1200)]
-        [TestCase("fa-IR", -1000)]
-        [TestCase("fa-IR", -1200)]
-        public void Offset_NegativeOffsetInCultureWithBidiMark_IsAccepted(string cultureName, int offset)
+        [TestCase("ar-SA", -1000, -10)]
+        [TestCase("ar-SA", -1200, -12)]
+        [TestCase("he-IL", -1000, -10)]
+        [TestCase("he-IL", -1200, -12)]
+        [TestCase("fa-IR", -1000, -10)]
+        [TestCase("fa-IR", -1200, -12)]
+        public void Offset_NegativeOffsetInCultureWithBidiMark_IsAccepted(
+            string cultureName, int offset, int offsetHours)
         {
             // Arrange
             var tm = new CommonTM();
@@ -73,7 +74,7 @@ namespace NHapi.Base.NUnit.Model.Primitive
             Assert.Multiple(() =>
             {
                 Assert.That(tm.GMTOffset, Is.EqualTo(offset));
-                Assert.That(tm.GetGMTOffsetAsTimeSpan(), Is.EqualTo(TimeSpan.FromHours(offset / 100)));
+                Assert.That(tm.GetGMTOffsetAsTimeSpan(), Is.EqualTo(TimeSpan.FromHours(offsetHours)));
             });
         }
         #endregion
