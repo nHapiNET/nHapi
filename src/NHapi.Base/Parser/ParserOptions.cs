@@ -188,8 +188,8 @@
         /// </para>
         /// <para>
         /// If set to <see langword="false"/>, escape sequences found in a value, such as the formatting codes
-        /// <c>\.br\</c>, <c>\H\</c> and <c>\N\</c>, hexadecimal data <c>\Xhh\</c> and the character set codes
-        /// <c>\C..\</c>, <c>\M..\</c> and <c>\Z..\</c>, are passed through unescaped. This lets you write
+        /// <c>\.br\</c>, <c>\H\</c> and <c>\N\</c>, hexadecimal data <c>\Xhh\</c>, the character set codes
+        /// <c>\C..\</c> and <c>\M..\</c>, and locally defined <c>\Z..\</c>, are passed through unescaped. This lets you write
         /// formatted text into a value, but an escaped escape sequence such as <c>\E\X41\E\</c> becomes a live
         /// <c>\X41\</c> sequence when the message is encoded again.
         /// </para>
