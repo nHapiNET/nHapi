@@ -166,9 +166,10 @@ namespace NHapi.Base.Parser
         /// </para>
         /// <para>
         /// The truncation escape \P\ is defined from v2.8. It is decoded to the truncation character only when
-        /// <see cref="EncodingCharacters.HasTruncationCharacter"/> is set, which the parsers do for v2.8 and
-        /// later messages, and for v2.7 and v2.7.1 messages whose MSH-2 declares a truncation character.
-        /// Otherwise it's kept as written, like any unrecognised sequence.
+        /// <see cref="EncodingCharacters.HasTruncationCharacter"/> is set. <see cref="PipeParser"/> and
+        /// <see cref="EncodingCharacters.FromMessage"/> set it for v2.8 and later messages, and for v2.7 and
+        /// v2.7.1 messages whose MSH-2 declares a truncation character. <see cref="LegacyPipeParser"/> never
+        /// sets it, so it keeps \P\ as written. Otherwise \P\ is kept as written, like any unrecognised sequence.
         /// </para>
         /// <para>
         /// HL7 v2.x chapter 2 (section 2.7 in v2.5 to v2.8, section 2.6 in v2.9.1) defines escape sequences
