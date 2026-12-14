@@ -447,14 +447,72 @@
         {
             // Arrange / Act
             var sut = EncodingCharacters.Create('|', encodingCharacters, version);
+            var unescaped = Escape.UnescapeText("abcde\\P\\", sut);
 
             Assert.Multiple(() =>
             {
                 // Assert
                 Assert.That(sut.TruncationCharacter, Is.EqualTo(expectedTruncationCharacter));
                 Assert.That(sut.HasTruncationCharacter, Is.EqualTo(expectedHasTruncationCharacter));
-                Assert.That(sut.ToString(), Is.EqualTo("^~\\&"));
+                Assert.That(
+                    unescaped,
+                    Is.EqualTo(expectedHasTruncationCharacter ? $"abcde{expectedTruncationCharacter}" : "abcde\\P\\"));
             });
+        }
+
+        [TestCase("2.8", "^~#&")]
+        [TestCase("2.8", "#~\\&")]
+        [TestCase("2.8", "^#\\&")]
+        [TestCase("2.8", "^~\\#")]
+        [TestCase("2.8.1", "^~#&")]
+        public void Create_DefaultTruncationCharacterIsADelimiter_DoesNotSetHasTruncationCharacter(
+            string version, string encodingCharacters)
+        {
+            // Arrange / Act
+            var sut = EncodingCharacters.Create('|', encodingCharacters, version);
+
+            // Assert
+            Assert.That(sut.HasTruncationCharacter, Is.False);
+        }
+
+        [Test]
+        public void Create_DefaultTruncationCharacterIsFieldSeparator_DoesNotSetHasTruncationCharacter()
+        {
+            // Arrange / Act
+            var sut = EncodingCharacters.Create('#', "^~\\&", "2.8");
+
+            // Assert
+            Assert.That(sut.HasTruncationCharacter, Is.False);
+        }
+
+        [TestCase("2.5", "^~\\&$", '#')]
+        [TestCase("2.7", "^~\\&^", '#')]
+        [TestCase("2.7", "^~\\& ", '#')]
+        [TestCase("2.8", "^~\\&\\", '#')]
+        [TestCase("2.8", "^~\\&\t", '#')]
+        [TestCase("2.8", "^~\\&|", '#')]
+        [TestCase("2.8", "^~\\&$%", '$')]
+        public void Create_FifthCharacterIgnoredOrExtraCharacters_ReadsMsh2LikeTheParser(
+            string version, string encodingCharacters, char expectedTruncationCharacter)
+        {
+            // Arrange / Act
+            var sut = EncodingCharacters.Create('|', encodingCharacters, version);
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(sut.ToString(), Is.EqualTo("^~\\&"));
+                Assert.That(sut.TruncationCharacter, Is.EqualTo(expectedTruncationCharacter));
+            });
+        }
+
+        [Test]
+        public void Constructor_WithTruncationCharacterEqualToFieldSeparator_ThrowsHl7Exception()
+        {
+            // Arrange / Act / Assert
+            Assert.That(
+                () => new EncodingCharacters('|', '^', '~', '\\', '&', '|'),
+                Throws.TypeOf<HL7Exception>());
         }
 
         private static readonly object[] EncodingCharactersConstructorTestData =
