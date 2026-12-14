@@ -845,7 +845,8 @@ namespace NHapi.Base.Parser
         /// for this message.
         /// <para>
         /// From v2.8, MSH-2 has a fifth character, the truncation character, and the truncation escape \P\ is
-        /// decoded. Before v2.8 a fifth character is ignored and \P\ is kept as written.
+        /// decoded. For v2.7 and v2.7.1, \P\ is decoded only when MSH-2 declares a fifth character. Before v2.7
+        /// a fifth character is ignored and \P\ is kept as written.
         /// </para>
         /// </summary>
         /// <param name="message">The message text.</param>
@@ -857,21 +858,8 @@ namespace NHapi.Base.Parser
                 throw new HL7Exception($"Invalid message content: '{message}'");
             }
 
-            var fieldSeparator = message[3];
-            var encodingCharacters = message.Substring(4, 4);
-
-            // The truncation character is used when MSH-2 has a fifth character. Anything which can't be one,
-            // such as a segment terminator or a repeat of another encoding character, is ignored as before.
-            var possibleTruncationCharacter = message[8];
-            if (possibleTruncationCharacter != fieldSeparator
-                && !char.IsWhiteSpace(possibleTruncationCharacter)
-                && !char.IsControl(possibleTruncationCharacter)
-                && encodingCharacters.IndexOf(possibleTruncationCharacter) == -1)
-            {
-                encodingCharacters += possibleTruncationCharacter;
-            }
-
-            return EncodingCharacters.Create(fieldSeparator, encodingCharacters, version);
+            return EncodingCharacters.Create(
+                message[3], EncodingCharacters.GetEncodingCharactersFromMessageText(message), version);
         }
 
         private static string EncodePrimitive(IPrimitive p, EncodingCharacters encodingChars, ParserOptions parserOptions)
