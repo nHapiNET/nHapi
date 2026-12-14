@@ -263,7 +263,7 @@ namespace NHapi.Base.Parser
             var segmentIter = new FilterIterator(messageIter, segmentsOnly);
 
             var segments = Split(@string, SegDelim);
-            var encodingChars = GetEncodingChars(@string, message.Version);
+            var encodingChars = GetEncodingChars(@string);
 
             var delimiter = '|';
             for (var i = 0; i < segments.Length; i++)
@@ -771,17 +771,9 @@ namespace NHapi.Base.Parser
         /// <summary> Returns object that contains the field separator and encoding characters
         /// for this message.
         /// </summary>
-        /// <remarks>
-        /// The truncation escape \P\ is decoded for v2.8 and later messages, using a fifth MSH-2 character as
-        /// the truncation character if there is one. For v2.7 and v2.7.1 it's decoded only when MSH-2 declares
-        /// a fifth character. Before v2.7 a fifth character is ignored and \P\ is kept as written.
-        /// </remarks>
-        /// <param name="message">The message text.</param>
-        /// <param name="version">The HL7 version of the message, or <see langword="null"/> if it isn't known.</param>
-        private static EncodingCharacters GetEncodingChars(string message, string version)
+        private static EncodingCharacters GetEncodingChars(string message)
         {
-            return EncodingCharacters.Create(
-                message[3], EncodingCharacters.GetEncodingCharactersFromMessageText(message), version);
+            return new EncodingCharacters(message[3], message.Substring(4, 8 - 4));
         }
 
         private static string EncodePrimitive(IPrimitive p, EncodingCharacters encodingChars)
@@ -870,7 +862,7 @@ namespace NHapi.Base.Parser
         /// </returns>
         private MessageStructure GetStructure(string message)
         {
-            var ec = GetEncodingChars(message, null);
+            var ec = GetEncodingChars(message);
             var explicityDefined = true;
             string wholeFieldNine;
             string messageStructure;
