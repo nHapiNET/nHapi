@@ -87,6 +87,8 @@ namespace NHapi.Base.Model.Primitive
     {
         private static readonly IHapiLog Log;
 
+        private static readonly TimeSpan MaxOffset = TimeSpan.FromHours(14);
+
         private CommonDT dt;
         private CommonTM tm;
 
@@ -105,8 +107,9 @@ namespace NHapi.Base.Model.Primitive
 
         /// <summary> Constructs a TS object with the given value.
         /// The stored value will be in the following
-        /// format YYYY[MM[DD[HHMM[SS[.S[S[S[S]]]]]]]][+/-ZZZZ].
+        /// format YYYY[MM[DD[HH[MM[SS[.S[S[S[S]]]]]]]]][+/-ZZZZ].
         /// </summary>
+        /// <remarks>See <see cref="Value"/> for the time precisions accepted.</remarks>
         public CommonTS(string val)
         {
             Value = val;
@@ -115,9 +118,12 @@ namespace NHapi.Base.Model.Primitive
         /// <summary> Returns the HL7 TS string value.</summary>
         /// <summary> This method takes in a string HL7 Time Stamp value and performs validations.
         /// The stored value will be in the following
-        /// format YYYY[MM[DD[HHMM[SS[.S[S[S[S]]]]]]]][+/-ZZZZ].
-        /// Note: Trailing zeros supplied in the time value (HHMM[SS[.S[S[S[S]]]]]])
+        /// format YYYY[MM[DD[HH[MM[SS[.S[S[S[S]]]]]]]]][+/-ZZZZ].
+        /// Note: Trailing zeros supplied in the time value (HH[MM[SS[.S[S[S[S]]]]]])
         /// and GMT offset ([+/-ZZZZ]) will be preserved.
+        /// Note: A time with only the hour (HH) is accepted, as in Java HAPI and as the DTM data type of
+        /// HL7 v2.5 and later allows. The TS formats of HL7 v2.1 and v2.2 require at least HHMM when a time
+        /// is sent, so accepting HH for those versions is a leniency.
         /// Note: If the GMT offset is not supplied then the local
         /// time zone (using standard time zone format which is not modified for daylight savings)
         /// will be stored as a default.
@@ -740,27 +746,20 @@ namespace NHapi.Base.Model.Primitive
         /// <para>
         /// If the value has no offset, the offset of the local time zone of this machine at that date and
         /// time is used, as HAPI does. HL7 defines such a value as the local time of the sender, so this
-        /// is only right when sender and receiver share a time zone. Unlike HAPI, a missing month or day
-        /// defaults to 1 and fractional seconds keep .NET precision.
+        /// is only right when sender and receiver share a time zone. A time that occurs twice when clocks
+        /// go back is taken as standard time, as HAPI's <c>GregorianCalendar</c> does, and a time skipped
+        /// when clocks go forward gets the standard offset. Unlike HAPI, a missing month or day defaults
+        /// to 1 and fractional seconds keep .NET precision.
         /// </para>
         /// </remarks>
         /// <returns>The date and time with offset, or null if no value has been set.</returns>
-        /// <exception cref="DataTypeException">If the value cannot be represented.</exception>
+        /// <exception cref="DataTypeException">
+        /// If the value cannot be represented, for example because its offset is more than 14 hours or the
+        /// date and time in UTC fall outside the range of <see cref="DateTimeOffset"/>.
+        /// </exception>
         public virtual DateTimeOffset? GetValueAsDateTimeOffset()
         {
-            if (!TryGetDateTime(out var dateTime, out var offset))
-            {
-                return null;
-            }
-
-            try
-            {
-                return new DateTimeOffset(dateTime, offset ?? TimeZoneInfo.Local.GetUtcOffset(dateTime));
-            }
-            catch (ArgumentException e)
-            {
-                throw new DataTypeException("The TS datatype value cannot be represented as a DateTimeOffset.", e);
-            }
+            return GetValueAsDateTimeOffset(TimeZoneInfo.Local);
         }
 
         /// <summary>
@@ -774,31 +773,101 @@ namespace NHapi.Base.Model.Primitive
         /// <see cref="DateTimeKind.Unspecified"/>.
         /// </para>
         /// <para>
+        /// The conversion matches <c>DateTime.ParseExact</c> with the <c>zzz</c> format, which earlier
+        /// versions of <see cref="TSComponentOne.GetAsDate"/> used. If the time in UTC falls outside the
+        /// range of <see cref="DateTime"/>, as <c>99991231235959-0500</c> does, the local offset at the
+        /// date and time as written is used instead. If the local result falls outside that range, a
+        /// <see cref="DataTypeException"/> is thrown rather than returning <see cref="DateTime.MinValue"/>
+        /// or <see cref="DateTime.MaxValue"/>.
+        /// </para>
+        /// <para>
         /// Unlike HAPI, a missing month or day defaults to 1 and fractional seconds keep .NET precision.
         /// </para>
         /// </remarks>
         /// <returns>The date and time, or null if no value has been set.</returns>
-        /// <exception cref="DataTypeException">If the value cannot be represented.</exception>
+        /// <exception cref="DataTypeException">
+        /// If the value cannot be represented, for example because its offset is more than 14 hours or the
+        /// local date and time fall outside the range of <see cref="DateTime"/>.
+        /// </exception>
         public virtual DateTime? GetValueAsDate()
+        {
+            return GetValueAsDate(TimeZoneInfo.Local);
+        }
+
+        /// <summary>
+        /// Returns the value as a <see cref="DateTimeOffset"/>, using <paramref name="localZone"/> in place of
+        /// the local time zone of this machine, so tests can use a known zone.
+        /// </summary>
+        internal DateTimeOffset? GetValueAsDateTimeOffset(TimeZoneInfo localZone)
         {
             if (!TryGetDateTime(out var dateTime, out var offset))
             {
                 return null;
             }
 
-            if (!offset.HasValue)
-            {
-                return dateTime;
-            }
-
             try
             {
-                return new DateTimeOffset(dateTime, offset.Value).LocalDateTime;
+                return new DateTimeOffset(dateTime, offset ?? localZone.GetUtcOffset(dateTime));
             }
             catch (ArgumentException e)
             {
-                throw new DataTypeException("The TS datatype value cannot be represented as a DateTime.", e);
+                throw new DataTypeException("The TS datatype value cannot be represented as a DateTimeOffset.", e);
             }
+        }
+
+        /// <summary>
+        /// Returns the value as a <see cref="DateTime"/>, converting a value with an offset to
+        /// <paramref name="localZone"/> in place of the local time zone of this machine, so tests can use a
+        /// known zone. The result has <see cref="DateTimeKind.Local"/> only when
+        /// <paramref name="localZone"/> is <see cref="TimeZoneInfo.Local"/>.
+        /// </summary>
+        internal DateTime? GetValueAsDate(TimeZoneInfo localZone)
+        {
+            if (!TryGetDateTime(out var dateTime, out var offset))
+            {
+                return null;
+            }
+
+            return offset.HasValue ? ToLocalDateTime(dateTime, offset.Value, localZone) : dateTime;
+        }
+
+        /// <summary>
+        /// Returns the GMT offset as a <see cref="TimeSpan"/>, or null if the value has no offset.
+        /// </summary>
+        internal TimeSpan? GetGMTOffsetAsTimeSpan()
+        {
+            return tm?.GetGMTOffsetAsTimeSpan();
+        }
+
+        private static DateTime ToLocalDateTime(DateTime dateTime, TimeSpan offset, TimeZoneInfo localZone)
+        {
+            var isLocal = localZone.Equals(TimeZoneInfo.Local);
+            var utcTicks = dateTime.Ticks - offset.Ticks;
+            long localTicks;
+            if (utcTicks >= DateTime.MinValue.Ticks && utcTicks <= DateTime.MaxValue.Ticks)
+            {
+                var utc = new DateTime(utcTicks, DateTimeKind.Utc);
+                localTicks = utcTicks + localZone.GetUtcOffset(utc).Ticks;
+                if (localTicks >= DateTime.MinValue.Ticks && localTicks <= DateTime.MaxValue.Ticks && isLocal)
+                {
+                    // ToLocalTime marks a time that occurs twice when clocks go back as daylight saving
+                    // time where it is, so ToUniversalTime gives back the right instant
+                    return utc.ToLocalTime();
+                }
+            }
+            else
+            {
+                // as DateTime.ParseExact does when the time in UTC is out of range, use the local
+                // offset at the date and time as written
+                localTicks = utcTicks + localZone.GetUtcOffset(dateTime).Ticks;
+            }
+
+            if (localTicks < DateTime.MinValue.Ticks || localTicks > DateTime.MaxValue.Ticks)
+            {
+                throw new DataTypeException("The TS datatype value is outside the range of a local DateTime.");
+            }
+
+            return new DateTime(localTicks, isLocal ? DateTimeKind.Local : DateTimeKind.Unspecified);
         }
 
         private bool TryGetDateTime(out DateTime dateTime, out TimeSpan? offset)
@@ -817,6 +886,13 @@ namespace NHapi.Base.Model.Primitive
             {
                 dateTime = dateTime.Add(tm.GetValueAsTimeSpan());
                 offset = tm.GetGMTOffsetAsTimeSpan();
+            }
+
+            // DateTimeOffset, and DateTime.ParseExact with the zzz format, which earlier versions used,
+            // only accept offsets of up to 14 hours
+            if (offset.HasValue && offset.Value.Duration() > MaxOffset)
+            {
+                throw new DataTypeException("The GMT offset of the TS datatype value is more than 14 hours.");
             }
 
             return true;
