@@ -560,6 +560,127 @@
             Assert.That(terser.Get("/.PID-3-1"), Is.EqualTo("abcde\\P\\"));
         }
 
+        [Test]
+        public void WhenV28MessageUsesDefaultTruncationCharacterAsEscapeCharacter_TruncationEscapeIsKeptAndRoundTrips()
+        {
+            // Arrange
+            var message = BuildMessage("^~#&", "2.8", "abc#P#d#E#");
+
+            // Act
+            var (parsedValue, encodedValue, reparsedValue) = ParseEncodeAndParse(message, '^');
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(parsedValue, Is.EqualTo("abc#P#d#"));
+                Assert.That(encodedValue, Is.EqualTo("abc#E#P#E#d#E#"));
+                Assert.That(reparsedValue, Is.EqualTo(parsedValue));
+            });
+        }
+
+        [Test]
+        public void WhenV28MessageUsesDefaultTruncationCharacterAsComponentSeparator_TruncationEscapeIsKeptAndRoundTrips()
+        {
+            // Arrange
+            var message = BuildMessage("#~\\&", "2.8", "abc\\P\\").Replace('^', '#');
+
+            // Act
+            var (parsedValue, encodedValue, reparsedValue) = ParseEncodeAndParse(message, '#');
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(parsedValue, Is.EqualTo("abc\\P\\"));
+                Assert.That(encodedValue, Is.EqualTo("abc\\E\\P\\E\\"));
+                Assert.That(reparsedValue, Is.EqualTo(parsedValue));
+            });
+        }
+
+        [TestCase("2.5", "^~\\&", "a\\P\\b", "a\\P\\b", "a\\E\\P\\E\\b")]
+        [TestCase("2.7", "^~\\&", "a\\P\\b", "a\\P\\b", "a\\E\\P\\E\\b")]
+        [TestCase("2.7", "^~\\&$", "a\\P\\b", "a$b", "a$b")]
+        [TestCase("2.8", "^~\\&", "a\\P\\b", "a#b", "a#b")]
+        public void WhenMessageReEncoded_TruncationEscapeRoundTrips(
+            string version, string msh2, string value, string expectedParsedValue, string expectedEncodedValue)
+        {
+            // Arrange
+            var message = BuildMessage(msh2, version, value);
+
+            // Act
+            var (parsedValue, encodedValue, reparsedValue) = ParseEncodeAndParse(message, '^');
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(parsedValue, Is.EqualTo(expectedParsedValue));
+                Assert.That(encodedValue, Is.EqualTo(expectedEncodedValue));
+                Assert.That(reparsedValue, Is.EqualTo(parsedValue));
+            });
+        }
+
+        [TestCase("2.5", "^~\\&$")]
+        [TestCase("2.6", "^~\\&#")]
+        [TestCase("2.7", "^~\\&^")]
+        [TestCase("2.8", "^~\\&^")]
+        [TestCase("2.8", "^~\\&\\")]
+        [TestCase("2.7", "^~\\& ")]
+        [TestCase("2.8", "^~\\& ")]
+        public void WhenMessageWithIgnoredFifthMsh2CharacterParsed_ItCanBeEncodedAgain(string version, string msh2)
+        {
+            // Arrange
+            var parser = new PipeParser();
+            var parsed = parser.Parse(BuildMessage(msh2, version, "abcde"));
+
+            // Act
+            string pipeEncoded = null;
+            EncodingCharacters fromMessage = null;
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(() => fromMessage = EncodingCharacters.FromMessage(parsed), Throws.Nothing);
+                Assert.That(() => pipeEncoded = parser.Encode(parsed), Throws.Nothing);
+                Assert.That(() => new DefaultXMLParser().Encode(parsed), Throws.Nothing);
+                Assert.That(fromMessage?.TruncationCharacter, Is.EqualTo('#'));
+                Assert.That(pipeEncoded, Does.StartWith($"MSH|{msh2}|SENDER|"));
+                Assert.That(new Terser(parser.Parse(pipeEncoded)).Get("/.PID-3-1"), Is.EqualTo("abcde"));
+            });
+        }
+
+        [TestCase("2.8", "2.5", "abcde\\P\\")]
+        [TestCase("2.5", "2.8", "abcde#")]
+        public void WhenParsedWithForcedVersion_ModelVersionDecidesTruncation(
+            string messageVersion, string forcedVersion, string expectedValue)
+        {
+            // Arrange
+            var message = BuildMessage("^~\\&", messageVersion, "abcde\\P\\");
+
+            // Act
+            var parsed = new PipeParser().Parse(message, forcedVersion);
+
+            // Assert
+            Assert.That(new Terser(parsed).Get("/.PID-3-1"), Is.EqualTo(expectedValue));
+        }
+
+        [TestCase(false, "abcde\\P\\")]
+        [TestCase(true, "abcde#")]
+        public void WhenV28SegmentParsedWithConstructedEncodingCharacters_TruncationEscapeNeedsFlag(
+            bool hasTruncationCharacter, string expectedValue)
+        {
+            // Arrange
+            var pid = new NHapi.Model.V28.Message.ADT_A01().PID;
+            var encodingCharacters = new EncodingCharacters('|', "^~\\&")
+            {
+                HasTruncationCharacter = hasTruncationCharacter,
+            };
+
+            // Act
+            new PipeParser().Parse(pid, "PID|||abcde\\P\\", encodingCharacters);
+
+            // Assert
+            Assert.That(pid.GetPatientIdentifierList(0).IDNumber.Value, Is.EqualTo(expectedValue));
+        }
+
         #endregion
 
         private static readonly object[] TruncationVersionTestCases =
@@ -568,6 +689,8 @@
             new object[] { "2.5", "^~\\&", "abcde\\P\\", '#', false },
             new object[] { "2.5", "^~\\&#", "abcde\\P\\", '#', false },
             new object[] { "2.5", "^~\\&$", "abcde\\P\\", '#', false },
+            new object[] { "2.6", "^~\\&", "abcde\\P\\", '#', false },
+            new object[] { "2.6", "^~\\&$", "abcde\\P\\", '#', false },
 
             // v2.7 and v2.7.1 honour a declared truncation character, otherwise \P\ is kept
             new object[] { "2.7", "^~\\&", "abcde\\P\\", '#', false },
@@ -610,6 +733,29 @@
                 Assert.That(encodingCharactersFromMessage.TruncationCharacter, Is.EqualTo(expectedTruncationCharacter));
                 Assert.That(encodingCharactersFromMessage.HasTruncationCharacter, Is.EqualTo(expectedHasTruncationCharacter));
             });
+        }
+
+        private static string BuildMessage(string msh2, string version, string pid3Value)
+        {
+            return $"MSH|{msh2}|SENDER|FAC|RECEIVER|FAC|20260101120000||ADT^A01^ADT_A01|1|P|{version}\r"
+                   + "EVN||20260101120000\r"
+                   + $"PID|||{pid3Value}^^^HOSP^MR||Smith^John";
+        }
+
+        private static (string ParsedValue, string EncodedValue, string ReparsedValue) ParseEncodeAndParse(
+            string message, char componentSeparator)
+        {
+            var parser = new PipeParser();
+            var parsed = parser.Parse(message);
+            var parsedValue = new Terser(parsed).Get("/.PID-3-1");
+
+            var encoded = parser.Encode(parsed);
+            var pidFields = encoded.Split('\r')[2].Split('|');
+            var encodedValue = pidFields[3].Split(componentSeparator)[0];
+
+            var reparsedValue = new Terser(parser.Parse(encoded)).Get("/.PID-3-1");
+
+            return (parsedValue, encodedValue, reparsedValue);
         }
     }
 }
