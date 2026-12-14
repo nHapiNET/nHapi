@@ -115,7 +115,7 @@ namespace NHapi.Base.Model.Primitive
                         if (value.Length >= 4)
                         {
                             // extract the year from the input value
-                            var yrInt = int.Parse(value.Substring(0, 4 - 0));
+                            var yrInt = int.Parse(value.Substring(0, 4 - 0), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the year is valid by creating a DateTime value with the Gregorian calendar and
                             // this value.  If an error occurs then processing will stop in this try block
@@ -126,7 +126,7 @@ namespace NHapi.Base.Model.Primitive
                         if (value.Length >= 6)
                         {
                             // extract the month from the input value
-                            var mnthInt = int.Parse(value.Substring(4, 6 - 4));
+                            var mnthInt = int.Parse(value.Substring(4, 6 - 4), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the month is valid by creating a DateTime value with the Gregorian calendar and
                             // this value.  If an error occurs then processing will stop in this try block
@@ -137,7 +137,7 @@ namespace NHapi.Base.Model.Primitive
                         if (value.Length == 8)
                         {
                             // extract the day from the input value
-                            var dayInt = int.Parse(value.Substring(6, 8 - 6));
+                            var dayInt = int.Parse(value.Substring(6, 8 - 6), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the day is valid by creating a DateTime value with the Gregorian calendar and
                             // the year/month/day combination.  If an error occurs then processing will stop
