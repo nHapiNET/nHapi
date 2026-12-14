@@ -298,7 +298,7 @@ namespace NHapi.Base.NUnit.Model.Primitive
         }
 
         [Test]
-        public void GetAsDate_InvalidValue_IncludesValueAndCause()
+        public void GetAsDate_InvalidValue_NamesTypeAndKeepsCauseButNotValue()
         {
             // Arrange
             var ts = CreateTs("20101301");
@@ -309,7 +309,8 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Assert
             Assert.Multiple(() =>
             {
-                Assert.That(exception.Message, Does.Contain("20101301"));
+                Assert.That(exception.Message, Does.Contain(nameof(TSComponentOne)));
+                Assert.That(exception.Message, Does.Not.Contain("20101301"));
                 Assert.That(exception.InnerException, Is.TypeOf<DataTypeException>());
             });
         }
@@ -338,6 +339,99 @@ namespace NHapi.Base.NUnit.Model.Primitive
         [TestCase("99991231235959-1400")]
         [TestCase("99991231235959-1300")]
         public void GetAsDate_LocalResultAfterMaxValue_ThrowsHL7Exception(string value)
+        {
+            // Arrange
+            var ts = CreateTs(value);
+
+            // Act / Assert
+            Assert.That(() => ts.GetAsDate(), Throws.TypeOf<HL7Exception>());
+        }
+
+        /// <summary>
+        /// Before the conversion was done by hand, these came back clamped to <see cref="DateTime.MaxValue"/>
+        /// or <see cref="DateTime.MinValue"/>, or threw where master gave a value.
+        /// </summary>
+        [TestCase("99991231235959+0000", "+05:30")]
+        [TestCase("99991231200000+0000", "+05:30")]
+        [TestCase("00010101+0000", "-05:00")]
+        [TestCase("00010101000000+0000", "-00:01")]
+        public void GetAsDate_LocalResultOutsideRangeInZone_ThrowsHL7Exception(string value, string zoneOffset)
+        {
+            // Arrange
+            var ts = CreateTs(value);
+
+            // Act / Assert
+            Assert.That(() => ts.GetAsDate(FixedZone(zoneOffset)), Throws.TypeOf<HL7Exception>());
+        }
+
+        [TestCase("99991231235959-0500", "-05:00", 23, 59, 59)]
+        [TestCase("99991231123045-1200", "-05:00", 19, 30, 45)]
+        [TestCase("99991231235959-0001", "-05:00", 19, 0, 59)]
+        public void GetAsDate_TimeInUtcAfterMaxValueInZone_MatchesMaster(
+            string value, string zoneOffset, int hour, int minute, int second)
+        {
+            // Arrange
+            var ts = CreateTs(value);
+
+            // Act
+            var date = ts.GetAsDate(FixedZone(zoneOffset));
+
+            // Assert
+            Assert.That(date, Is.EqualTo(new DateTime(9999, 12, 31, hour, minute, second)));
+        }
+
+        /// <summary>
+        /// 05:30 and 06:30 UTC on 7 November 2010 are both 01:30 in the test zone, first in daylight saving
+        /// time and then in standard time. Each must use the offset at its own instant.
+        /// </summary>
+        [TestCase("20101107053000+0000", 2010, 11, 7, 1, 30)]
+        [TestCase("20101107063000+0000", 2010, 11, 7, 1, 30)]
+        [TestCase("20101107003000-0400", 2010, 11, 7, 0, 30)]
+        [TestCase("20101107013000-0500", 2010, 11, 7, 1, 30)]
+        [TestCase("20100314070000+0000", 2010, 3, 14, 3, 0)]
+        public void GetAsDate_InstantAroundClockChangeInZone_UsesOffsetAtThatInstant(
+            string value, int year, int month, int day, int hour, int minute)
+        {
+            // Arrange
+            var ts = CreateTs(value);
+
+            // Act
+            var date = ts.GetAsDate(EasternZone);
+
+            // Assert
+            Assert.That(date, Is.EqualTo(new DateTime(year, month, day, hour, minute, 0)));
+        }
+
+        /// <summary>
+        /// A local time that occurs twice must still convert back to the instant it came from. On a machine
+        /// with daylight saving time this checks that the result keeps the flag that marks which of the two
+        /// it is. On a machine in UTC it checks the plain conversion.
+        /// </summary>
+        [TestCase("20101107053000+0000")]
+        [TestCase("20101107063000+0000")]
+        [TestCase("20101031003000+0000")]
+        [TestCase("20101031013000+0000")]
+        [TestCase("20100404153000+0000")]
+        [TestCase("20100404163000+0000")]
+        public void GetAsDate_InstantAroundClockChange_ConvertsBackToSameInstant(string value)
+        {
+            // Arrange
+            var ts = CreateTs(value);
+            var instant = DateTime.ParseExact(
+                value.Substring(0, 14), "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None);
+
+            // Act
+            var date = ts.GetAsDate();
+
+            // Assert
+            Assert.That(date.ToUniversalTime(), Is.EqualTo(instant));
+        }
+
+        [TestCase("20100101123045.1 ")]
+        [TestCase("20100101123045.1e0")]
+        [TestCase("201001011230450.5")]
+        [TestCase("2010010112304500.5")]
+        public void GetAsDate_InvalidFraction_ThrowsHL7Exception(string value)
         {
             // Arrange
             var ts = CreateTs(value);
@@ -578,7 +672,7 @@ namespace NHapi.Base.NUnit.Model.Primitive
         [TestCase("20100101-2300")]
         [TestCase("20101301")]
         [TestCase("99991231235959-0500")]
-        public void GetAsDateTimeOffset_Invalid_IncludesValueAndCause(string value)
+        public void GetAsDateTimeOffset_Invalid_NamesTypeAndKeepsCauseButNotValue(string value)
         {
             // Arrange
             var ts = CreateTs(value);
@@ -589,7 +683,8 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Assert
             Assert.Multiple(() =>
             {
-                Assert.That(exception.Message, Does.Contain(value));
+                Assert.That(exception.Message, Does.Contain(nameof(TSComponentOne)));
+                Assert.That(exception.Message, Does.Not.Contain(value));
                 Assert.That(exception.InnerException, Is.TypeOf<DataTypeException>());
             });
         }
@@ -632,6 +727,14 @@ namespace NHapi.Base.NUnit.Model.Primitive
         [TestCase("", false)]
         [TestCase("\"\"", false)]
         [TestCase("not a date", false)]
+        [TestCase("20100101+1400", true)]
+        [TestCase("20100101-1400", true)]
+        [TestCase("20100101+1401", false)]
+        [TestCase("20100101+1500", false)]
+        [TestCase("20100101123045+2359", false)]
+        [TestCase("20100101123045-2300", false)]
+        [TestCase("-0500", false)]
+        [TestCase("+01:00", false)]
         public void HasOffset_DoesNotChangeValue(string value, bool expected)
         {
             // Arrange
@@ -676,6 +779,13 @@ namespace NHapi.Base.NUnit.Model.Primitive
                     TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), 3, 2, DayOfWeek.Sunday),
                     TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), 11, 1, DayOfWeek.Sunday)),
             });
+
+        private static TimeZoneInfo FixedZone(string offset)
+        {
+            var id = "Test " + offset;
+            return TimeZoneInfo.CreateCustomTimeZone(
+                id, TimeSpan.Parse(offset.TrimStart('+'), CultureInfo.InvariantCulture), id, id);
+        }
 
         private static TSComponentOne CreateTs(string value)
         {
