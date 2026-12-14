@@ -290,9 +290,8 @@ namespace NHapi.Base.Model.Primitive
         /// </para>
         /// <para>
         /// If the value has no offset, the offset of the local time zone of this machine
-        /// (<see cref="TimeZoneInfo.Local"/>) at that date and time is used, as Java HAPI does. This is the
-        /// default the <see cref="CommonTS"/> and <see cref="CommonTM"/> documentation gives for a missing
-        /// offset. HL7 defines a value without an offset as the sender's local time, so callers who know
+        /// (<see cref="TimeZoneInfo.Local"/>) at that date and time is used, as Java HAPI does. HL7 defines a
+        /// value without an offset as the local time of the sender, not of the receiver, so callers who know
         /// the sender's time zone should check whether <see cref="GMTOffset"/> equals
         /// <see cref="CommonTM.GMTOffsetNotSetValue"/> and apply that zone instead.
         /// </para>

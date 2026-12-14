@@ -739,8 +739,9 @@ namespace NHapi.Base.Model.Primitive
         /// </para>
         /// <para>
         /// If the value has no offset, the offset of the local time zone of this machine at that date and
-        /// time is used, as HAPI does. Unlike HAPI, a missing month or day defaults to 1 and fractional
-        /// seconds keep .NET precision.
+        /// time is used, as HAPI does. HL7 defines such a value as the local time of the sender, so this
+        /// is only right when sender and receiver share a time zone. Unlike HAPI, a missing month or day
+        /// defaults to 1 and fractional seconds keep .NET precision.
         /// </para>
         /// </remarks>
         /// <returns>The date and time with offset, or null if no value has been set.</returns>
