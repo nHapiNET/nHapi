@@ -421,7 +421,7 @@ namespace NHapi.Base.Model.Primitive
                     // we should not omit displaying it in the return value from
                     // the getValue() method
                     omitOffsetFg = 'n';
-                    var offsetStr = Convert.ToString(value);
+                    var offsetStr = Convert.ToString(value, CultureInfo.InvariantCulture);
                     if ((value >= 0 && offsetStr.Length > 4) || (value < 0 && offsetStr.Length > 5))
                     {
                         // The length of the GMT offset must be no greater than 5 characters (including the sign)
@@ -670,7 +670,7 @@ namespace NHapi.Base.Model.Primitive
                 // Now convert the fractionOfSec field to a string without the leading zero
                 if (FractSecond != 0.0F)
                 {
-                    fractString = FractSecond.ToString().Substring(1);
+                    fractString = FractSecond.ToString(CultureInfo.InvariantCulture).Substring(1);
                 }
 
                 // Now update the value field
