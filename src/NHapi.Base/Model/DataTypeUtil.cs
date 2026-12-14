@@ -27,6 +27,7 @@
 namespace NHapi.Base.Model
 {
     using System;
+    using System.Globalization;
 
     /// <summary> This class is used to provide utility functions for other datatype classes and methods.</summary>
     public class DataTypeUtil
@@ -73,7 +74,7 @@ namespace NHapi.Base.Model
         {
             /* pre-append the zeros to the beginning of num such that the total length
             equals totalDigitLength. Return the string representation of the new number*/
-            var a = Convert.ToString(num);
+            var a = Convert.ToString(num, CultureInfo.InvariantCulture);
             if (a.Length >= totalDigitLength)
             {
                 return a;

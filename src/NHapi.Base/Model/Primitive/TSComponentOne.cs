@@ -27,6 +27,7 @@
 namespace NHapi.Base.Model.Primitive
 {
     using System;
+    using System.Globalization;
 
     /// <summary>
     /// <para>
@@ -357,13 +358,17 @@ namespace NHapi.Base.Model.Primitive
         /// <summary>
         /// Sets the value (to the format specified) using a date.
         /// </summary>
+        /// <remarks>
+        /// The date is formatted with the invariant culture, so the year is always Gregorian. Earlier versions
+        /// used the current culture, which wrote a Buddhist year under th-TH and a Persian year under fa-IR.
+        /// </remarks>
         /// <param name="value">Valid date/time.</param>
         /// <param name="format">The format to set the value (yyyyMMdd, etc).</param>
         public virtual void Set(DateTime value, string format)
         {
             try
             {
-                Value = value.ToString(format);
+                Value = value.ToString(format, CultureInfo.InvariantCulture);
             }
             catch (FormatException)
             {
