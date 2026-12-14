@@ -122,11 +122,13 @@ namespace NHapi.Base.Model.Primitive
         /// Note: Trailing zeros supplied in the time value (HH[MM[SS[.S[S[S[S]]]]]])
         /// and GMT offset ([+/-ZZZZ]) will be preserved.
         /// Note: A time with only the hour (HH) is accepted, as in Java HAPI and as the DTM data type of
-        /// HL7 v2.5 and later allows. The TS formats of HL7 v2.1 and v2.2 require at least HHMM when a time
-        /// is sent, so accepting HH for those versions is a leniency.
-        /// Note: If the GMT offset is not supplied then the local
-        /// time zone (using standard time zone format which is not modified for daylight savings)
-        /// will be stored as a default.
+        /// HL7 v2.5 and later allows. Earlier versions are stricter, so for them this is a leniency. In HL7
+        /// v2.2 the TS format is YYYYMMDD[HHMM[SS[.SSSS]]], so the date must be complete and a time needs at
+        /// least HHMM. In HL7 v2.1 it is YYYYMMDDHHMM[SS], so the date, hour and minute are all required and
+        /// every shorter precision is a leniency. In HL7 v2.3 the TS format line shows HHMM, but its text
+        /// gives YYYYMMDDHH as the precision of an hour, so the two disagree.
+        /// Note: If the GMT offset is not supplied, no offset is stored and the value is kept without one.
+        /// The local time zone is not added.
         /// </summary>
         public virtual string Value
         {
@@ -773,12 +775,18 @@ namespace NHapi.Base.Model.Primitive
         /// <see cref="DateTimeKind.Unspecified"/>.
         /// </para>
         /// <para>
-        /// The conversion matches <c>DateTime.ParseExact</c> with the <c>zzz</c> format, which earlier
-        /// versions of <see cref="TSComponentOne.GetAsDate"/> used. If the time in UTC falls outside the
+        /// Apart from the case below, the conversion matches <c>DateTime.ParseExact</c> with the <c>zzz</c> format, which earlier
+        /// versions of <see cref="TSComponentOne.GetAsDate()"/> used. If the time in UTC falls outside the
         /// range of <see cref="DateTime"/>, as <c>99991231235959-0500</c> does, the local offset at the
         /// date and time as written is used instead. If the local result falls outside that range, a
         /// <see cref="DataTypeException"/> is thrown rather than returning <see cref="DateTime.MinValue"/>
         /// or <see cref="DateTime.MaxValue"/>.
+        /// </para>
+        /// <para>
+        /// There is one exception. On 1 January of year 1, <c>DateTime.ParseExact</c> treated the value as a
+        /// time of day and wrapped a result before midnight round to the same day, so
+        /// <c>00010101123045+1400</c> gave 22:30:45 on 1 January 0001 on a machine in UTC. That result is
+        /// wrong, so this method throws instead.
         /// </para>
         /// <para>
         /// Unlike HAPI, a missing month or day defaults to 1 and fractional seconds keep .NET precision.
@@ -832,11 +840,13 @@ namespace NHapi.Base.Model.Primitive
         }
 
         /// <summary>
-        /// Returns the GMT offset as a <see cref="TimeSpan"/>, or null if the value has no offset.
+        /// Returns whether the value has a date and a GMT offset that <see cref="GetValueAsDate()"/> and
+        /// <see cref="GetValueAsDateTimeOffset()"/> can read, which needs an offset of no more than 14 hours.
         /// </summary>
-        internal TimeSpan? GetGMTOffsetAsTimeSpan()
+        /// <exception cref="DataTypeException">If the value cannot be read.</exception>
+        internal bool HasReadableGMTOffset()
         {
-            return tm?.GetGMTOffsetAsTimeSpan();
+            return TryGetDateTime(out _, out var offset) && offset.HasValue;
         }
 
         private static DateTime ToLocalDateTime(DateTime dateTime, TimeSpan offset, TimeZoneInfo localZone)
