@@ -59,7 +59,11 @@ namespace NHapi.Base.Parser
         /// the Truncation Character, which v2.7 introduced without fixing its position.
         /// If a fifth character other than the field separator is given, it is used as the
         /// truncation character and <see cref="HasTruncationCharacter"/> is set. Otherwise
-        /// <see cref="DefaultTruncationCharacter"/> is used.
+        /// <see cref="DefaultTruncationCharacter"/> is used and <see cref="HasTruncationCharacter"/>
+        /// isn't set, whatever the message version. For example, parsing a single v2.8 segment with
+        /// <see cref="PipeParser.Parse(Model.ISegment, string, EncodingCharacters)"/> and four encoding
+        /// characters keeps \P\ as written. Pass a fifth character, or set
+        /// <see cref="HasTruncationCharacter"/>, to decode it.
         /// </param>
         /// <exception cref="HL7Exception">If encoding characters are not unique.</exception>
         public EncodingCharacters(char fieldSeparator, string encodingCharacters)
@@ -130,8 +134,12 @@ namespace NHapi.Base.Parser
         /// <param name="repetitionSeparator">The repetition separator.</param>
         /// <param name="escapeCharacter">The escape character.</param>
         /// <param name="subcomponentSeparator">The subcomponent separator.</param>
-        /// <param name="truncationCharacter">The truncation character.</param>
-        /// <exception cref="HL7Exception">If encoding characters are not unique.</exception>
+        /// <param name="truncationCharacter">
+        /// The truncation character. <see cref="HasTruncationCharacter"/> is set.
+        /// </param>
+        /// <exception cref="HL7Exception">
+        /// If encoding characters are not unique, or the truncation character is the field separator.
+        /// </exception>
         public EncodingCharacters(
             char fieldSeparator,
             char componentSeparator,
@@ -143,6 +151,10 @@ namespace NHapi.Base.Parser
                 fieldSeparator,
                 new string(new[] { componentSeparator, repetitionSeparator, escapeCharacter, subcomponentSeparator, truncationCharacter }))
         {
+            if (truncationCharacter == fieldSeparator)
+            {
+                throw new HL7Exception("Truncation character must not be the field separator.");
+            }
         }
 
         /// <summary>copies contents of "other". </summary>
@@ -231,9 +243,20 @@ namespace NHapi.Base.Parser
         /// This is <see langword="true"/> when a constructor is given a truncation character, either as the
         /// fifth encoding character or as the truncation character argument. <see cref="PipeParser"/> and
         /// <see cref="FromMessage"/> also set it for v2.8 and later messages, which use
-        /// <see cref="DefaultTruncationCharacter"/> when MSH-2 has no fifth character. For v2.7 and v2.7.1
-        /// messages they set it only when MSH-2 declares a fifth character, and before v2.7 a fifth character
-        /// is ignored. <see cref="LegacyPipeParser"/> never sets it, so it keeps \P\ as written.
+        /// <see cref="DefaultTruncationCharacter"/> when MSH-2 has no fifth character, unless the default is
+        /// the field separator or one of the other encoding characters. For v2.7 and v2.7.1 messages they set
+        /// it only when MSH-2 declares a fifth character, and before v2.7 a fifth character is ignored.
+        /// <see cref="LegacyPipeParser"/> never sets it, so it keeps \P\ as written.
+        /// </para>
+        /// <para>
+        /// The version used is the version of the message model class, <see cref="IMessage.Version"/>, not
+        /// MSH-12. So parsing with a forced version, or into a custom message class whose namespace doesn't
+        /// contain a version such as ".V28.", which reports v2.4, follows the rules of that model version.
+        /// </para>
+        /// <para>
+        /// Encoding characters you construct yourself have no message version. For example, parsing a single
+        /// segment with <see cref="PipeParser.Parse(Model.ISegment, string, EncodingCharacters)"/> and four
+        /// encoding characters keeps \P\ as written, even for a v2.8 segment, unless you set this property.
         /// </para>
         /// <para>
         /// When it's <see langword="false"/>, \P\ is treated like any unrecognised escape sequence and kept as
@@ -249,7 +272,9 @@ namespace NHapi.Base.Parser
         /// <remarks>
         /// A fifth MSH-2 character is used as the truncation character for v2.7 and later messages, and is
         /// ignored before v2.7. From v2.8 a truncation character is always in use, defaulting to
-        /// <see cref="DefaultTruncationCharacter"/>.
+        /// <see cref="DefaultTruncationCharacter"/>. A fifth character which can't be a truncation character,
+        /// such as whitespace or a repeat of another encoding character, is ignored, as when parsing. The
+        /// version is the message model version, <see cref="IMessage.Version"/>, not MSH-12.
         /// </remarks>
         /// <param name="message">The message.</param>
         /// <returns>the encoding characters for this message.</returns>
@@ -321,12 +346,13 @@ namespace NHapi.Base.Parser
         /// </summary>
         /// <remarks>
         /// v2.7 intends a truncation character but doesn't define its position or an escape code for it. In
-        /// v2.7 chapter 2, section 2.5.5.2 says the truncation character is defined in MSH-2, section 2.6 lists
-        /// it among the special characters used to construct a message, and section 2.7.1 says its escape is
-        /// valid in ST. But the MSH-2 definition and the delimiter table in section 2.5.4 give only four
-        /// positions, and the escape list in section 2.7.1 has no code for it. So for v2.7 and v2.7.1 a fifth
-        /// MSH-2 character is honoured when a message declares one. From v2.8, MSH-2 has a fifth position and
-        /// the truncation escape is defined, see <see cref="IsTruncationCharacterAlwaysInUse"/>.
+        /// v2.7 chapter 2, section 2.5.5.2 says the truncation character is defined in MSH-2 and gives # as the
+        /// default, section 2.6 lists it among the special characters used to construct a message, and section
+        /// 2.7.1 says its escape is valid in ST. But the MSH-2 definition and the delimiter table in section
+        /// 2.5.4 give only four positions, and the escape list in section 2.7.1 has no code for it. So for v2.7
+        /// and v2.7.1, nHapi deliberately decodes \P\ only when a message declares a fifth MSH-2 character, and
+        /// doesn't assume the # default. From v2.8, MSH-2 has a fifth position and the truncation escape is
+        /// defined, see <see cref="IsTruncationCharacterAlwaysInUse"/>.
         /// </remarks>
         /// <param name="version">The HL7 version, for example "2.7.1".</param>
         /// <returns><see langword="true"/> for v2.7 and later, otherwise <see langword="false"/>.</returns>
@@ -352,23 +378,44 @@ namespace NHapi.Base.Parser
         /// Creates an instance from the MSH-2 value of a message of the given version.
         /// </summary>
         /// <remarks>
+        /// <para>
+        /// Only the first four MSH-2 characters, and a fifth which can be a truncation character, are read.
+        /// Anything else, such as further characters, or a fifth character which is whitespace, a control
+        /// character, the field separator or a repeat of another encoding character, is ignored. Parsing and
+        /// encoding both use this, so any MSH-2 value a message is parsed with can be encoded again.
+        /// </para>
+        /// <para>
         /// Before v2.7 a fifth MSH-2 character is ignored. For v2.7 and v2.7.1 a fifth character is used as the
         /// truncation character when it's declared, otherwise no truncation character is in use. From v2.8 a
-        /// truncation character is always in use, and it defaults to <see cref="DefaultTruncationCharacter"/>.
+        /// truncation character is always in use, and it defaults to <see cref="DefaultTruncationCharacter"/>,
+        /// unless the default is the field separator or one of the other encoding characters, in which case no
+        /// truncation character is in use.
+        /// </para>
         /// </remarks>
         /// <param name="fieldSeparator">The field separator.</param>
         /// <param name="encodingCharacters">The MSH-2 value.</param>
-        /// <param name="version">The HL7 version of the message.</param>
+        /// <param name="version">
+        /// The HL7 version of the message model, from <see cref="IMessage.Version"/>, not MSH-12.
+        /// </param>
         /// <returns>The encoding characters.</returns>
         internal static EncodingCharacters Create(char fieldSeparator, string encodingCharacters, string version)
         {
-            if (!IsTruncationCharacterSupported(version) && encodingCharacters != null && encodingCharacters.Length > 4)
+            if (encodingCharacters != null && encodingCharacters.Length > 4)
             {
-                encodingCharacters = encodingCharacters.Substring(0, 4);
+                var firstFour = encodingCharacters.Substring(0, 4);
+                var fifth = encodingCharacters[4];
+                encodingCharacters = firstFour;
+                if (IsTruncationCharacterSupported(version)
+                    && IsPossibleTruncationCharacter(fifth, fieldSeparator, firstFour))
+                {
+                    encodingCharacters += fifth;
+                }
             }
 
             var result = new EncodingCharacters(fieldSeparator, encodingCharacters);
-            if (IsTruncationCharacterAlwaysInUse(version))
+            if (IsTruncationCharacterAlwaysInUse(version)
+                && !result.HasTruncationCharacter
+                && !result.IsDelimiter(result.TruncationCharacter))
             {
                 result.HasTruncationCharacter = true;
             }
@@ -376,32 +423,12 @@ namespace NHapi.Base.Parser
             return result;
         }
 
-        /// <summary>
-        /// Returns the MSH-2 value at the start of a message: the four encoding characters, plus a fifth if the
-        /// message has one which can be a truncation character. Anything which can't be one, such as a segment
-        /// terminator, the field separator or a repeat of another encoding character, is left out.
-        /// </summary>
-        /// <param name="message">The message text, which starts with "MSH" and the field separator.</param>
-        /// <returns>The four or five encoding characters.</returns>
-        internal static string GetEncodingCharactersFromMessageText(string message)
+        private static bool IsPossibleTruncationCharacter(char character, char fieldSeparator, string firstFour)
         {
-            var fieldSeparator = message[3];
-            var encodingCharacters = message.Substring(4, 4);
-            if (message.Length < 9)
-            {
-                return encodingCharacters;
-            }
-
-            var possibleTruncationCharacter = message[8];
-            if (possibleTruncationCharacter != fieldSeparator
-                && !char.IsWhiteSpace(possibleTruncationCharacter)
-                && !char.IsControl(possibleTruncationCharacter)
-                && encodingCharacters.IndexOf(possibleTruncationCharacter) == -1)
-            {
-                encodingCharacters += possibleTruncationCharacter;
-            }
-
-            return encodingCharacters;
+            return character != fieldSeparator
+                && !char.IsWhiteSpace(character)
+                && !char.IsControl(character)
+                && firstFour.IndexOf(character) == -1;
         }
 
         private static Version ParseVersion(string version)
@@ -427,6 +454,15 @@ namespace NHapi.Base.Parser
             {
                 return null;
             }
+        }
+
+        private bool IsDelimiter(char character)
+        {
+            return character == FieldSeparator
+                || character == ComponentSeparator
+                || character == RepetitionSeparator
+                || character == EscapeCharacter
+                || character == SubcomponentSeparator;
         }
     }
 }

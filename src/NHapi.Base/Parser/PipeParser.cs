@@ -543,6 +543,7 @@ namespace NHapi.Base.Parser
             }
 
             var delimiter = '|';
+            EncodingCharacters encodingCharacters = null;
             string previousName = null;
             var repetition = 1;
             for (var i = 0; i < segments.Length; i++)
@@ -597,7 +598,9 @@ namespace NHapi.Base.Parser
                             throw new HL7Exception($"Current segment does not implement ISegment and therefore cannot be parsed.");
                         }
 
-                        Parse(next, segments[i], GetEncodingChars(@string, message.Version), repetition, parserOptions);
+                        // Built once, on the first segment, so the version is only read once per message.
+                        encodingCharacters ??= GetEncodingChars(@string, message.Version);
+                        Parse(next, segments[i], encodingCharacters, repetition, parserOptions);
                     }
                 }
             }
@@ -850,7 +853,10 @@ namespace NHapi.Base.Parser
         /// </para>
         /// </summary>
         /// <param name="message">The message text.</param>
-        /// <param name="version">The HL7 version of the message, or <see langword="null"/> if it isn't known.</param>
+        /// <param name="version">
+        /// The version of the message model, from <see cref="IMessage.Version"/> rather than MSH-12, or
+        /// <see langword="null"/> if it isn't known.
+        /// </param>
         private static EncodingCharacters GetEncodingChars(string message, string version)
         {
             if (message.Length < 9)
@@ -858,8 +864,9 @@ namespace NHapi.Base.Parser
                 throw new HL7Exception($"Invalid message content: '{message}'");
             }
 
-            return EncodingCharacters.Create(
-                message[3], EncodingCharacters.GetEncodingCharactersFromMessageText(message), version);
+            // Create ignores a fifth character which can't be a truncation character, such as a segment
+            // terminator, the field separator or a repeat of another encoding character.
+            return EncodingCharacters.Create(message[3], message.Substring(4, 5), version);
         }
 
         private static string EncodePrimitive(IPrimitive p, EncodingCharacters encodingChars, ParserOptions parserOptions)
@@ -952,21 +959,15 @@ namespace NHapi.Base.Parser
                 Terser.Set(msh, 2, 0, 1, 1, encCharString);
             }
 
-            var version27 = new Version("2.7");
-            var messageVersion = new Version(msh.Message.Version);
-
-            if (version27 > messageVersion && encCharString.Length != 4)
+            if (encCharString.Length < 4)
             {
                 throw new HL7Exception(
-                    $"Encoding characters (MSH-2) value '{encCharString}' invalid -- must be 4 characters", ErrorCode.DATA_TYPE_ERROR);
+                    $"Encoding characters (MSH-2) value '{encCharString}' invalid -- must be at least 4 characters", ErrorCode.DATA_TYPE_ERROR);
             }
 
-            if (encCharString.Length != 4 && encCharString.Length != 5)
-            {
-                throw new HL7Exception(
-                    $"Encoding characters (MSH-2) value '{encCharString}' invalid -- must be 4 or 5 characters", ErrorCode.DATA_TYPE_ERROR);
-            }
-
+            // Read MSH-2 the same way as when parsing, so any message which was parsed can be encoded again.
+            // Create ignores a fifth character before v2.7, or one which can't be a truncation character, and
+            // anything after it.
             return EncodingCharacters.Create(fieldSep, encCharString, msh.Message.Version);
         }
 
