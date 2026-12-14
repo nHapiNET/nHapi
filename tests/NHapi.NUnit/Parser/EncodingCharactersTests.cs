@@ -332,6 +332,108 @@
             Assert.That(dollar, Is.Not.EqualTo(hash));
         }
 
+        [TestCase(null, false)]
+        [TestCase("^~\\&", false)]
+        [TestCase("^~\\&|", false)]
+        [TestCase("^~\\&#", true)]
+        [TestCase("^~\\&$", true)]
+        public void Constructor_HasTruncationCharacter_ReturnsExpectedResult(string encodingCharacters, bool expected)
+        {
+            // Arrange / Act
+            var sut = new EncodingCharacters('|', encodingCharacters);
+
+            // Assert
+            Assert.That(sut.HasTruncationCharacter, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Constructor_WithTruncationCharacterArgument_HasTruncationCharacter()
+        {
+            // Arrange / Act
+            var withTruncationCharacter = new EncodingCharacters('|', '^', '~', '\\', '&', '$');
+            var withoutTruncationCharacter = new EncodingCharacters('|', '^', '~', '\\', '&');
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(withTruncationCharacter.HasTruncationCharacter, Is.True);
+                Assert.That(withoutTruncationCharacter.HasTruncationCharacter, Is.False);
+            });
+        }
+
+        [TestCase("^~\\&")]
+        [TestCase("^~\\&$")]
+        public void Clone_CopiesHasTruncationCharacter(string encodingCharacters)
+        {
+            // Arrange
+            var sut = new EncodingCharacters('|', encodingCharacters) { HasTruncationCharacter = true };
+
+            // Act
+            var clone = (EncodingCharacters)sut.Clone();
+            var copy = new EncodingCharacters(sut);
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(clone.HasTruncationCharacter, Is.True);
+                Assert.That(copy.HasTruncationCharacter, Is.True);
+                Assert.That(clone, Is.EqualTo(sut));
+                Assert.That(clone.GetHashCode(), Is.EqualTo(sut.GetHashCode()));
+            });
+        }
+
+        [Test]
+        public void Equals_DifferentHasTruncationCharacter_AreEqual()
+        {
+            // Arrange
+            var without = new EncodingCharacters('|', "^~\\&");
+            var with = new EncodingCharacters('|', "^~\\&") { HasTruncationCharacter = true };
+
+            Assert.Multiple(() =>
+            {
+                // Act / Assert
+                Assert.That(with, Is.EqualTo(without));
+                Assert.That(with.GetHashCode(), Is.EqualTo(without.GetHashCode()));
+            });
+        }
+
+        [TestCase(null, false)]
+        [TestCase("", false)]
+        [TestCase("not a version", false)]
+        [TestCase("2.3", false)]
+        [TestCase("2.5.1", false)]
+        [TestCase("2.7", false)]
+        [TestCase("2.7.1", false)]
+        [TestCase("2.8", true)]
+        [TestCase("2.8.1", true)]
+        [TestCase("2.9", true)]
+        public void IsTruncationCharacterSupported_ReturnsExpectedResult(string version, bool expected)
+        {
+            // Arrange / Act
+            var actual = EncodingCharacters.IsTruncationCharacterSupported(version);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [TestCase("2.7", "^~\\&$", '#', false)]
+        [TestCase("2.8", "^~\\&", '#', true)]
+        [TestCase("2.8", "^~\\&$", '$', true)]
+        public void Create_GatesTruncationCharacterOnVersion(
+            string version, string encodingCharacters, char expectedTruncationCharacter, bool expectedHasTruncationCharacter)
+        {
+            // Arrange / Act
+            var sut = EncodingCharacters.Create('|', encodingCharacters, version);
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(sut.TruncationCharacter, Is.EqualTo(expectedTruncationCharacter));
+                Assert.That(sut.HasTruncationCharacter, Is.EqualTo(expectedHasTruncationCharacter));
+                Assert.That(sut.ToString(), Is.EqualTo("^~\\&"));
+            });
+        }
+
         private static readonly object[] EncodingCharactersConstructorTestData =
         {
             new object[] { new EncodingCharacters('|', "^~\\&") },
