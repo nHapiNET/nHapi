@@ -146,12 +146,14 @@ namespace NHapi.Base.Model.Primitive
         /// Gets a value indicating whether the value has a GMT offset (+/-ZZZZ).
         /// </summary>
         /// <remarks>
-        /// This reads a separate <see cref="CommonTS"/>, as <see cref="GetAsDate"/> does, so it never changes
+        /// This reads a separate <see cref="CommonTS"/>, as <see cref="GetAsDate()"/> does, so it never changes
         /// <see cref="Value"/>, and it accepts the same forms, including <c>+01:00</c>. Use it to decide whether
         /// to apply the sender's time zone to the result of <see cref="GetAsDateTimeOffset()"/>.
         /// </remarks>
         /// <value>
-        /// True if the value has an offset, or false if it has none, is null or empty, or cannot be parsed.
+        /// True if the value has a date and an offset that <see cref="GetAsDate()"/> and
+        /// <see cref="GetAsDateTimeOffset()"/> can read. False if it has no offset, is null or empty, has an
+        /// offset but no date, has an offset of more than 14 hours, or cannot be parsed.
         /// </value>
         public virtual bool HasOffset
         {
@@ -164,7 +166,7 @@ namespace NHapi.Base.Model.Primitive
 
                 try
                 {
-                    return ToCommonTS(Value).GetGMTOffsetAsTimeSpan().HasValue;
+                    return ToCommonTS(Value).HasReadableGMTOffset();
                 }
                 catch (DataTypeException)
                 {
@@ -177,7 +179,7 @@ namespace NHapi.Base.Model.Primitive
         /// Used for setting the format of a long date (Year, Month, Day, Hour, Minute).
         /// </summary>
         /// <remarks>
-        /// Used by <see cref="SetLongDate"/>. Since <see cref="GetAsDate"/> delegates to <see cref="CommonTS"/>,
+        /// Used by <see cref="SetLongDate"/>. Since <see cref="GetAsDate()"/> delegates to <see cref="CommonTS"/>,
         /// it no longer reads this format, so overriding it does not change how values are read.
         /// </remarks>
         protected virtual string LongDateTimeFormat => "yyyyMMddHHmm";
@@ -186,7 +188,7 @@ namespace NHapi.Base.Model.Primitive
         /// Used for setting the format of a long date (Year, Month, Day, Hour, Minute, Second).
         /// </summary>
         /// <remarks>
-        /// Used by <see cref="SetLongDateWithSecond"/>. Since <see cref="GetAsDate"/> delegates to <see cref="CommonTS"/>,
+        /// Used by <see cref="SetLongDateWithSecond"/>. Since <see cref="GetAsDate()"/> delegates to <see cref="CommonTS"/>,
         /// it no longer reads this format, so overriding it does not change how values are read.
         /// </remarks>
         protected virtual string LongDateTimeFormatWithSecond => "yyyyMMddHHmmss";
@@ -195,7 +197,7 @@ namespace NHapi.Base.Model.Primitive
         /// Used for setting the format of a long date (Year, Month, Day, Hour, Minute, Second, Offset from GMT).
         /// </summary>
         /// <remarks>
-        /// No setter uses this format, and since <see cref="GetAsDate"/> delegates to <see cref="CommonTS"/>, it
+        /// No setter uses this format, and since <see cref="GetAsDate()"/> delegates to <see cref="CommonTS"/>, it
         /// no longer reads it either, so overriding it has no effect. It is kept for compatibility.
         /// </remarks>
         protected virtual string LongDateTimeFormatWithOffset => "yyyyMMddHHmmsszzz";
@@ -204,7 +206,7 @@ namespace NHapi.Base.Model.Primitive
         /// Used for setting the format of a long date (Year, Month, Day, Hour, Minute, Second, Fraction of second).
         /// </summary>
         /// <remarks>
-        /// Used by <see cref="SetLongDateWithFractionOfSecond"/>. Since <see cref="GetAsDate"/> delegates to <see cref="CommonTS"/>,
+        /// Used by <see cref="SetLongDateWithFractionOfSecond"/>. Since <see cref="GetAsDate()"/> delegates to <see cref="CommonTS"/>,
         /// it no longer reads this format, so overriding it does not change how values are read.
         /// </remarks>
         protected virtual string LongDateTimeFormatWithFractionOfSecond => "yyyyMMddHHmmss.FFFF";
@@ -213,7 +215,7 @@ namespace NHapi.Base.Model.Primitive
         /// Used for setting the format of a short date (Year, Month, Day).
         /// </summary>
         /// <remarks>
-        /// Used by <see cref="SetShortDate"/>. Since <see cref="GetAsDate"/> delegates to <see cref="CommonTS"/>,
+        /// Used by <see cref="SetShortDate"/>. Since <see cref="GetAsDate()"/> delegates to <see cref="CommonTS"/>,
         /// it no longer reads this format, so overriding it does not change how values are read.
         /// </remarks>
         protected virtual string ShortDateTimeFormat => "yyyyMMdd";
@@ -329,20 +331,7 @@ namespace NHapi.Base.Model.Primitive
         /// </exception>
         public virtual DateTime GetAsDate()
         {
-            try
-            {
-                if (Value == null || Value.Length == 0)
-                {
-                    return DateTime.MinValue;
-                }
-
-                return ToCommonTS(Value).GetValueAsDate()
-                    ?? throw new DataTypeException("The value has no date.");
-            }
-            catch (Exception e)
-            {
-                throw new HL7Exception($"Could not get field as dateTime. Value: '{Value}'.", e);
-            }
+            return GetAsDate(TimeZoneInfo.Local);
         }
 
         /// <summary>
@@ -351,7 +340,7 @@ namespace NHapi.Base.Model.Primitive
         /// <remarks>
         /// <para>
         /// This delegates to <see cref="CommonTS.GetValueAsDateTimeOffset()"/> and is the way to get the date
-        /// and time as written in the value, together with its offset. Unlike <see cref="GetAsDate"/>,
+        /// and time as written in the value, together with its offset. Unlike <see cref="GetAsDate()"/>,
         /// nothing is converted to local time.
         /// </para>
         /// <para>
@@ -434,6 +423,28 @@ namespace NHapi.Base.Model.Primitive
         }
 
         /// <summary>
+        /// Get the value as a date, converting a value with an offset to <paramref name="localZone"/> in place
+        /// of the local time zone of this machine, so tests can use a known zone.
+        /// </summary>
+        internal DateTime GetAsDate(TimeZoneInfo localZone)
+        {
+            try
+            {
+                if (Value == null || Value.Length == 0)
+                {
+                    return DateTime.MinValue;
+                }
+
+                return ToCommonTS(Value).GetValueAsDate(localZone)
+                    ?? throw new DataTypeException("The value has no date.");
+            }
+            catch (Exception e)
+            {
+                throw new HL7Exception($"Could not get {GetType().Name} field as dateTime.", e);
+            }
+        }
+
+        /// <summary>
         /// Get the value as a <see cref="DateTimeOffset"/>, using <paramref name="localZone"/> in place of the
         /// local time zone of this machine when the value has no offset, so tests can use a known zone.
         /// </summary>
@@ -451,7 +462,7 @@ namespace NHapi.Base.Model.Primitive
             }
             catch (Exception e)
             {
-                throw new HL7Exception($"Could not get field as dateTimeOffset. Value: '{Value}'.", e);
+                throw new HL7Exception($"Could not get {GetType().Name} field as dateTimeOffset.", e);
             }
         }
 
