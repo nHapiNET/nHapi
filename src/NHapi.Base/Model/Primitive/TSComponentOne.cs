@@ -132,33 +132,90 @@ namespace NHapi.Base.Model.Primitive
         public virtual float FractSecond => Detail.FractSecond;
 
         /// <summary>
-        /// Returns the GMT offset value as an integer.
+        /// Returns the GMT offset value as an integer, or <see cref="CommonTM.GMTOffsetNotSetValue"/> if not set.
         /// </summary>
+        /// <remarks>
+        /// Like the other date and time parts, this reads a cached <see cref="CommonTS"/>, which can rewrite
+        /// <see cref="Value"/> in its normal form (for example <c>-0000</c> becomes <c>+0000</c>) and throws for
+        /// forms it does not accept, such as <c>+01:00</c>. Use <see cref="HasOffset"/> to find out whether the
+        /// value has an offset without either effect.
+        /// </remarks>
         public virtual int GMTOffset => Detail.GMTOffset;
+
+        /// <summary>
+        /// Gets a value indicating whether the value has a GMT offset (+/-ZZZZ).
+        /// </summary>
+        /// <remarks>
+        /// This reads a separate <see cref="CommonTS"/>, as <see cref="GetAsDate"/> does, so it never changes
+        /// <see cref="Value"/>, and it accepts the same forms, including <c>+01:00</c>. Use it to decide whether
+        /// to apply the sender's time zone to the result of <see cref="GetAsDateTimeOffset()"/>.
+        /// </remarks>
+        /// <value>
+        /// True if the value has an offset, or false if it has none, is null or empty, or cannot be parsed.
+        /// </value>
+        public virtual bool HasOffset
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(Value))
+                {
+                    return false;
+                }
+
+                try
+                {
+                    return ToCommonTS(Value).GetGMTOffsetAsTimeSpan().HasValue;
+                }
+                catch (DataTypeException)
+                {
+                    return false;
+                }
+            }
+        }
 
         /// <summary>
         /// Used for setting the format of a long date (Year, Month, Day, Hour, Minute).
         /// </summary>
+        /// <remarks>
+        /// Used by <see cref="SetLongDate"/>. Since <see cref="GetAsDate"/> delegates to <see cref="CommonTS"/>,
+        /// it no longer reads this format, so overriding it does not change how values are read.
+        /// </remarks>
         protected virtual string LongDateTimeFormat => "yyyyMMddHHmm";
 
         /// <summary>
         /// Used for setting the format of a long date (Year, Month, Day, Hour, Minute, Second).
         /// </summary>
+        /// <remarks>
+        /// Used by <see cref="SetLongDateWithSecond"/>. Since <see cref="GetAsDate"/> delegates to <see cref="CommonTS"/>,
+        /// it no longer reads this format, so overriding it does not change how values are read.
+        /// </remarks>
         protected virtual string LongDateTimeFormatWithSecond => "yyyyMMddHHmmss";
 
         /// <summary>
         /// Used for setting the format of a long date (Year, Month, Day, Hour, Minute, Second, Offset from GMT).
         /// </summary>
+        /// <remarks>
+        /// No setter uses this format, and since <see cref="GetAsDate"/> delegates to <see cref="CommonTS"/>, it
+        /// no longer reads it either, so overriding it has no effect. It is kept for compatibility.
+        /// </remarks>
         protected virtual string LongDateTimeFormatWithOffset => "yyyyMMddHHmmsszzz";
 
         /// <summary>
         /// Used for setting the format of a long date (Year, Month, Day, Hour, Minute, Second, Fraction of second).
         /// </summary>
+        /// <remarks>
+        /// Used by <see cref="SetLongDateWithFractionOfSecond"/>. Since <see cref="GetAsDate"/> delegates to <see cref="CommonTS"/>,
+        /// it no longer reads this format, so overriding it does not change how values are read.
+        /// </remarks>
         protected virtual string LongDateTimeFormatWithFractionOfSecond => "yyyyMMddHHmmss.FFFF";
 
         /// <summary>
         /// Used for setting the format of a short date (Year, Month, Day).
         /// </summary>
+        /// <remarks>
+        /// Used by <see cref="SetShortDate"/>. Since <see cref="GetAsDate"/> delegates to <see cref="CommonTS"/>,
+        /// it no longer reads this format, so overriding it does not change how values are read.
+        /// </remarks>
         protected virtual string ShortDateTimeFormat => "yyyyMMdd";
 
         private CommonTS Detail
@@ -242,7 +299,7 @@ namespace NHapi.Base.Model.Primitive
         /// </summary>
         /// <remarks>
         /// <para>
-        /// This delegates to <see cref="CommonTS.GetValueAsDate"/>, as Java HAPI's
+        /// This delegates to <see cref="CommonTS.GetValueAsDate()"/>, as Java HAPI's
         /// <c>TSComponentOne.getValueAsDate()</c> delegates to <c>CommonTS</c>, so every DTM precision,
         /// YYYY[MM[DD[HH[MM[SS[.S[S[S[S]]]]]]]]][+/-ZZZZ], is supported.
         /// </para>
@@ -257,11 +314,19 @@ namespace NHapi.Base.Model.Primitive
         /// <see cref="DateTimeKind.Unspecified"/>. A missing month or day defaults to 1.
         /// </para>
         /// <para>
-        /// Use <see cref="GetAsDateTimeOffset"/> to get the date and time as written, with their offset.
+        /// Values are read the same way in every culture. Earlier versions used the current culture's
+        /// calendar, so under th-TH (Buddhist) <c>20100101</c> was read as 1467 and under fa-IR (Persian)
+        /// as 21 March 2631.
+        /// </para>
+        /// <para>
+        /// Use <see cref="GetAsDateTimeOffset()"/> to get the date and time as written, with their offset.
         /// </para>
         /// </remarks>
         /// <returns>Data/Time, or <see cref="DateTime.MinValue"/> if the value is null or empty.</returns>
-        /// <exception cref="HL7Exception">If the value cannot be parsed.</exception>
+        /// <exception cref="HL7Exception">
+        /// If the value cannot be parsed, or the local date and time fall outside the range of
+        /// <see cref="DateTime"/>. The cause is set as the inner exception.
+        /// </exception>
         public virtual DateTime GetAsDate()
         {
             try
@@ -274,9 +339,9 @@ namespace NHapi.Base.Model.Primitive
                 return ToCommonTS(Value).GetValueAsDate()
                     ?? throw new DataTypeException("The value has no date.");
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                throw new HL7Exception("Could not get field as dateTime");
+                throw new HL7Exception($"Could not get field as dateTime. Value: '{Value}'.", e);
             }
         }
 
@@ -285,7 +350,7 @@ namespace NHapi.Base.Model.Primitive
         /// </summary>
         /// <remarks>
         /// <para>
-        /// This delegates to <see cref="CommonTS.GetValueAsDateTimeOffset"/> and is the way to get the date
+        /// This delegates to <see cref="CommonTS.GetValueAsDateTimeOffset()"/> and is the way to get the date
         /// and time as written in the value, together with its offset. Unlike <see cref="GetAsDate"/>,
         /// nothing is converted to local time.
         /// </para>
@@ -293,30 +358,21 @@ namespace NHapi.Base.Model.Primitive
         /// If the value has no offset, the offset of the local time zone of this machine
         /// (<see cref="TimeZoneInfo.Local"/>) at that date and time is used, as Java HAPI does. HL7 defines a
         /// value without an offset as the local time of the sender, not of the receiver, so callers who know
-        /// the sender's time zone should check whether <see cref="GMTOffset"/> equals
-        /// <see cref="CommonTM.GMTOffsetNotSetValue"/> and apply that zone instead.
+        /// the sender's time zone should check <see cref="HasOffset"/> and, when it is false, apply that zone
+        /// to the <see cref="DateTimeOffset.DateTime"/> of the result instead. A time that occurs twice when
+        /// clocks go back is taken as standard time, as Java HAPI's <c>GregorianCalendar</c> does.
         /// </para>
         /// </remarks>
         /// <returns>
         /// Date/Time with offset, or <see cref="DateTimeOffset.MinValue"/> if the value is null or empty.
         /// </returns>
-        /// <exception cref="HL7Exception">If the value cannot be parsed.</exception>
+        /// <exception cref="HL7Exception">
+        /// If the value cannot be parsed, or cannot be represented as a <see cref="DateTimeOffset"/>, for
+        /// example because its offset is more than 14 hours. The cause is set as the inner exception.
+        /// </exception>
         public virtual DateTimeOffset GetAsDateTimeOffset()
         {
-            try
-            {
-                if (Value == null || Value.Length == 0)
-                {
-                    return DateTimeOffset.MinValue;
-                }
-
-                return ToCommonTS(Value).GetValueAsDateTimeOffset()
-                    ?? throw new DataTypeException("The value has no date.");
-            }
-            catch (Exception)
-            {
-                throw new HL7Exception("Could not get field as dateTimeOffset");
-            }
+            return GetAsDateTimeOffset(TimeZoneInfo.Local);
         }
 
         /// <summary>
@@ -374,6 +430,28 @@ namespace NHapi.Base.Model.Primitive
             {
                 throw new HL7Exception(
                     "Could not format the date " + value + " to a long date.  Format must be " + LongDateTimeFormat);
+            }
+        }
+
+        /// <summary>
+        /// Get the value as a <see cref="DateTimeOffset"/>, using <paramref name="localZone"/> in place of the
+        /// local time zone of this machine when the value has no offset, so tests can use a known zone.
+        /// </summary>
+        internal DateTimeOffset GetAsDateTimeOffset(TimeZoneInfo localZone)
+        {
+            try
+            {
+                if (Value == null || Value.Length == 0)
+                {
+                    return DateTimeOffset.MinValue;
+                }
+
+                return ToCommonTS(Value).GetValueAsDateTimeOffset(localZone)
+                    ?? throw new DataTypeException("The value has no date.");
+            }
+            catch (Exception e)
+            {
+                throw new HL7Exception($"Could not get field as dateTimeOffset. Value: '{Value}'.", e);
             }
         }
 
