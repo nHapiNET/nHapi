@@ -111,8 +111,14 @@ namespace NHapi.Base.Model.Primitive
         public virtual float FractSecond => Detail.FractSecond;
 
         /// <summary>
-        /// Returns the GMT offset value as an integer.
+        /// Returns the GMT offset value as an integer, or <see cref="CommonTM.GMTOffsetNotSetValue"/> if not set.
         /// </summary>
+        /// <remarks>
+        /// When the value is set from a string without an offset, such as <c>1230</c>, or is cleared, this is
+        /// <see cref="CommonTM.GMTOffsetNotSetValue"/> (-99). Earlier versions, like Java HAPI, returned 0 for a value
+        /// set through the constructor or the TM data type, which could not be told apart from an offset of
+        /// +0000. Use the value itself, or <see cref="CommonTM.GetGMTOffsetAsTimeSpan"/>, to find out whether an offset was sent.
+        /// </remarks>
         public virtual int GMTOffset => Detail.GMTOffset;
 
         private CommonTM Detail

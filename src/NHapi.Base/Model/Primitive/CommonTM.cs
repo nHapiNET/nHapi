@@ -114,9 +114,10 @@ namespace NHapi.Base.Model.Primitive
         /// format HH[MM[SS[.S[S[S[S]]]]]][+/-ZZZZ].
         /// Note: Trailing zeros supplied in the time value (HH[MM[SS[.S[S[S[S]]]]]])
         /// and GMT offset ([+/-ZZZZ]) will be preserved.
-        /// Note: If the GMT offset is not supplied then the local
-        /// time zone (using standard time zone format which is not modified for daylight savings)
-        /// will be stored as a default.
+        /// Note: If the GMT offset is not supplied, no offset is stored and <see cref="GMTOffset"/> returns
+        /// <see cref="GMTOffsetNotSetValue"/>. The local time zone is not added.
+        /// Note: If the value is not valid, a <see cref="DataTypeException"/> is thrown and this object
+        /// keeps its earlier value and parts.
         /// </summary>
         public virtual string Value
         {
@@ -174,9 +175,15 @@ namespace NHapi.Base.Model.Primitive
 
                     try
                     {
-                        // clear any parts left over from an earlier value, so a shorter value
-                        // (for example "13" after "1230+0100") does not keep them
-                        ResetParts();
+                        // Every part is parsed into a local first and the fields are only updated
+                        // once the whole value is valid, so a value that fails validation leaves
+                        // this object as it was. Parts not in the value are cleared, so a shorter
+                        // value (for example "13" after "1230+0100") does not keep them.
+                        var hour = 0;
+                        var minute = 0;
+                        var second = 0;
+                        var fractSecond = 0F;
+                        var gmtOffset = GMTOffsetNotSetValue;
 
                         // If the GMT offset exists then extract it from the input string and store it
                         // in another variable called tempOffset. Also, store the time value
@@ -201,9 +208,9 @@ namespace NHapi.Base.Model.Primitive
 
                         if (d != -1)
                         {
-                            // here we know that decimal exists
+                            // here we know that decimal exists, so it must follow the seconds and
                             // thus length of the time value can be between 8 and 11 characters
-                            if ((timeVal.Length < 8) || (timeVal.Length > 11))
+                            if ((d != 6) || (timeVal.Length < 8) || (timeVal.Length > 11))
                             {
                                 var msg = "The length of the TM datatype value does not conform to an allowable" +
                                           " format. Format should conform to HH[MM[SS[.S[S[S[S]]]]]][+/-ZZZZ]";
@@ -230,17 +237,15 @@ namespace NHapi.Base.Model.Primitive
                         {
                             // extract the hour data from the input value.  If the first 2 characters
                             // are not numeric then a number format exception will be generated
-                            var hrInt = int.Parse(timeVal.Substring(0, 2 - 0), NumberStyles.None, CultureInfo.InvariantCulture);
+                            hour = int.Parse(timeVal.Substring(0, 2 - 0), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the hour value is valid
-                            if ((hrInt < 0) || (hrInt > 23))
+                            if ((hour < 0) || (hour > 23))
                             {
                                 var msg = "The hour value of the TM datatype must be >=0 and <=23";
                                 var e = new DataTypeException(msg);
                                 throw e;
                             }
-
-                            Hour = hrInt;
                         }
 
                         if (timeVal.Length >= 4)
@@ -248,17 +253,15 @@ namespace NHapi.Base.Model.Primitive
                             // extract the minute data from the input value
                             // If these characters are not numeric then a number
                             // format exception will be generated
-                            var minInt = int.Parse(timeVal.Substring(2, 4 - 2), NumberStyles.None, CultureInfo.InvariantCulture);
+                            minute = int.Parse(timeVal.Substring(2, 4 - 2), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the minute value is valid
-                            if ((minInt < 0) || (minInt > 59))
+                            if ((minute < 0) || (minute > 59))
                             {
                                 var msg = "The minute value of the TM datatype must be >=0 and <=59";
                                 var e = new DataTypeException(msg);
                                 throw e;
                             }
-
-                            Minute = minInt;
                         }
 
                         if (timeVal.Length >= 6)
@@ -266,44 +269,35 @@ namespace NHapi.Base.Model.Primitive
                             // extract the seconds data from the input value
                             // If these characters are not numeric then a number
                             // format exception will be generated
-                            var secInt = int.Parse(timeVal.Substring(4, 6 - 4), NumberStyles.None, CultureInfo.InvariantCulture);
+                            second = int.Parse(timeVal.Substring(4, 6 - 4), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the seconds value is valid
-                            if ((secInt < 0) || (secInt > 59))
+                            if ((second < 0) || (second > 59))
                             {
                                 var msg = "The seconds value of the TM datatype must be >=0 and <=59";
                                 var e = new DataTypeException(msg);
                                 throw e;
                             }
-
-                            Second = secInt;
                         }
 
                         if (timeVal.Length >= 8)
                         {
-                            // extract the fractional second value from the input value
-                            // If these characters are not numeric then a number
-                            // format exception will be generated
-                            var fract = float.Parse(timeVal.Substring(6), CultureInfo.InvariantCulture);
-
-                            // check to see if the fractional second value is valid
-                            if ((fract < 0) || (fract >= 1))
+                            // extract the fractional second value from the input value. Only digits
+                            // may follow the decimal point.
+                            var fractDigits = timeVal.Substring(7);
+                            if (!int.TryParse(fractDigits, NumberStyles.None, CultureInfo.InvariantCulture, out _))
                             {
-                                var msg = "The fractional second value of the TM datatype must be >= 0 and < 1";
+                                var msg = "The fractional second value of the TM datatype must be digits only";
                                 var e = new DataTypeException(msg);
                                 throw e;
                             }
 
-                            FractSecond = fract;
+                            fractSecond = float.Parse("0." + fractDigits, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
                         }
 
                         // We will now try to validate the tempOffset portion of the TM datatype value
                         if (offsetExists)
                         {
-                            // in case the offset are a series of zeros we should not omit displaying
-                            // it in the return value from the getValue() method
-                            omitOffsetFg = 'n';
-
                             // remove the sign from the temp offset
                             var tempOffsetNoS = tempOffset.Substring(1);
 
@@ -331,25 +325,25 @@ namespace NHapi.Base.Model.Primitive
                                 throw e;
                             }
 
-                            // validation done, update the offSet field
-                            GMTOffset = int.Parse(tempOffsetNoS, NumberStyles.None, CultureInfo.InvariantCulture);
-
-                            // add the sign back to the offset if it is negative
+                            // validation done, keep the offset with its sign
+                            gmtOffset = int.Parse(tempOffsetNoS, NumberStyles.None, CultureInfo.InvariantCulture);
                             if (sm != -1)
                             {
-                                GMTOffset = (-1) * GMTOffset;
+                                gmtOffset = (-1) * gmtOffset;
                             }
                         }
 
-                        // If the GMT offset has not been supplied then set the offset to the
-                        // local timezone
+                        // validations are now done, so store the parts and the time value.
+                        // In case the offset is a series of zeros we should not omit displaying
+                        // it in the return value from the getValue() method. If the GMT offset has
+                        // not been supplied it is omitted rather than set to the local timezone
                         // [Bryan: changing this to omit time zone because erroneous if parser in different zone than sender]
-                        if (!offsetExists)
-                        {
-                            omitOffsetFg = 'y';
-                        }
-
-                        // validations are now done store the time value into the private value field
+                        Hour = hour;
+                        Minute = minute;
+                        Second = second;
+                        FractSecond = fractSecond;
+                        GMTOffset = gmtOffset;
+                        omitOffsetFg = offsetExists ? 'n' : 'y';
                         valueRenamed = timeVal;
                     }
                     catch (DataTypeException e)
@@ -502,6 +496,12 @@ namespace NHapi.Base.Model.Primitive
         /// <summary>
         /// Returns the GMT offset value as an integer, <see cref="GMTOffsetNotSetValue"/> if not set.
         /// </summary>
+        /// <remarks>
+        /// When the value is set from a string without an offset, such as <c>1230</c>, or is cleared, this is
+        /// <see cref="GMTOffsetNotSetValue"/> (-99). Earlier versions, like Java HAPI, returned 0 for a value
+        /// set through the constructor or the TM data type, which could not be told apart from an offset of
+        /// +0000. Use the value itself, or <see cref="GetGMTOffsetAsTimeSpan"/>, to find out whether an offset was sent.
+        /// </remarks>
         public virtual int GMTOffset { get; private set; }
 
         [Obsolete("This method has been replaced by 'ToHl7TMFormat'.")]
