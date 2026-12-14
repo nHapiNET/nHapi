@@ -41,10 +41,11 @@ namespace NHapi.Base.Parser
 #endif
 
     /// <summary>
-    /// Handles "escaping" and "un-escaping" of text according to the HL7 escape sequence rules
-    /// defined in section 2.10 of the standard (version 2.4).  Currently, escape sequences for
-    /// multiple character sets are unsupported.  The highlighting, hexadecimal, and locally
-    /// defined escape sequences are also unsupported.
+    /// Handles "escaping" and "un-escaping" of text according to the escape sequence rules in
+    /// chapter 2 of the HL7 v2.x standard (section 2.7 in v2.5 to v2.8). Escape sequences for
+    /// multiple character sets, highlighting and locally defined escape sequences are kept as
+    /// written rather than interpreted. Of the hexadecimal escape sequences, only line feed and
+    /// carriage return are decoded.
     /// </summary>
     /// <author>Bryan Tripp.</author>
     public class Escape
@@ -92,7 +93,8 @@ namespace NHapi.Base.Parser
         /// <param name="parserOptions">
         /// Options which control escaping. If <see cref="ParserOptions.EscapeAllEscapeCharactersOnEncode"/> is
         /// <see langword="true"/>, every escape character is escaped, so the text is treated as literal text.
-        /// Otherwise formatting, hexadecimal and character set sequences such as \.br\ are passed through.
+        /// Otherwise formatting, hexadecimal, character set and locally defined sequences such as \.br\ are
+        /// passed through.
         /// If <see langword="null"/> the default options are used.
         /// </param>
         /// <returns>The escaped text.</returns>
@@ -156,13 +158,22 @@ namespace NHapi.Base.Parser
         /// </summary>
         /// <remarks>
         /// <para>
-        /// The delimiter escapes (\F\, \S\, \T\, \R\, \E\), the truncation escape \P\ and the line feed and
-        /// carriage return hexadecimal escapes are decoded. Other terminated sequences which start with a known
-        /// escape code, such as \.br\, \H\, \N\, \Xhh\, \C..\, \M..\ and \Z..\, are kept exactly as written.
+        /// The delimiter escapes (\F\, \S\, \T\, \R\, \E\) and the line feed and carriage return hexadecimal
+        /// escapes \X0A\ and \X0D\ are decoded. Decoding those two as LF and CR is nHapi's choice, because the
+        /// standard leaves the meaning of hexadecimal data to agreement between sender and receiver. Other
+        /// terminated sequences which start with a known escape code, such as \.br\, \H\, \N\, \Xhh\, \C..\,
+        /// \M..\ and the locally defined \Z..\, are kept exactly as written.
         /// </para>
         /// <para>
-        /// Chapter 2 (section 2.7) says the escape character SHALL be escaped in data, but gives no receiver
-        /// rule for malformed sequences. An escape character which isn't followed by a known escape code, or
+        /// The truncation escape \P\ is defined from v2.8. It is decoded to the truncation character only when
+        /// <see cref="EncodingCharacters.HasTruncationCharacter"/> is set, which the parsers do for v2.8 and
+        /// later messages. Otherwise it's kept as written, like any unrecognised sequence.
+        /// </para>
+        /// <para>
+        /// HL7 v2.x chapter 2 (section 2.7 in v2.5 to v2.8, section 2.6 in v2.9.1) defines escape sequences
+        /// for the delimiters, including the escape character, and from v2.8 requires delimiters to be escaped
+        /// in data, but defines no receiver behaviour for malformed or unrecognised escape sequences. An escape
+        /// character which isn't followed by a known escape code, or
         /// which has no closing escape character, is kept as a literal character and decoding carries on after
         /// it. For example "a\b c\F\" is decoded as "a\b c|", "\Q\" is kept as "\Q\" and a trailing escape
         /// character is kept.
@@ -196,10 +207,12 @@ namespace NHapi.Base.Parser
                 }
 
                 // Either an ordinary character, or a stray escape character: one not followed by a known escape
-                // code, or one with no closing escape character. Chapter 2 (section 2.7) says the escape character
-                // SHALL be escaped in data, but gives no receiver rule for malformed sequences. We keep the stray
-                // escape character literally and carry on decoding after it, so "a\b c\F\" becomes "a\b c|" and
-                // a terminated unknown sequence such as "\Q\" is kept as written.
+                // code, or one with no closing escape character. HL7 v2.x chapter 2 (section 2.7 in v2.5 to v2.8,
+                // section 2.6 in v2.9.1) defines escape sequences for the delimiters, including the escape
+                // character, and from v2.8 requires delimiters to be escaped in data, but defines no receiver
+                // behaviour for malformed or unrecognised escape sequences. We keep the stray escape character
+                // literally and carry on decoding after it, so "a\b c\F\" becomes "a\b c|" and a terminated
+                // unknown sequence such as "\Q\" is kept as written.
                 result.Append(currentCharacter);
                 i++;
             }
@@ -208,9 +221,9 @@ namespace NHapi.Base.Parser
         }
 
         /// <summary>
-        /// Returns the length of the formatting, hexadecimal or character set escape sequence, such as \.br\, \H\,
-        /// \Xhh\, \C..\, \M..\ or \Z..\, which starts at <paramref name="index"/> and should be passed through
-        /// when escaping, or 0 if there isn't one.
+        /// Returns the length of the formatting, hexadecimal, character set or locally defined escape sequence,
+        /// such as \.br\, \H\, \Xhh\, \C..\, \M..\ or \Z..\, which starts at <paramref name="index"/> and should
+        /// be passed through when escaping, or 0 if there isn't one.
         /// </summary>
         /// <param name="text">The text being escaped.</param>
         /// <param name="index">The index of an escape character in <paramref name="text"/>.</param>
@@ -406,9 +419,9 @@ namespace NHapi.Base.Parser
                     TryAddEscapeSequence(key, seq);
                 }
 
-                // Escaping of truncation # is not implemented yet. It may only be escaped if it is the first character that
-                // exceeds the conformance length of the component (ch 2.5.5.2). As of now, this information is not
-                // available at this place.
+                // Escaping the truncation character on encode isn't implemented yet. From v2.8, section 2.5.5.2
+                // requires it to be escaped when it's the last character of a value at the component's conformance
+                // length, and that length isn't available here.
                 TryAddEscapeSequence(encoding.TruncationCharacter, $"{encoding.TruncationCharacter}");
                 TryAddEscapeSequence(LineFeed, $"{encoding.EscapeCharacter}{LineFeedHexadecimal}{encoding.EscapeCharacter}");
                 TryAddEscapeSequence(CarriageReturn, $"{encoding.EscapeCharacter}{CarriageReturnHexadecimal}{encoding.EscapeCharacter}");
