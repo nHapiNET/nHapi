@@ -402,8 +402,9 @@
         [TestCase("not a version", false)]
         [TestCase("2.3", false)]
         [TestCase("2.5.1", false)]
-        [TestCase("2.7", false)]
-        [TestCase("2.7.1", false)]
+        [TestCase("2.6", false)]
+        [TestCase("2.7", true)]
+        [TestCase("2.7.1", true)]
         [TestCase("2.8", true)]
         [TestCase("2.8.1", true)]
         [TestCase("2.9", true)]
@@ -416,7 +417,29 @@
             Assert.That(actual, Is.EqualTo(expected));
         }
 
-        [TestCase("2.7", "^~\\&$", '#', false)]
+        [TestCase(null, false)]
+        [TestCase("", false)]
+        [TestCase("not a version", false)]
+        [TestCase("2.5.1", false)]
+        [TestCase("2.7", false)]
+        [TestCase("2.7.1", false)]
+        [TestCase("2.8", true)]
+        [TestCase("2.8.1", true)]
+        [TestCase("2.9", true)]
+        public void IsTruncationCharacterAlwaysInUse_ReturnsExpectedResult(string version, bool expected)
+        {
+            // Arrange / Act
+            var actual = EncodingCharacters.IsTruncationCharacterAlwaysInUse(version);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [TestCase(null, "^~\\&$", '#', false)]
+        [TestCase("2.6", "^~\\&$", '#', false)]
+        [TestCase("2.7", "^~\\&", '#', false)]
+        [TestCase("2.7", "^~\\&$", '$', true)]
+        [TestCase("2.7.1", "^~\\&#", '#', true)]
         [TestCase("2.8", "^~\\&", '#', true)]
         [TestCase("2.8", "^~\\&$", '$', true)]
         public void Create_GatesTruncationCharacterOnVersion(

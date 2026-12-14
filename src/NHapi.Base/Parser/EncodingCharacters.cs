@@ -39,6 +39,8 @@ namespace NHapi.Base.Parser
     /// <author>Bryan Tripp (bryan_tripp@sourceforge.net).</author>
     public class EncodingCharacters : object, ICloneable
     {
+        private static readonly Version DeclaredTruncationCharacterVersion = new Version(2, 7);
+
         private static readonly Version TruncationCharacterVersion = new Version(2, 8);
 
         private readonly char[] encChars;
@@ -229,6 +231,8 @@ namespace NHapi.Base.Parser
         /// This is <see langword="true"/> when a constructor is given a truncation character, either as the
         /// fifth encoding character or as the truncation character argument. The parsers also set it for v2.8
         /// and later messages, which use <see cref="DefaultTruncationCharacter"/> when MSH-2 has no fifth character.
+        /// For v2.7 and v2.7.1 messages it's set only when MSH-2 declares a fifth character, and before v2.7 a
+        /// fifth character is ignored.
         /// </para>
         /// <para>
         /// When it's <see langword="false"/>, \P\ is treated like any unrecognised escape sequence and kept as
@@ -242,8 +246,9 @@ namespace NHapi.Base.Parser
         /// Returns an instance using the MSH-1 and MSH-2 values of the given message.
         /// </summary>
         /// <remarks>
-        /// A fifth MSH-2 character is only used as the truncation character for v2.8 and later messages,
-        /// and is ignored before v2.8.
+        /// A fifth MSH-2 character is used as the truncation character for v2.7 and later messages, and is
+        /// ignored before v2.7. From v2.8 a truncation character is always in use, defaulting to
+        /// <see cref="DefaultTruncationCharacter"/>.
         /// </remarks>
         /// <param name="message">The message.</param>
         /// <returns>the encoding characters for this message.</returns>
@@ -310,60 +315,117 @@ namespace NHapi.Base.Parser
         }
 
         /// <summary>
-        /// Returns <see langword="true"/> if messages of the given version can use a truncation character,
-        /// which is v2.8 and later.
+        /// Returns <see langword="true"/> if a truncation character declared as the fifth MSH-2 character is
+        /// honoured for messages of the given version, which is v2.7 and later.
         /// </summary>
-        /// <param name="version">The HL7 version, for example "2.8.1".</param>
-        /// <returns><see langword="true"/> for v2.8 and later, otherwise <see langword="false"/>.</returns>
+        /// <remarks>
+        /// v2.7 intends a truncation character but doesn't define its position or an escape code for it. In
+        /// v2.7 chapter 2, section 2.5.5.2 says the truncation character is defined in MSH-2, section 2.6 lists
+        /// it among the special characters used to construct a message, and section 2.7.1 says its escape is
+        /// valid in ST. But the MSH-2 definition and the delimiter table in section 2.5.4 give only four
+        /// positions, and the escape list in section 2.7.1 has no code for it. So for v2.7 and v2.7.1 a fifth
+        /// MSH-2 character is honoured when a message declares one. From v2.8, MSH-2 has a fifth position and
+        /// the truncation escape is defined, see <see cref="IsTruncationCharacterAlwaysInUse"/>.
+        /// </remarks>
+        /// <param name="version">The HL7 version, for example "2.7.1".</param>
+        /// <returns><see langword="true"/> for v2.7 and later, otherwise <see langword="false"/>.</returns>
         internal static bool IsTruncationCharacterSupported(string version)
         {
-            if (string.IsNullOrEmpty(version))
-            {
-                return false;
-            }
-
-            try
-            {
-                return new Version(version) >= TruncationCharacterVersion;
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
-            catch (FormatException)
-            {
-                return false;
-            }
-            catch (OverflowException)
-            {
-                return false;
-            }
+            var parsedVersion = ParseVersion(version);
+            return parsedVersion != null && parsedVersion >= DeclaredTruncationCharacterVersion;
         }
 
         /// <summary>
-        /// Creates an instance from the MSH-2 value of a message of the given version. A fifth MSH-2
-        /// character is ignored before v2.8. From v2.8 a truncation character is always in use, and it
-        /// defaults to <see cref="DefaultTruncationCharacter"/>.
+        /// Returns <see langword="true"/> if messages of the given version always use a truncation character,
+        /// defaulting to <see cref="DefaultTruncationCharacter"/>, which is v2.8 and later.
         /// </summary>
+        /// <param name="version">The HL7 version, for example "2.8.1".</param>
+        /// <returns><see langword="true"/> for v2.8 and later, otherwise <see langword="false"/>.</returns>
+        internal static bool IsTruncationCharacterAlwaysInUse(string version)
+        {
+            var parsedVersion = ParseVersion(version);
+            return parsedVersion != null && parsedVersion >= TruncationCharacterVersion;
+        }
+
+        /// <summary>
+        /// Creates an instance from the MSH-2 value of a message of the given version.
+        /// </summary>
+        /// <remarks>
+        /// Before v2.7 a fifth MSH-2 character is ignored. For v2.7 and v2.7.1 a fifth character is used as the
+        /// truncation character when it's declared, otherwise no truncation character is in use. From v2.8 a
+        /// truncation character is always in use, and it defaults to <see cref="DefaultTruncationCharacter"/>.
+        /// </remarks>
         /// <param name="fieldSeparator">The field separator.</param>
         /// <param name="encodingCharacters">The MSH-2 value.</param>
         /// <param name="version">The HL7 version of the message.</param>
         /// <returns>The encoding characters.</returns>
         internal static EncodingCharacters Create(char fieldSeparator, string encodingCharacters, string version)
         {
-            var truncationCharacterSupported = IsTruncationCharacterSupported(version);
-            if (!truncationCharacterSupported && encodingCharacters != null && encodingCharacters.Length > 4)
+            if (!IsTruncationCharacterSupported(version) && encodingCharacters != null && encodingCharacters.Length > 4)
             {
                 encodingCharacters = encodingCharacters.Substring(0, 4);
             }
 
             var result = new EncodingCharacters(fieldSeparator, encodingCharacters);
-            if (truncationCharacterSupported)
+            if (IsTruncationCharacterAlwaysInUse(version))
             {
                 result.HasTruncationCharacter = true;
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Returns the MSH-2 value at the start of a message: the four encoding characters, plus a fifth if the
+        /// message has one which can be a truncation character. Anything which can't be one, such as a segment
+        /// terminator, the field separator or a repeat of another encoding character, is left out.
+        /// </summary>
+        /// <param name="message">The message text, which starts with "MSH" and the field separator.</param>
+        /// <returns>The four or five encoding characters.</returns>
+        internal static string GetEncodingCharactersFromMessageText(string message)
+        {
+            var fieldSeparator = message[3];
+            var encodingCharacters = message.Substring(4, 4);
+            if (message.Length < 9)
+            {
+                return encodingCharacters;
+            }
+
+            var possibleTruncationCharacter = message[8];
+            if (possibleTruncationCharacter != fieldSeparator
+                && !char.IsWhiteSpace(possibleTruncationCharacter)
+                && !char.IsControl(possibleTruncationCharacter)
+                && encodingCharacters.IndexOf(possibleTruncationCharacter) == -1)
+            {
+                encodingCharacters += possibleTruncationCharacter;
+            }
+
+            return encodingCharacters;
+        }
+
+        private static Version ParseVersion(string version)
+        {
+            if (string.IsNullOrEmpty(version))
+            {
+                return null;
+            }
+
+            try
+            {
+                return new Version(version);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+            catch (OverflowException)
+            {
+                return null;
+            }
         }
     }
 }
