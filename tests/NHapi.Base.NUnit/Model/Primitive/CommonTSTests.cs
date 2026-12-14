@@ -5,6 +5,8 @@
 namespace NHapi.Base.NUnit.Model.Primitive
 {
     using System;
+    using System.Globalization;
+    using System.Threading;
 
     using global::NUnit.Framework;
 
@@ -60,6 +62,40 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Assert
             Assert.That(ts.GMTOffset, Is.EqualTo(-500));
         }
+
+        [TestCase("2010 101")]
+        [TestCase("201001 1")]
+        [TestCase(" 0100101")]
+        [TestCase("20100101120 ")]
+        [TestCase("2010010112 0")]
+        [TestCase("201001011230 5")]
+        [TestCase("201001011230+ 500")]
+        public void Value_WithWhitespace_ThrowsDataTypeException(string value)
+        {
+            // Act / Assert
+            Assert.That(() => new CommonTS(value), Throws.TypeOf<DataTypeException>());
+        }
+        #endregion
+
+        #region SetDateSecondPrecision
+        [TestCase("de-DE")]
+        [TestCase("fr-FR")]
+        [TestCase("en-GB")]
+        public void SetDateSecondPrecision_InAnyCulture_WritesDecimalPoint(string cultureName)
+        {
+            // Arrange
+            var ts = new CommonTS();
+
+            // Act
+            RunInCulture(cultureName, () => ts.SetDateSecondPrecision(2010, 1, 1, 12, 30, 45.5f));
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(ts.Value, Is.EqualTo("20100101123045.5"));
+                Assert.That(ts.GetValueAsDate(), Is.EqualTo(new DateTime(2010, 1, 1, 12, 30, 45, 500)));
+            });
+        }
         #endregion
 
         #region GetValueAsDate
@@ -94,6 +130,10 @@ namespace NHapi.Base.NUnit.Model.Primitive
             var expected = new DateTimeOffset(
                 year, month, day, hour, minute, 0, new TimeSpan(offsetHours, offsetMinutes, 0)).LocalDateTime;
 
+            // the same instant in UTC, worked out by hand rather than by converting to local time
+            var expectedUtc = new DateTime(year, month, day, hour, minute, 0)
+                - new TimeSpan(offsetHours, offsetMinutes, 0);
+
             // Act
             var date = new CommonTS(value).GetValueAsDate();
 
@@ -102,7 +142,80 @@ namespace NHapi.Base.NUnit.Model.Primitive
             {
                 Assert.That(date, Is.EqualTo(expected));
                 Assert.That(date?.Kind, Is.EqualTo(DateTimeKind.Local));
+                Assert.That(date?.ToUniversalTime(), Is.EqualTo(expectedUtc));
             });
+        }
+
+        [TestCase("20100101120000+0000", 2010, 1, 1, 7, 0)]
+        [TestCase("20100701120000+0000", 2010, 7, 1, 8, 0)]
+        [TestCase("20101107053000+0000", 2010, 11, 7, 1, 30)]
+        [TestCase("20101107063000+0000", 2010, 11, 7, 1, 30)]
+        [TestCase("20100314070000+0000", 2010, 3, 14, 3, 0)]
+        public void GetValueAsDate_WithOffset_ConvertsUsingZoneOffsetAtThatInstant(
+            string value, int year, int month, int day, int hour, int minute)
+        {
+            // Act
+            var date = new CommonTS(value).GetValueAsDate(EasternZone);
+
+            // Assert
+            Assert.That(date, Is.EqualTo(new DateTime(year, month, day, hour, minute, 0)));
+        }
+
+        /// <summary>
+        /// When the time in UTC is past <see cref="DateTime.MaxValue"/>, the offset of the zone at the date
+        /// and time as written is used, as <c>DateTime.ParseExact</c> with <c>zzz</c> did in earlier versions.
+        /// </summary>
+        [TestCase("99991231235959-0500", 23, 59, 59)]
+        [TestCase("99991231123045-1200", 19, 30, 45)]
+        [TestCase("99991231235959-0001", 19, 0, 59)]
+        [TestCase("99991231190000-0500", 19, 0, 0)]
+        public void GetValueAsDate_TimeInUtcAfterMaxValue_UsesZoneOffsetAsWritten(
+            string value, int hour, int minute, int second)
+        {
+            // Act
+            var date = new CommonTS(value).GetValueAsDate(MinusFiveZone);
+
+            // Assert
+            Assert.That(date, Is.EqualTo(new DateTime(9999, 12, 31, hour, minute, second)));
+        }
+
+        [TestCase("99991231235959+0000", "+05:30")]
+        [TestCase("99991231200000+0000", "+05:30")]
+        [TestCase("99991231235959-1400", "-05:00")]
+        [TestCase("00010101+0000", "-05:00")]
+        [TestCase("00010101000000+0500", "-05:00")]
+        [TestCase("00010101123045+1400", "+00:00")]
+        public void GetValueAsDate_LocalResultOutsideDateTimeRange_ThrowsDataTypeException(string value, string zoneOffset)
+        {
+            // Arrange
+            var zone = FixedZone(TimeSpan.Parse(zoneOffset.TrimStart('+'), CultureInfo.InvariantCulture));
+
+            // Act / Assert
+            Assert.That(() => new CommonTS(value).GetValueAsDate(zone), Throws.TypeOf<DataTypeException>());
+        }
+
+        [TestCase("99991231120000+0000", "+05:30", 17, 30)]
+        [TestCase("00010101120000+0000", "-05:00", 7, 0)]
+        public void GetValueAsDate_LocalResultNearDateTimeRange_ReturnsValue(
+            string value, string zoneOffset, int hour, int minute)
+        {
+            // Arrange
+            var zone = FixedZone(TimeSpan.Parse(zoneOffset.TrimStart('+'), CultureInfo.InvariantCulture));
+            var date = value.StartsWith("9999", StringComparison.Ordinal)
+                ? new DateTime(9999, 12, 31, hour, minute, 0)
+                : new DateTime(1, 1, 1, hour, minute, 0);
+
+            // Act / Assert
+            Assert.That(new CommonTS(value).GetValueAsDate(zone), Is.EqualTo(date));
+        }
+
+        [TestCase("20100101+1401")]
+        [TestCase("20100101123045-1500")]
+        [TestCase("20100101123045+2300")]
+        public void GetValueAsDate_OffsetOverFourteenHours_ThrowsDataTypeException(string value)
+        {
+            // Act / Assert
+            Assert.That(() => new CommonTS(value).GetValueAsDate(), Throws.TypeOf<DataTypeException>());
         }
 
         [TestCase("20060704123045.1", 1000000)]
@@ -146,13 +259,17 @@ namespace NHapi.Base.NUnit.Model.Primitive
             });
         }
 
-        [TestCase("2006")]
-        [TestCase("20060704")]
-        [TestCase("20060104123045")]
-        public void GetValueAsDateTimeOffset_WithoutOffset_UsesLocalOffsetAtThatDate(string value)
+        [TestCase("2006", 2006, 1, 1, 0, 0, 0)]
+        [TestCase("20060704", 2006, 7, 4, 0, 0, 0)]
+        [TestCase("20060104123045", 2006, 1, 4, 12, 30, 45)]
+        public void GetValueAsDateTimeOffset_WithoutOffset_UsesLocalOffsetAtThatDate(
+            string value, int year, int month, int day, int hour, int minute, int second)
         {
             // Arrange
-            var expectedDateTime = new CommonTS(value).GetValueAsDate().Value;
+            var expectedDateTime = new DateTime(year, month, day, hour, minute, second);
+
+            // worked out from the conversion to UTC rather than by asking for the offset
+            var expectedOffset = expectedDateTime - TimeZoneInfo.ConvertTimeToUtc(expectedDateTime, TimeZoneInfo.Local);
 
             // Act
             var date = new CommonTS(value).GetValueAsDateTimeOffset();
@@ -161,8 +278,32 @@ namespace NHapi.Base.NUnit.Model.Primitive
             Assert.Multiple(() =>
             {
                 Assert.That(date?.DateTime, Is.EqualTo(expectedDateTime));
-                Assert.That(date?.Offset, Is.EqualTo(TimeZoneInfo.Local.GetUtcOffset(expectedDateTime)));
+                Assert.That(date?.Offset, Is.EqualTo(expectedOffset));
             });
+        }
+
+        /// <summary>
+        /// Uses a zone with daylight saving time from the second Sunday in March to the first Sunday in
+        /// November, so the expected offsets are known and differ by date. A time that occurs twice when
+        /// clocks go back is taken as standard time, as Java HAPI's GregorianCalendar does, and a time
+        /// skipped when clocks go forward gets the standard offset.
+        /// </summary>
+        [TestCase("2010", -5)]
+        [TestCase("20100101", -5)]
+        [TestCase("20100701", -4)]
+        [TestCase("20100701123045", -4)]
+        [TestCase("20101107003000", -4)]
+        [TestCase("20101107013000", -5)]
+        [TestCase("20101107023000", -5)]
+        [TestCase("20100314023000", -5)]
+        [TestCase("20100314033000", -4)]
+        public void GetValueAsDateTimeOffset_WithoutOffset_UsesZoneOffsetAtThatDate(string value, int offsetHours)
+        {
+            // Act
+            var date = new CommonTS(value).GetValueAsDateTimeOffset(EasternZone);
+
+            // Assert
+            Assert.That(date?.Offset, Is.EqualTo(TimeSpan.FromHours(offsetHours)));
         }
 
         [Test]
@@ -193,6 +334,69 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Assert
             Assert.That(ts.GetValueAsDateTimeOffset()?.Offset, Is.EqualTo(TimeSpan.FromHours(-5)));
         }
+
+        /// <summary>
+        /// In these cultures the negative sign carries a bidi mark, so -1000 used to become six characters
+        /// and fail the length check.
+        /// </summary>
+        [TestCase("ar-SA", "20100101-1000", -10)]
+        [TestCase("ar-SA", "20100101-1200", -12)]
+        [TestCase("ar-SA", "2010-1000", -10)]
+        [TestCase("ar-SA", "201001011230-1000", -10)]
+        [TestCase("he-IL", "20100101-1000", -10)]
+        [TestCase("he-IL", "20100101-1200", -12)]
+        [TestCase("fa-IR", "20100101-1000", -10)]
+        [TestCase("fa-IR", "20100101-1200", -12)]
+        public void GetValueAsDateTimeOffset_NegativeOffsetInCultureWithBidiMark_IsParsed(
+            string cultureName, string value, int offsetHours)
+        {
+            // Act
+            DateTimeOffset? date = null;
+            RunInCulture(cultureName, () => date = new CommonTS(value).GetValueAsDateTimeOffset());
+
+            // Assert
+            Assert.That(date?.Offset, Is.EqualTo(TimeSpan.FromHours(offsetHours)));
+        }
         #endregion
+
+#pragma warning disable SA1201
+        private static TimeZoneInfo EasternZone { get; } = TimeZoneInfo.CreateCustomTimeZone(
+            "Test Eastern",
+            TimeSpan.FromHours(-5),
+            "Test Eastern",
+            "Test Eastern Standard",
+            "Test Eastern Daylight",
+            new[]
+            {
+                TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(
+                    new DateTime(2000, 1, 1),
+                    new DateTime(2020, 12, 31),
+                    TimeSpan.FromHours(1),
+                    TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), 3, 2, DayOfWeek.Sunday),
+                    TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), 11, 1, DayOfWeek.Sunday)),
+            });
+
+        private static TimeZoneInfo MinusFiveZone { get; } = FixedZone(TimeSpan.FromHours(-5));
+
+        private static TimeZoneInfo FixedZone(TimeSpan offset)
+        {
+            var id = "Test " + offset.ToString();
+            return TimeZoneInfo.CreateCustomTimeZone(id, offset, id, id);
+        }
+
+        private static void RunInCulture(string cultureName, Action action)
+        {
+            var original = Thread.CurrentThread.CurrentCulture;
+            Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+            try
+            {
+                action();
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = original;
+            }
+        }
+#pragma warning restore SA1201
     }
 }
