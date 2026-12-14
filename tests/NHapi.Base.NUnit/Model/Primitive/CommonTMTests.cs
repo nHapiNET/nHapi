@@ -52,6 +52,76 @@ namespace NHapi.Base.NUnit.Model.Primitive
                 Assert.That(tm.GetGMTOffsetAsTimeSpan(), Is.Null);
             });
         }
+
+        [TestCase("123045.1 ")]
+        [TestCase("123045.1e0")]
+        [TestCase("123045.5E-1")]
+        [TestCase("1230450.5")]
+        [TestCase("12304500.5")]
+        [TestCase("123045.-1")]
+        [TestCase(" 123045.1")]
+        public void Value_InvalidFraction_ThrowsDataTypeException(string value)
+        {
+            // Act / Assert
+            Assert.That(() => new CommonTM(value), Throws.TypeOf<DataTypeException>());
+        }
+
+        [TestCase("123045.1", 0.1f)]
+        [TestCase("123045.1234", 0.1234f)]
+        [TestCase("123045.0001+0100", 0.0001f)]
+        public void Value_ValidFraction_IsParsed(string value, float fraction)
+        {
+            // Act
+            var tm = new CommonTM(value);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(tm.FractSecond, Is.EqualTo(fraction));
+                Assert.That(tm.Value, Is.EqualTo(value));
+            });
+        }
+
+        [TestCase("1230", "12x0")]
+        [TestCase("1230+0100", "13x0")]
+        [TestCase("1230+0100", "1300+0x00")]
+        [TestCase("123045.5-0500", "1300+2500")]
+        [TestCase("123045.5-0500", "123045.1e0")]
+        public void Value_InvalidValue_LeavesEarlierValueAndParts(string earlier, string invalid)
+        {
+            // Arrange
+            var tm = new CommonTM(earlier);
+            var expected = new CommonTM(earlier);
+
+            // Act
+            Assert.That(() => tm.Value = invalid, Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(tm.Value, Is.EqualTo(earlier));
+                Assert.That(tm.Hour, Is.EqualTo(expected.Hour));
+                Assert.That(tm.Minute, Is.EqualTo(expected.Minute));
+                Assert.That(tm.Second, Is.EqualTo(expected.Second));
+                Assert.That(tm.FractSecond, Is.EqualTo(expected.FractSecond));
+                Assert.That(tm.GMTOffset, Is.EqualTo(expected.GMTOffset));
+                Assert.That(tm.GetGMTOffsetAsTimeSpan(), Is.EqualTo(expected.GetGMTOffsetAsTimeSpan()));
+            });
+        }
+        #endregion
+
+        #region GMTOffset
+        [TestCase("13")]
+        [TestCase("1230")]
+        [TestCase("123045.5")]
+        public void GMTOffset_ValueWithoutOffset_IsNotSetValue(string value)
+        {
+            // A deliberate change from earlier versions and Java HAPI, which returned 0 here, so a
+            // time without an offset could not be told apart from +0000.
+
+            // Act / Assert
+            Assert.That(new CommonTM(value).GMTOffset, Is.EqualTo(CommonTM.GMTOffsetNotSetValue));
+        }
         #endregion
 
         #region Offset
