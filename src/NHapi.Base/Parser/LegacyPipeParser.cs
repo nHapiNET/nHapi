@@ -263,7 +263,7 @@ namespace NHapi.Base.Parser
             var segmentIter = new FilterIterator(messageIter, segmentsOnly);
 
             var segments = Split(@string, SegDelim);
-            var encodingChars = GetEncodingChars(@string);
+            var encodingChars = GetEncodingChars(@string, message.Version);
 
             var delimiter = '|';
             for (var i = 0; i < segments.Length; i++)
@@ -771,9 +771,16 @@ namespace NHapi.Base.Parser
         /// <summary> Returns object that contains the field separator and encoding characters
         /// for this message.
         /// </summary>
-        private static EncodingCharacters GetEncodingChars(string message)
+        /// <remarks>
+        /// Only the first four MSH-2 characters are read, so the truncation character is always
+        /// <see cref="EncodingCharacters.DefaultTruncationCharacter"/>. The truncation escape \P\ is decoded
+        /// for v2.8 and later messages, and kept as written before v2.8.
+        /// </remarks>
+        /// <param name="message">The message text.</param>
+        /// <param name="version">The HL7 version of the message, or <see langword="null"/> if it isn't known.</param>
+        private static EncodingCharacters GetEncodingChars(string message, string version)
         {
-            return new EncodingCharacters(message[3], message.Substring(4, 8 - 4));
+            return EncodingCharacters.Create(message[3], message.Substring(4, 8 - 4), version);
         }
 
         private static string EncodePrimitive(IPrimitive p, EncodingCharacters encodingChars)
@@ -862,7 +869,7 @@ namespace NHapi.Base.Parser
         /// </returns>
         private MessageStructure GetStructure(string message)
         {
-            var ec = GetEncodingChars(message);
+            var ec = GetEncodingChars(message, null);
             var explicityDefined = true;
             string wholeFieldNine;
             string messageStructure;

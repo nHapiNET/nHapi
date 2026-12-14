@@ -192,8 +192,10 @@
         public void UnescapeText_TruncationEscape_ReturnsDefaultTruncationCharacter(string input, string expected)
         {
             // Arrange
+            var truncationEncodingCharacters = new EncodingCharacters('|', null) { HasTruncationCharacter = true };
+
             // Act
-            var actual = Escape.UnescapeText(input, encodingCharacters);
+            var actual = Escape.UnescapeText(input, truncationEncodingCharacters);
 
             // Assert
             Assert.That(actual, Is.EqualTo(expected));
@@ -211,6 +213,19 @@
 
             // Assert
             Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [TestCase("abcde\\P\\")]
+        [TestCase("\\P\\")]
+        [TestCase("a\\P\\b\\P\\")]
+        public void UnescapeText_TruncationEscapeWithoutTruncationCharacter_IsKeptAsWritten(string input)
+        {
+            // Arrange
+            // Act
+            var actual = Escape.UnescapeText(input, encodingCharacters);
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(input));
         }
 
         [TestCase("\\Q\\")]
@@ -258,7 +273,7 @@
         public void UnescapeText_CustomEscapeCharacter_UsesDeclaredEscapeCharacter(string input, string expected)
         {
             // Arrange
-            var customEncodingCharacters = new EncodingCharacters('|', "^~/&");
+            var customEncodingCharacters = new EncodingCharacters('|', "^~/&#");
 
             // Act
             var actual = Escape.UnescapeText(input, customEncodingCharacters);
@@ -514,6 +529,110 @@
 
             // Assert
             Assert.That(encoded, Does.StartWith("MSH|^~\\&$|SENDER|"));
+        }
+
+        [TestCase("2.5", "^~\\&")]
+        [TestCase("2.5", "^~\\&#")]
+        [TestCase("2.7", "^~\\&")]
+        [TestCase("2.7", "^~\\&#")]
+        [TestCase("2.7", "^~\\&$")]
+        [TestCase("2.7.1", "^~\\&#")]
+        public void WhenPreV28MessageParsed_TruncationEscapeIsKeptAsWritten(string version, string msh2)
+        {
+            // Arrange
+            var message =
+                $"MSH|{msh2}|SENDER|FAC|RECEIVER|FAC|20260101120000||ADT^A01^ADT_A01|1|P|{version}\r"
+                + "EVN||20260101120000\r"
+                + "PID|||abcde\\P\\^^^HOSP^MR||Smith^John";
+
+            var parser = new PipeParser();
+
+            // Act
+            var parsed = parser.Parse(message);
+            var terser = new Terser(parsed);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(terser.Get("/.PID-3-1"), Is.EqualTo("abcde\\P\\"));
+                Assert.That(terser.Get("/.MSH-2"), Is.EqualTo(msh2));
+            });
+        }
+
+        [TestCase("2.5")]
+        [TestCase("2.7")]
+        [TestCase("2.7.1")]
+        public void WhenPreV28MessageParsed_FifthMsh2CharacterIsIgnored(string version)
+        {
+            // Arrange
+            var message =
+                $"MSH|^~\\&$|SENDER|FAC|RECEIVER|FAC|20260101120000||ADT^A01^ADT_A01|1|P|{version}\r"
+                + "EVN||20260101120000\r"
+                + "PID|||ab$\\P\\^^^HOSP^MR||Smith^John";
+
+            var parser = new PipeParser();
+
+            // Act
+            var parsed = parser.Parse(message);
+            var terser = new Terser(parsed);
+            var encodingCharactersFromMessage = EncodingCharacters.FromMessage(parsed);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(terser.Get("/.PID-3-1"), Is.EqualTo("ab$\\P\\"));
+                Assert.That(encodingCharactersFromMessage.TruncationCharacter, Is.EqualTo('#'));
+                Assert.That(encodingCharactersFromMessage.HasTruncationCharacter, Is.False);
+            });
+        }
+
+        [TestCase("2.8", "^~\\&", '#')]
+        [TestCase("2.8.1", "^~\\&", '#')]
+        [TestCase("2.8.1", "^~\\&$", '$')]
+        public void WhenV28OrLaterMessageParsed_EncodingCharactersHaveTruncationCharacter(
+            string version, string msh2, char expectedTruncationCharacter)
+        {
+            // Arrange
+            var message =
+                $"MSH|{msh2}|SENDER|FAC|RECEIVER|FAC|20260101120000||ADT^A01^ADT_A01|1|P|{version}\r"
+                + "EVN||20260101120000\r"
+                + "PID|||abcde\\P\\^^^HOSP^MR||Smith^John";
+
+            var parser = new PipeParser();
+
+            // Act
+            var parsed = parser.Parse(message);
+            var terser = new Terser(parsed);
+            var encodingCharactersFromMessage = EncodingCharacters.FromMessage(parsed);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(terser.Get("/.PID-3-1"), Is.EqualTo($"abcde{expectedTruncationCharacter}"));
+                Assert.That(encodingCharactersFromMessage.TruncationCharacter, Is.EqualTo(expectedTruncationCharacter));
+                Assert.That(encodingCharactersFromMessage.HasTruncationCharacter, Is.True);
+            });
+        }
+
+        [TestCase("2.5", "abcde\\P\\")]
+        [TestCase("2.7", "abcde\\P\\")]
+        [TestCase("2.8", "abcde#")]
+        public void WhenMessageParsedWithLegacyPipeParser_TruncationEscapeIsOnlyDecodedFromV28(string version, string expected)
+        {
+            // Arrange
+            var message =
+                $"MSH|^~\\&|SENDER|FAC|RECEIVER|FAC|20260101120000||ADT^A01^ADT_A01|1|P|{version}\r"
+                + "EVN||20260101120000\r"
+                + "PID|||abcde\\P\\^^^HOSP^MR||Smith^John";
+
+            var parser = new LegacyPipeParser();
+
+            // Act
+            var parsed = parser.Parse(message);
+            var terser = new Terser(parsed);
+
+            // Assert
+            Assert.That(terser.Get("/.PID-3-1"), Is.EqualTo(expected));
         }
 
         #endregion
