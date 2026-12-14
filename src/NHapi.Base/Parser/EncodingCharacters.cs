@@ -57,8 +57,10 @@ namespace NHapi.Base.Parser
         /// Component Separator, Repetition Separator, Escape Character, and
         /// Subcomponent Separator (in that order). From v2.8, MSH-2 has a fifth character,
         /// the Truncation Character, which v2.7 introduced without fixing its position.
-        /// If a fifth character other than the field separator is given, it is used as the
-        /// truncation character and <see cref="HasTruncationCharacter"/> is set. Otherwise
+        /// If a fifth character is given which can be a truncation character, it is used as the
+        /// truncation character and <see cref="HasTruncationCharacter"/> is set. A fifth character
+        /// which is the field separator or a control character is ignored, as when parsing, rather
+        /// than rejected, so existing callers keep working. Otherwise
         /// <see cref="DefaultTruncationCharacter"/> is used and <see cref="HasTruncationCharacter"/>
         /// isn't set, whatever the message version. For example, parsing a single v2.8 segment with
         /// <see cref="PipeParser.Parse(Model.ISegment, string, EncodingCharacters)"/> and four encoding
@@ -105,7 +107,8 @@ namespace NHapi.Base.Parser
 
                 SupportClass.GetCharsFromString(encodingCharacters, 0, 4, encChars, 0);
 
-                if (encodingCharacters.Length > 4 && encodingCharacters[4] != fieldSeparator)
+                if (encodingCharacters.Length > 4
+                    && IsPossibleTruncationCharacter(encodingCharacters[4], fieldSeparator, encodingCharacters.Substring(0, 4)))
                 {
                     TruncationCharacter = encodingCharacters[4];
                     HasTruncationCharacter = true;
@@ -135,10 +138,13 @@ namespace NHapi.Base.Parser
         /// <param name="escapeCharacter">The escape character.</param>
         /// <param name="subcomponentSeparator">The subcomponent separator.</param>
         /// <param name="truncationCharacter">
-        /// The truncation character. <see cref="HasTruncationCharacter"/> is set.
+        /// The truncation character. <see cref="HasTruncationCharacter"/> is set. Unlike a fifth character
+        /// passed in the encoding characters string, which is ignored if it can't be a truncation character,
+        /// a truncation character given here must be one.
         /// </param>
         /// <exception cref="HL7Exception">
-        /// If encoding characters are not unique, or the truncation character is the field separator.
+        /// If encoding characters are not unique, or the truncation character is the field separator,
+        /// whitespace or a control character.
         /// </exception>
         public EncodingCharacters(
             char fieldSeparator,
@@ -151,9 +157,9 @@ namespace NHapi.Base.Parser
                 fieldSeparator,
                 new string(new[] { componentSeparator, repetitionSeparator, escapeCharacter, subcomponentSeparator, truncationCharacter }))
         {
-            if (truncationCharacter == fieldSeparator)
+            if (truncationCharacter == fieldSeparator || char.IsControl(truncationCharacter))
             {
-                throw new HL7Exception("Truncation character must not be the field separator.");
+                throw new HL7Exception("Truncation character must be a printable character other than the field separator.");
             }
         }
 
@@ -348,8 +354,9 @@ namespace NHapi.Base.Parser
         /// v2.7 intends a truncation character but doesn't define its position or an escape code for it. In
         /// v2.7 chapter 2, section 2.5.5.2 says the truncation character is defined in MSH-2 and gives # as the
         /// default, section 2.6 lists it among the special characters used to construct a message, and section
-        /// 2.7.1 says its escape is valid in ST. But the MSH-2 definition and the delimiter table in section
-        /// 2.5.4 give only four positions, and the escape list in section 2.7.1 has no code for it. So for v2.7
+        /// 2.7.1 says its escape is valid in ST. The MSH attribute table in section 2.14.9 also gives MSH-2 a
+        /// length of 4 to 5. But the MSH-2 definition and the delimiter table in section 2.5.4 give only four
+        /// positions, and the escape list in section 2.7.1 has no code for it. So for v2.7
         /// and v2.7.1, nHapi deliberately decodes \P\ only when a message declares a fifth MSH-2 character, and
         /// doesn't assume the # default. From v2.8, MSH-2 has a fifth position and the truncation escape is
         /// defined, see <see cref="IsTruncationCharacterAlwaysInUse"/>.

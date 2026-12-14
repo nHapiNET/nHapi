@@ -959,15 +959,25 @@ namespace NHapi.Base.Parser
                 Terser.Set(msh, 2, 0, 1, 1, encCharString);
             }
 
-            if (encCharString.Length < 4)
+            if (encCharString.Length < 4 || encCharString.Length > 5)
             {
                 throw new HL7Exception(
-                    $"Encoding characters (MSH-2) value '{encCharString}' invalid -- must be at least 4 characters", ErrorCode.DATA_TYPE_ERROR);
+                    $"Encoding characters (MSH-2) value '{encCharString}' invalid -- must be 4 or 5 characters", ErrorCode.DATA_TYPE_ERROR);
+            }
+
+            // MSH-2 is written as it is, so it mustn't contain anything that would end the field or the segment,
+            // otherwise the encoded message can't be parsed again.
+            if (encCharString.IndexOf(fieldSep) != -1
+                || encCharString.IndexOf('\r') != -1
+                || encCharString.IndexOf('\n') != -1)
+            {
+                throw new HL7Exception(
+                    $"Encoding characters (MSH-2) value '{encCharString}' invalid -- must not contain the field separator, a carriage return or a line feed",
+                    ErrorCode.DATA_TYPE_ERROR);
             }
 
             // Read MSH-2 the same way as when parsing, so any message which was parsed can be encoded again.
-            // Create ignores a fifth character before v2.7, or one which can't be a truncation character, and
-            // anything after it.
+            // Create ignores a fifth character before v2.7, or one which can't be a truncation character.
             return EncodingCharacters.Create(fieldSep, encCharString, msh.Message.Version);
         }
 
