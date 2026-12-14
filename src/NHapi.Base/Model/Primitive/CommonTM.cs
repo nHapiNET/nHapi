@@ -226,7 +226,7 @@ namespace NHapi.Base.Model.Primitive
                         {
                             // extract the hour data from the input value.  If the first 2 characters
                             // are not numeric then a number format exception will be generated
-                            var hrInt = int.Parse(timeVal.Substring(0, 2 - 0));
+                            var hrInt = int.Parse(timeVal.Substring(0, 2 - 0), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the hour value is valid
                             if ((hrInt < 0) || (hrInt > 23))
@@ -244,7 +244,7 @@ namespace NHapi.Base.Model.Primitive
                             // extract the minute data from the input value
                             // If these characters are not numeric then a number
                             // format exception will be generated
-                            var minInt = int.Parse(timeVal.Substring(2, 4 - 2));
+                            var minInt = int.Parse(timeVal.Substring(2, 4 - 2), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the minute value is valid
                             if ((minInt < 0) || (minInt > 59))
@@ -262,7 +262,7 @@ namespace NHapi.Base.Model.Primitive
                             // extract the seconds data from the input value
                             // If these characters are not numeric then a number
                             // format exception will be generated
-                            var secInt = int.Parse(timeVal.Substring(4, 6 - 4));
+                            var secInt = int.Parse(timeVal.Substring(4, 6 - 4), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the seconds value is valid
                             if ((secInt < 0) || (secInt > 59))
@@ -305,7 +305,7 @@ namespace NHapi.Base.Model.Primitive
 
                             // extract the hour data from the offset value.  If the first 2 characters
                             // are not numeric then a number format exception will be generated
-                            var offsetInt = int.Parse(tempOffsetNoS.Substring(0, 2 - 0));
+                            var offsetInt = int.Parse(tempOffsetNoS.Substring(0, 2 - 0), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the hour value is valid
                             if ((offsetInt < 0) || (offsetInt > 23))
@@ -317,7 +317,7 @@ namespace NHapi.Base.Model.Primitive
 
                             // extract the minute data from the offset value.  If these characters
                             // are not numeric then a number format exception will be generated
-                            offsetInt = int.Parse(tempOffsetNoS.Substring(2, 4 - 2));
+                            offsetInt = int.Parse(tempOffsetNoS.Substring(2, 4 - 2), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the minute value is valid
                             if ((offsetInt < 0) || (offsetInt > 59))
@@ -328,7 +328,7 @@ namespace NHapi.Base.Model.Primitive
                             }
 
                             // validation done, update the offSet field
-                            GMTOffset = int.Parse(tempOffsetNoS);
+                            GMTOffset = int.Parse(tempOffsetNoS, NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // add the sign back to the offset if it is negative
                             if (sm != -1)
@@ -437,7 +437,7 @@ namespace NHapi.Base.Model.Primitive
                     // extract the hour data from the offset value.
                     // first pre-append zeros so we have a 4 char offset value (without sign)
                     offsetStr = DataTypeUtil.PreAppendZeroes(absOffset, 4);
-                    var hrOffsetInt = int.Parse(offsetStr.Substring(0, 2 - 0));
+                    var hrOffsetInt = int.Parse(offsetStr.Substring(0, 2 - 0), NumberStyles.None, CultureInfo.InvariantCulture);
 
                     // check to see if the hour value is valid
                     if ((hrOffsetInt < 0) || (hrOffsetInt > 23))
@@ -448,7 +448,7 @@ namespace NHapi.Base.Model.Primitive
                     }
 
                     // extract the minute data from the offset value.
-                    var minOffsetInt = int.Parse(offsetStr.Substring(2, 4 - 2));
+                    var minOffsetInt = int.Parse(offsetStr.Substring(2, 4 - 2), NumberStyles.None, CultureInfo.InvariantCulture);
 
                     // check to see if the minute value is valid
                     if ((minOffsetInt < 0) || (minOffsetInt > 59))
