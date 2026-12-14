@@ -539,12 +539,25 @@
                 new PipeParser(), version, msh2, expectedValue, expectedTruncationCharacter, expectedHasTruncationCharacter);
         }
 
-        [TestCaseSource(nameof(TruncationVersionTestCases))]
-        public void WhenMessageParsedWithLegacyPipeParser_TruncationEscapeFollowsVersion(
-            string version, string msh2, string expectedValue, char expectedTruncationCharacter, bool expectedHasTruncationCharacter)
+        [TestCase("2.5", "^~\\&")]
+        [TestCase("2.7", "^~\\&$")]
+        [TestCase("2.8", "^~\\&$")]
+        public void WhenMessageParsedWithLegacyPipeParser_TruncationEscapeIsKeptAsWritten(string version, string msh2)
         {
-            AssertTruncationEscapeFollowsVersion(
-                new LegacyPipeParser(), version, msh2, expectedValue, expectedTruncationCharacter, expectedHasTruncationCharacter);
+            // Arrange
+            var message =
+                $"MSH|{msh2}|SENDER|FAC|RECEIVER|FAC|20260101120000||ADT^A01^ADT_A01|1|P|{version}\r"
+                + "EVN||20260101120000\r"
+                + "PID|||abcde\\P\\^^^HOSP^MR||Smith^John";
+
+            var parser = new LegacyPipeParser();
+
+            // Act
+            var parsed = parser.Parse(message);
+            var terser = new Terser(parsed);
+
+            // Assert
+            Assert.That(terser.Get("/.PID-3-1"), Is.EqualTo("abcde\\P\\"));
         }
 
         #endregion

@@ -229,10 +229,11 @@ namespace NHapi.Base.Parser
         /// <remarks>
         /// <para>
         /// This is <see langword="true"/> when a constructor is given a truncation character, either as the
-        /// fifth encoding character or as the truncation character argument. The parsers also set it for v2.8
-        /// and later messages, which use <see cref="DefaultTruncationCharacter"/> when MSH-2 has no fifth character.
-        /// For v2.7 and v2.7.1 messages it's set only when MSH-2 declares a fifth character, and before v2.7 a
-        /// fifth character is ignored.
+        /// fifth encoding character or as the truncation character argument. <see cref="PipeParser"/> and
+        /// <see cref="FromMessage"/> also set it for v2.8 and later messages, which use
+        /// <see cref="DefaultTruncationCharacter"/> when MSH-2 has no fifth character. For v2.7 and v2.7.1
+        /// messages they set it only when MSH-2 declares a fifth character, and before v2.7 a fifth character
+        /// is ignored. <see cref="LegacyPipeParser"/> never sets it, so it keeps \P\ as written.
         /// </para>
         /// <para>
         /// When it's <see langword="false"/>, \P\ is treated like any unrecognised escape sequence and kept as
