@@ -5,6 +5,8 @@
 
     using global::NUnit.Framework;
 
+    using NHapi.Base;
+    using NHapi.Base.Model;
     using NHapi.Base.Parser;
     using NHapi.Base.Util;
     using NHapi.Base.Validation.Implementation;
@@ -647,6 +649,62 @@
             });
         }
 
+        [TestCase("2.5", "^~\\&|")]
+        [TestCase("2.7", "^~\\&|")]
+        [TestCase("2.8", "^~\\&|")]
+        [TestCase("2.5", "^~\\&#|")]
+        [TestCase("2.7", "^~\\&#|")]
+        [TestCase("2.8", "^~\\&#|")]
+        [TestCase("2.5", "^~|&")]
+        [TestCase("2.8", "^~|&")]
+        [TestCase("2.5", "^~\\&\r")]
+        [TestCase("2.7", "^~\\&\r")]
+        [TestCase("2.8", "^~\\&\r")]
+        [TestCase("2.7", "^~\\&#\r")]
+        [TestCase("2.8", "^~\\&#\r")]
+        [TestCase("2.7", "^~\\&\n")]
+        [TestCase("2.7", "^~\\&\rPID")]
+        [TestCase("2.8", "^~\\&\rPID")]
+        [TestCase("2.5", "^~\\&#X")]
+        [TestCase("2.7", "^~\\&#X")]
+        [TestCase("2.8", "^~\\&#X")]
+        public void WhenCodeBuiltMsh2CannotBeParsedAgain_EncodeThrows(string version, string msh2)
+        {
+            // Arrange
+            var message = BuildCodeMessage(version, msh2);
+
+            // Act / Assert
+            Assert.That(() => new PipeParser().Encode(message), Throws.TypeOf<HL7Exception>());
+        }
+
+        [TestCase("2.5", "^~\\&")]
+        [TestCase("2.5", "^~\\&$")]
+        [TestCase("2.5", "^~\\&^")]
+        [TestCase("2.7", "^~\\&$")]
+        [TestCase("2.7", "^~\\& ")]
+        [TestCase("2.7", "^~\\&\x01")]
+        [TestCase("2.8", "^~\\&#")]
+        [TestCase("2.8", "^~\\&^")]
+        [TestCase("2.8", "^~\\&\x01")]
+        public void WhenCodeBuiltMsh2CanBeParsedAgain_EncodeRoundTrips(string version, string msh2)
+        {
+            // Arrange
+            var parser = new PipeParser();
+            var message = BuildCodeMessage(version, msh2);
+
+            // Act
+            var encoded = parser.Encode(message);
+            var reparsed = new Terser(parser.Parse(encoded));
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(reparsed.Get("MSH-2"), Is.EqualTo(msh2));
+                Assert.That(reparsed.Get("MSH-10"), Is.EqualTo("CTRL"));
+                Assert.That(reparsed.Get("MSH-12"), Is.EqualTo(version));
+            });
+        }
+
         [TestCase("2.8", "2.5", "abcde\\P\\")]
         [TestCase("2.5", "2.8", "abcde#")]
         public void WhenParsedWithForcedVersion_ModelVersionDecidesTruncation(
@@ -740,6 +798,36 @@
             return $"MSH|{msh2}|SENDER|FAC|RECEIVER|FAC|20260101120000||ADT^A01^ADT_A01|1|P|{version}\r"
                    + "EVN||20260101120000\r"
                    + $"PID|||{pid3Value}^^^HOSP^MR||Smith^John";
+        }
+
+        private static IMessage BuildCodeMessage(string version, string msh2)
+        {
+            IMessage message;
+            if (version == "2.5")
+            {
+                message = new NHapi.Model.V25.Message.ADT_A01();
+            }
+            else if (version == "2.7")
+            {
+                message = new NHapi.Model.V27.Message.ADT_A01();
+            }
+            else
+            {
+                message = new NHapi.Model.V28.Message.ADT_A01();
+            }
+
+            var terser = new Terser(message);
+            terser.Set("MSH-1", "|");
+            terser.Set("MSH-2", msh2);
+            terser.Set("MSH-3-1", "APP");
+            terser.Set("MSH-9-1", "ADT");
+            terser.Set("MSH-9-2", "A01");
+            terser.Set("MSH-9-3", "ADT_A01");
+            terser.Set("MSH-10", "CTRL");
+            terser.Set("MSH-11-1", "P");
+            terser.Set("MSH-12-1", version);
+
+            return message;
         }
 
         private static (string ParsedValue, string EncodedValue, string ReparsedValue) ParseEncodeAndParse(

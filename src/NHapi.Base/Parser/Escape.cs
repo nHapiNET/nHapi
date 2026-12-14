@@ -269,8 +269,8 @@ namespace NHapi.Base.Parser
         /// The delimiter and hexadecimal line break escapes are decoded first, then the truncation escape \P\.
         /// \P\ is defined from v2.8. v2.7 introduced the truncation character but no escape code for it. So \P\ is
         /// only decoded when <see cref="EncodingCharacters.HasTruncationCharacter"/> is set, and is otherwise kept
-        /// as written. Whether the truncation character needs escaping depends on the conformance length of the
-        /// component, so it is only decoded here. Any other terminated sequence which starts with a known escape
+        /// as written. Whether the truncation character needs escaping depends on the component's maximum allowable
+        /// size, so it is only decoded here. Any other terminated sequence which starts with a known escape
         /// code is appended exactly as written. This covers the formatting codes such as \.br\, \H\ and \N\,
         /// hexadecimal data \Xhh\, the character set codes \C..\ and \M..\ and locally defined \Z..\.
         /// </remarks>
@@ -422,8 +422,9 @@ namespace NHapi.Base.Parser
                 }
 
                 // Escaping the truncation character on encode isn't implemented yet. From v2.8, section 2.5.5.2
-                // requires it to be escaped when it's the last character of a value at the component's conformance
-                // length, and that length isn't available here.
+                // requires it to be escaped when it's the last character of a value at the component's maximum
+                // allowable size, and section 2.7.2 when it ends a value that's expected to be truncated. Neither
+                // the size nor whether a value may be truncated is available here.
                 TryAddEscapeSequence(encoding.TruncationCharacter, $"{encoding.TruncationCharacter}");
                 TryAddEscapeSequence(LineFeed, $"{encoding.EscapeCharacter}{LineFeedHexadecimal}{encoding.EscapeCharacter}");
                 TryAddEscapeSequence(CarriageReturn, $"{encoding.EscapeCharacter}{CarriageReturnHexadecimal}{encoding.EscapeCharacter}");
