@@ -515,6 +515,30 @@
                 Throws.TypeOf<HL7Exception>());
         }
 
+        [Test]
+        public void Constructor_WithControlCharacterAsTruncationCharacter_ThrowsHl7Exception()
+        {
+            // Arrange / Act / Assert
+            Assert.That(
+                () => new EncodingCharacters('|', '^', '~', '\\', '&', '\x01'),
+                Throws.TypeOf<HL7Exception>());
+        }
+
+        [TestCase("^~\\&|")]
+        [TestCase("^~\\&\x01")]
+        public void Constructor_FifthCharacterCannotBeTruncationCharacter_IsIgnored(string encodingCharacters)
+        {
+            // Arrange / Act
+            var sut = new EncodingCharacters('|', encodingCharacters);
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(sut.TruncationCharacter, Is.EqualTo('#'));
+                Assert.That(sut.HasTruncationCharacter, Is.False);
+            });
+        }
+
         private static readonly object[] EncodingCharactersConstructorTestData =
         {
             new object[] { new EncodingCharacters('|', "^~\\&") },
