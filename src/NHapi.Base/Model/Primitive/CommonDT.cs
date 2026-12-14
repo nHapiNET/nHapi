@@ -178,7 +178,7 @@ namespace NHapi.Base.Model.Primitive
                 try
                 {
                     // ensure that the year field is four digits long
-                    if (Convert.ToString(value).Length != 4)
+                    if (Convert.ToString(value, CultureInfo.InvariantCulture).Length != 4)
                     {
                         var msg = "The input year value must be four digits long";
                         var e = new DataTypeException(msg);
@@ -192,7 +192,7 @@ namespace NHapi.Base.Model.Primitive
                     Year = value;
                     Month = 0;
                     Day = 0;
-                    valueRenamed = Convert.ToString(value);
+                    valueRenamed = Convert.ToString(value, CultureInfo.InvariantCulture);
                 }
                 catch (DataTypeException e)
                 {
@@ -273,7 +273,7 @@ namespace NHapi.Base.Model.Primitive
             try
             {
                 // ensure that the year field is four digits long
-                if (Convert.ToString(yr).Length != 4)
+                if (Convert.ToString(yr, CultureInfo.InvariantCulture).Length != 4)
                 {
                     var msg = "The input year value must be four digits long";
                     var e = new DataTypeException(msg);
@@ -287,7 +287,7 @@ namespace NHapi.Base.Model.Primitive
                 Year = yr;
                 Month = mnth;
                 Day = 0;
-                valueRenamed = Convert.ToString(yr) + DataTypeUtil.PreAppendZeroes(mnth, 2);
+                valueRenamed = Convert.ToString(yr, CultureInfo.InvariantCulture) + DataTypeUtil.PreAppendZeroes(mnth, 2);
             }
             catch (DataTypeException e)
             {
@@ -318,7 +318,7 @@ namespace NHapi.Base.Model.Primitive
             try
             {
                 // ensure that the year field is four digits long
-                if (Convert.ToString(yr).Length != 4)
+                if (Convert.ToString(yr, CultureInfo.InvariantCulture).Length != 4)
                 {
                     var msg = "The input year value must be four digits long";
                     var e = new DataTypeException(msg);
@@ -332,7 +332,7 @@ namespace NHapi.Base.Model.Primitive
                 Year = yr;
                 Month = mnth;
                 Day = dy;
-                valueRenamed = Convert.ToString(yr) + DataTypeUtil.PreAppendZeroes(mnth, 2) + DataTypeUtil.PreAppendZeroes(dy, 2);
+                valueRenamed = Convert.ToString(yr, CultureInfo.InvariantCulture) + DataTypeUtil.PreAppendZeroes(mnth, 2) + DataTypeUtil.PreAppendZeroes(dy, 2);
             }
             catch (DataTypeException e)
             {
