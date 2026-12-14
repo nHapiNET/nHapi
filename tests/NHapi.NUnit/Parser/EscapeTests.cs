@@ -669,13 +669,13 @@
         {
             // Arrange
             var pid = new NHapi.Model.V28.Message.ADT_A01().PID;
-            var encodingCharacters = new EncodingCharacters('|', "^~\\&")
+            var segmentEncodingCharacters = new EncodingCharacters('|', "^~\\&")
             {
                 HasTruncationCharacter = hasTruncationCharacter,
             };
 
             // Act
-            new PipeParser().Parse(pid, "PID|||abcde\\P\\", encodingCharacters);
+            new PipeParser().Parse(pid, "PID|||abcde\\P\\", segmentEncodingCharacters);
 
             // Assert
             Assert.That(pid.GetPatientIdentifierList(0).IDNumber.Value, Is.EqualTo(expectedValue));
