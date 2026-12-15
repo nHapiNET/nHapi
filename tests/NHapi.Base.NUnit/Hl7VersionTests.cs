@@ -168,13 +168,14 @@ namespace NHapi.Base.NUnit
             // Arrange
             var low = Hl7Version.Parse(lower);
             var high = Hl7Version.Parse(higher);
+            IComparable lowAsComparable = low;
 
             // Assert
             Assert.Multiple(() =>
             {
                 Assert.That(low.CompareTo(high), Is.LessThan(0));
                 Assert.That(high.CompareTo(low), Is.GreaterThan(0));
-                Assert.That(((IComparable)low).CompareTo(high), Is.LessThan(0));
+                Assert.That(lowAsComparable.CompareTo(high), Is.LessThan(0));
                 Assert.That(low < high, Is.True);
                 Assert.That(low <= high, Is.True);
                 Assert.That(high > low, Is.True);
@@ -199,12 +200,13 @@ namespace NHapi.Base.NUnit
             var version = Hl7Version.Parse("2.5");
             Hl7Version none = null;
             Hl7Version otherNone = null;
+            IComparable versionAsComparable = version;
 
             // Assert
             Assert.Multiple(() =>
             {
                 Assert.That(version.CompareTo(none), Is.GreaterThan(0));
-                Assert.That(((IComparable)version).CompareTo(null), Is.GreaterThan(0));
+                Assert.That(versionAsComparable.CompareTo(null), Is.GreaterThan(0));
                 Assert.That(version > none, Is.True);
                 Assert.That(none < version, Is.True);
                 Assert.That(none <= otherNone, Is.True);
