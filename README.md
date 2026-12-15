@@ -1,6 +1,6 @@
 # nHapi
 
-[![Build Status](https://github.com/nHapiNET/nHapi/workflows/Build%20Status/badge.svg)](https://github.com/nHapiNET/nHapi/actions?query=workflow%3A%22Build+Status%22+branch%3Amaster)
+[![Build Status](https://github.com/nHapiNET/nHapi/actions/workflows/build-status.yml/badge.svg?branch=main)](https://github.com/nHapiNET/nHapi/actions/workflows/build-status.yml?query=branch%3Amain)
 [![Codacy Badge](https://app.codacy.com/project/badge/Coverage/f2aae2999d2e43a1a759b9ffbe5a85ee)](https://www.codacy.com/gh/nHapiNET/nHapi/dashboard?utm_source=github.com&utm_medium=referral&utm_content=nHapiNET/nHapi&utm_campaign=Badge_Coverage)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/f2aae2999d2e43a1a759b9ffbe5a85ee)](https://www.codacy.com/gh/nHapiNET/nHapi/dashboard?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=nHapiNET/nHapi&amp;utm_campaign=Badge_Grade)
 [![Nuget Badge](https://img.shields.io/nuget/v/nhapi)](https://www.nuget.org/packages/nhapi/)
@@ -70,7 +70,7 @@ var parser = new PipeParser { ValidationContext = new NoValidation() };
 
 ### nHapi 3.2.0 Announcement
 
-nHapi 3.2.0 has been released - see [Full Change Log](https://github.com/nHapiNET/nHapi/blob/master/CHANGELOG.md) for details.
+nHapi 3.2.0 has been released - see [Full Change Log](https://github.com/nHapiNET/nHapi/blob/main/CHANGELOG.md) for details.
 
 ## Related Projects
 

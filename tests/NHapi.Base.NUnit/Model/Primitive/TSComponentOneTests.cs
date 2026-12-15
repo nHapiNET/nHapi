@@ -349,7 +349,7 @@ namespace NHapi.Base.NUnit.Model.Primitive
 
         /// <summary>
         /// Before the conversion was done by hand, these came back clamped to <see cref="DateTime.MaxValue"/>
-        /// or <see cref="DateTime.MinValue"/>, or threw where master gave a value.
+        /// or <see cref="DateTime.MinValue"/>, or threw where the earlier code gave a value.
         /// </summary>
         [TestCase("99991231235959+0000", "+05:30")]
         [TestCase("99991231200000+0000", "+05:30")]
