@@ -113,7 +113,7 @@ namespace NHapi.Base
         /// <remarks>
         /// Equivalent to HAPI's <c>Version.values()</c>.
         /// </remarks>
-        public static IList<Hl7Version> KnownVersions => KnownVersionsValue;
+        public static ReadOnlyCollection<Hl7Version> KnownVersions => KnownVersionsValue;
 
         /// <summary>
         /// Gets the latest of the <see cref="KnownVersions"/>.
@@ -286,7 +286,7 @@ namespace NHapi.Base
 
             if (!TryParse(version, out var result))
             {
-                throw new FormatException($"'{version}' is not a valid HL7 version.");
+                throw new FormatException("The value is not a valid HL7 version.");
             }
 
             return result;
