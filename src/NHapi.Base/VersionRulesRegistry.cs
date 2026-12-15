@@ -8,38 +8,54 @@ namespace NHapi.Base
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
 
     /// <summary>
-    /// Resolves the <see cref="IVersionRules"/> for an HL7 version.
+    /// Resolves the <see cref="VersionRules"/> for an HL7 version.
     /// </summary>
     /// <remarks>
     /// <para>
     /// A new registry holds nHapi's built-in rules for each of the
     /// <see cref="Hl7Version.KnownVersions"/>. <see cref="Register"/> adds rules for another
-    /// version, such as a custom or localised one, or replaces the rules for a version. This is
+    /// version, such as a custom or localised one, or overrides the rules for a version. This is
     /// the extension point that model packages, or JSON-defined versions, will use to supply their
-    /// own rules.
+    /// own rules. Built-in rules can be overridden but never removed.
     /// </para>
     /// <para>
-    /// <see cref="Resolve(Hl7Version)"/> returns the rules registered for the exact version if
-    /// there are any. Otherwise it returns the rules of the highest registered version without a
-    /// suffix that is equal to or lower than the version's numeric part. So a future "2.9" follows
-    /// the 2.8.1 rules, and "2.4-AU" follows the 2.4 rules, until rules are registered for them.
-    /// A version lower than every registered version, or a missing or invalid version string,
-    /// gets the <see cref="Fallback"/> rules.
+    /// <see cref="Resolve(Hl7Version)"/> looks for rules in this order:
     /// </para>
+    /// <list type="number">
+    /// <item><description>Rules registered or built in for the exact version.</description></item>
+    /// <item><description>
+    /// For a version with a suffix, the rules of the registered version with the same numeric
+    /// components and the longest suffix that the version's suffix extends, up to a separator. So
+    /// with "2.4-XL" registered, "2.4-XL.Site1" follows "2.4-XL".
+    /// </description></item>
+    /// <item><description>
+    /// The rules of the highest version without a suffix that is equal to or lower than the
+    /// version's numeric part. So "2.9" follows 2.8.1 and "2.4-AU" follows 2.4.
+    /// </description></item>
+    /// <item><description>
+    /// Otherwise <see cref="Fallback"/>. That covers a missing or invalid version string, a major
+    /// version other than 2, and a version below 2.1.
+    /// </description></item>
+    /// </list>
     /// <para>
-    /// Rules are copied when they're registered, and the rules a registry returns are read-only,
-    /// so changing a <see cref="VersionRules"/> after registering it has no effect.
+    /// The registry is safe to use from several threads.
     /// </para>
     /// </remarks>
     public sealed class VersionRulesRegistry
     {
-        private static readonly IVersionRules FallbackValue = new ReadOnlyVersionRules(new VersionRules());
+        /// <summary>
+        /// The standard delimiters a truncation character must not repeat.
+        /// </summary>
+        private const string StandardDelimiters = "|^~\\&";
 
         private readonly object syncRoot = new object();
 
-        private readonly Dictionary<Hl7Version, IVersionRules> rules = new Dictionary<Hl7Version, IVersionRules>();
+        private readonly Dictionary<Hl7Version, VersionRules> builtInRules = new Dictionary<Hl7Version, VersionRules>();
+
+        private readonly Dictionary<Hl7Version, VersionRules> registeredRules = new Dictionary<Hl7Version, VersionRules>();
 
         /// <summary>
         /// Initializes a new instance of the <see cref="VersionRulesRegistry"/> class holding
@@ -49,22 +65,21 @@ namespace NHapi.Base
         {
             foreach (var builtIn in CreateBuiltInRules())
             {
-                rules[builtIn.Version] = new ReadOnlyVersionRules(builtIn);
+                builtInRules[builtIn.Version] = builtIn;
             }
         }
 
         /// <summary>
-        /// Gets the registry that nHapi's parsers use.
+        /// Gets the registry nHapi uses.
         /// </summary>
         public static VersionRulesRegistry Shared { get; } = new VersionRulesRegistry();
 
         /// <summary>
-        /// Gets the rules used for a missing or invalid version string, or a version lower than
-        /// every registered version. They hold the most conservative values, as a new
-        /// <see cref="VersionRules"/> does, and their <see cref="IVersionRules.Version"/> is
-        /// <see langword="null"/>.
+        /// Gets the rules used when no others apply. They hold the most conservative values (no
+        /// truncation character), and <see cref="VersionRules.IsFallback"/> is
+        /// <see langword="true"/>.
         /// </summary>
-        public IVersionRules Fallback => FallbackValue;
+        public VersionRules Fallback => VersionRules.FallbackRules;
 
         /// <summary>
         /// Returns the rules for a version string, such as "2.5.1".
@@ -74,7 +89,7 @@ namespace NHapi.Base
         /// The resolved rules, or <see cref="Fallback"/> if <paramref name="version"/> is
         /// <see langword="null"/> or not a valid version string.
         /// </returns>
-        public IVersionRules Resolve(string version)
+        public VersionRules Resolve(string version)
         {
             return Hl7Version.TryParse(version, out var parsed) ? Resolve(parsed) : Fallback;
         }
@@ -83,36 +98,46 @@ namespace NHapi.Base
         /// Returns the rules for a version.
         /// </summary>
         /// <param name="version">The version.</param>
-        /// <returns>
-        /// The resolved rules, or <see cref="Fallback"/> if <paramref name="version"/> is
-        /// <see langword="null"/> or lower than every registered version.
-        /// </returns>
-        public IVersionRules Resolve(Hl7Version version)
+        /// <returns>The resolved rules, never <see langword="null"/>.</returns>
+        public VersionRules Resolve(Hl7Version version)
         {
-            if (version is null)
+            if (version is null || version.Major != 2)
             {
                 return Fallback;
             }
 
             lock (syncRoot)
             {
-                if (rules.TryGetValue(version, out var exact))
+                var exact = Find(version);
+                if (exact != null)
                 {
                     return exact;
                 }
 
-                var numericPart = version.WithoutSuffix();
-                IVersionRules best = null;
-                foreach (var entry in rules)
+                VersionRules best = null;
+                if (version.HasSuffix)
                 {
-                    if (entry.Key.HasSuffix || entry.Key > numericPart)
+                    foreach (var candidate in Versions())
                     {
-                        continue;
+                        if (IsSuffixPrefixOf(candidate, version)
+                            && (best == null || candidate.Suffix.Length > best.Version.Suffix.Length))
+                        {
+                            best = Find(candidate);
+                        }
                     }
 
-                    if (best == null || entry.Key > best.Version)
+                    if (best != null)
                     {
-                        best = entry.Value;
+                        return best;
+                    }
+                }
+
+                var numericPart = version.WithoutSuffix();
+                foreach (var candidate in Versions())
+                {
+                    if (!candidate.HasSuffix && candidate <= numericPart && (best == null || candidate > best.Version))
+                    {
+                        best = Find(candidate);
                     }
                 }
 
@@ -121,36 +146,38 @@ namespace NHapi.Base
         }
 
         /// <summary>
-        /// Registers rules for their <see cref="IVersionRules.Version"/>, replacing any rules
-        /// already registered for that version, built-in or not.
+        /// Registers rules for their <see cref="VersionRules.Version"/>, replacing any rules
+        /// registered for that version and overriding built-in rules.
         /// </summary>
-        /// <param name="versionRules">The rules to register. They're copied.</param>
-        /// <exception cref="ArgumentNullException">If <paramref name="versionRules"/> is <see langword="null"/>.</exception>
-        /// <exception cref="ArgumentException">If the rules have no version.</exception>
-        public void Register(IVersionRules versionRules)
+        /// <param name="rules">The rules to register.</param>
+        /// <exception cref="ArgumentNullException">If <paramref name="rules"/> is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentException">
+        /// If <paramref name="rules"/> are the fallback rules, describe a major version other than
+        /// 2, have a default truncation character that is a control or whitespace character or one
+        /// of the standard delimiters (<c>|^~\&amp;</c>), or say a truncation character is always
+        /// in use without a default.
+        /// </exception>
+        public void Register(VersionRules rules)
         {
-            if (versionRules == null)
+            if (rules == null)
             {
-                throw new ArgumentNullException(nameof(versionRules));
+                throw new ArgumentNullException(nameof(rules));
             }
 
-            if (versionRules.Version is null)
-            {
-                throw new ArgumentException("Rules must name the version they describe.", nameof(versionRules));
-            }
+            Validate(rules);
 
-            var copy = new ReadOnlyVersionRules(versionRules);
             lock (syncRoot)
             {
-                rules[copy.Version] = copy;
+                registeredRules[rules.Version] = rules;
             }
         }
 
         /// <summary>
-        /// Removes the rules registered for a version, built-in or not.
+        /// Removes rules registered with <see cref="Register"/> for a version. Built-in rules
+        /// stay, so removing an override of a built-in version restores the built-in rules.
         /// </summary>
         /// <param name="version">The version.</param>
-        /// <returns><see langword="true"/> if rules were registered for the version.</returns>
+        /// <returns><see langword="true"/> if rules had been registered for the version.</returns>
         public bool Unregister(Hl7Version version)
         {
             if (version is null)
@@ -160,8 +187,62 @@ namespace NHapi.Base
 
             lock (syncRoot)
             {
-                return rules.Remove(version);
+                return registeredRules.Remove(version);
             }
+        }
+
+        private static void Validate(VersionRules rules)
+        {
+            if (rules.IsFallback)
+            {
+                throw new ArgumentException("The fallback rules can't be registered.", nameof(rules));
+            }
+
+            if (rules.Version.Major != 2)
+            {
+                throw new ArgumentException(
+                    $"Rules can only be registered for HL7 v2 versions, not '{rules.Version}'.", nameof(rules));
+            }
+
+            var truncationCharacter = rules.DefaultTruncationCharacter;
+            if (truncationCharacter.HasValue)
+            {
+                var c = truncationCharacter.Value;
+                if (char.IsControl(c) || char.IsWhiteSpace(c) || char.IsSurrogate(c) || StandardDelimiters.IndexOf(c) >= 0)
+                {
+                    throw new ArgumentException(
+                        string.Format(
+                            CultureInfo.InvariantCulture,
+                            "The default truncation character U+{0:X4} must be printable, not whitespace and not a standard delimiter.",
+                            (int)c),
+                        nameof(rules));
+                }
+            }
+            else if (rules.TruncationCharacterAlwaysInUse)
+            {
+                throw new ArgumentException(
+                    "A truncation character can only always be in use when there is a default truncation character.",
+                    nameof(rules));
+            }
+        }
+
+        /// <summary>
+        /// Returns whether <paramref name="candidate"/> has the same numeric components as
+        /// <paramref name="version"/> and a suffix that <paramref name="version"/>'s suffix
+        /// extends, ending at a separator.
+        /// </summary>
+        private static bool IsSuffixPrefixOf(Hl7Version candidate, Hl7Version version)
+        {
+            if (!candidate.HasSuffix
+                || candidate.CompareNumericParts(version) != 0
+                || candidate.Suffix.Length >= version.Suffix.Length
+                || !version.Suffix.StartsWith(candidate.Suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var next = version.Suffix[candidate.Suffix.Length];
+            return next == '-' || next == '_' || next == '.';
         }
 
         /// <summary>
@@ -171,70 +252,64 @@ namespace NHapi.Base
         /// </summary>
         private static IEnumerable<VersionRules> CreateBuiltInRules()
         {
-            // Version, MSH-2 maximum length, honours declared truncation character,
-            // truncation character always in use, default truncation character, has DTM.
-            yield return Row("2.1", 4, false, false, null, false);
-            yield return Row("2.2", 4, false, false, null, false);
-            yield return Row("2.3", 4, false, false, null, false);
-            yield return Row("2.3.1", 4, false, false, null, false);
-            yield return Row("2.4", 4, false, false, null, false);
-            yield return Row("2.5", 4, false, false, null, false);
-            yield return Row("2.5.1", 4, false, false, null, true);
-            yield return Row("2.6", 4, false, false, null, true);
-            yield return Row("2.7", 5, true, false, '#', true);
-            yield return Row("2.7.1", 5, true, false, '#', true);
-            yield return Row("2.8", 5, true, true, '#', true);
-            yield return Row("2.8.1", 5, true, true, '#', true);
+            // Version, honours declared truncation character, truncation character always in
+            // use, default truncation character.
+            yield return Row(Hl7Version.V21, false, false, null);
+            yield return Row(Hl7Version.V22, false, false, null);
+            yield return Row(Hl7Version.V23, false, false, null);
+            yield return Row(Hl7Version.V231, false, false, null);
+            yield return Row(Hl7Version.V24, false, false, null);
+            yield return Row(Hl7Version.V25, false, false, null);
+            yield return Row(Hl7Version.V251, false, false, null);
+            yield return Row(Hl7Version.V26, false, false, null);
+            yield return Row(Hl7Version.V27, true, false, '#');
+            yield return Row(Hl7Version.V271, true, false, '#');
+            yield return Row(Hl7Version.V28, true, true, '#');
+            yield return Row(Hl7Version.V281, true, true, '#');
         }
 
         private static VersionRules Row(
-            string version,
-            int maximumEncodingCharactersLength,
+            Hl7Version version,
             bool honoursDeclaredTruncationCharacter,
             bool truncationCharacterAlwaysInUse,
-            char? defaultTruncationCharacter,
-            bool hasDtmDataType)
+            char? defaultTruncationCharacter)
         {
-            return new VersionRules(Hl7Version.Parse(version))
-            {
-                MaximumEncodingCharactersLength = maximumEncodingCharactersLength,
-                HonoursDeclaredTruncationCharacter = honoursDeclaredTruncationCharacter,
-                TruncationCharacterAlwaysInUse = truncationCharacterAlwaysInUse,
-                DefaultTruncationCharacter = defaultTruncationCharacter,
-                HasDtmDataType = hasDtmDataType,
-            };
+            return new VersionRules(version)
+                .WithHonoursDeclaredTruncationCharacter(honoursDeclaredTruncationCharacter)
+                .WithTruncationCharacterAlwaysInUse(truncationCharacterAlwaysInUse)
+                .WithDefaultTruncationCharacter(defaultTruncationCharacter);
         }
 
         /// <summary>
-        /// A read-only snapshot of a set of rules.
+        /// Returns the registered rules for a version, or else its built-in rules. Call it while
+        /// holding <see cref="syncRoot"/>.
         /// </summary>
-        private sealed class ReadOnlyVersionRules : IVersionRules
+        private VersionRules Find(Hl7Version version)
         {
-            public ReadOnlyVersionRules(IVersionRules source)
+            if (registeredRules.TryGetValue(version, out var registered))
             {
-                Version = source.Version;
-                MaximumEncodingCharactersLength = source.MaximumEncodingCharactersLength;
-                HonoursDeclaredTruncationCharacter = source.HonoursDeclaredTruncationCharacter;
-                TruncationCharacterAlwaysInUse = source.TruncationCharacterAlwaysInUse;
-                DefaultTruncationCharacter = source.DefaultTruncationCharacter;
-                HasDtmDataType = source.HasDtmDataType;
+                return registered;
             }
 
-            public Hl7Version Version { get; }
+            return builtInRules.TryGetValue(version, out var builtIn) ? builtIn : null;
+        }
 
-            public int MaximumEncodingCharactersLength { get; }
-
-            public bool HonoursDeclaredTruncationCharacter { get; }
-
-            public bool TruncationCharacterAlwaysInUse { get; }
-
-            public char? DefaultTruncationCharacter { get; }
-
-            public bool HasDtmDataType { get; }
-
-            public override string ToString()
+        /// <summary>
+        /// Returns every version with rules. Call it while holding <see cref="syncRoot"/>.
+        /// </summary>
+        private IEnumerable<Hl7Version> Versions()
+        {
+            foreach (var version in registeredRules.Keys)
             {
-                return $"{nameof(VersionRules)} {Version?.Value ?? "(fallback)"}";
+                yield return version;
+            }
+
+            foreach (var version in builtInRules.Keys)
+            {
+                if (!registeredRules.ContainsKey(version))
+                {
+                    yield return version;
+                }
             }
         }
     }

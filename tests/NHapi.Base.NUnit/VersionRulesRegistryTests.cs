@@ -5,37 +5,37 @@
 namespace NHapi.Base.NUnit
 {
     using System;
+    using System.Collections.Concurrent;
     using System.Linq;
+    using System.Threading.Tasks;
 
     using global::NUnit.Framework;
 
     /// <summary>
     /// Tests for <see cref="VersionRulesRegistry"/>, <see cref="VersionRules"/> and nHapi's
-    /// built-in <see cref="IVersionRules"/>.
+    /// built-in rules.
     /// </summary>
     [TestFixture]
     public class VersionRulesRegistryTests
     {
         #region Resolve
-        [TestCase("2.1", 4, false, false, null, false)]
-        [TestCase("2.2", 4, false, false, null, false)]
-        [TestCase("2.3", 4, false, false, null, false)]
-        [TestCase("2.3.1", 4, false, false, null, false)]
-        [TestCase("2.4", 4, false, false, null, false)]
-        [TestCase("2.5", 4, false, false, null, false)]
-        [TestCase("2.5.1", 4, false, false, null, true)]
-        [TestCase("2.6", 4, false, false, null, true)]
-        [TestCase("2.7", 5, true, false, '#', true)]
-        [TestCase("2.7.1", 5, true, false, '#', true)]
-        [TestCase("2.8", 5, true, true, '#', true)]
-        [TestCase("2.8.1", 5, true, true, '#', true)]
+        [TestCase("2.1", false, false, null)]
+        [TestCase("2.2", false, false, null)]
+        [TestCase("2.3", false, false, null)]
+        [TestCase("2.3.1", false, false, null)]
+        [TestCase("2.4", false, false, null)]
+        [TestCase("2.5", false, false, null)]
+        [TestCase("2.5.1", false, false, null)]
+        [TestCase("2.6", false, false, null)]
+        [TestCase("2.7", true, false, '#')]
+        [TestCase("2.7.1", true, false, '#')]
+        [TestCase("2.8", true, true, '#')]
+        [TestCase("2.8.1", true, true, '#')]
         public void Resolve_KnownVersion_ReturnsBuiltInRules(
             string version,
-            int maximumEncodingCharactersLength,
             bool honoursDeclaredTruncationCharacter,
             bool truncationCharacterAlwaysInUse,
-            char? defaultTruncationCharacter,
-            bool hasDtmDataType)
+            char? defaultTruncationCharacter)
         {
             // Arrange
             var registry = new VersionRulesRegistry();
@@ -47,11 +47,10 @@ namespace NHapi.Base.NUnit
             Assert.Multiple(() =>
             {
                 Assert.That(rules.Version, Is.EqualTo(Hl7Version.Parse(version)));
-                Assert.That(rules.MaximumEncodingCharactersLength, Is.EqualTo(maximumEncodingCharactersLength));
+                Assert.That(rules.IsFallback, Is.False);
                 Assert.That(rules.HonoursDeclaredTruncationCharacter, Is.EqualTo(honoursDeclaredTruncationCharacter));
                 Assert.That(rules.TruncationCharacterAlwaysInUse, Is.EqualTo(truncationCharacterAlwaysInUse));
                 Assert.That(rules.DefaultTruncationCharacter, Is.EqualTo(defaultTruncationCharacter));
-                Assert.That(rules.HasDtmDataType, Is.EqualTo(hasDtmDataType));
             });
         }
 
@@ -68,13 +67,25 @@ namespace NHapi.Base.NUnit
             Assert.That(resolved, Is.EqualTo(Hl7Version.KnownVersions));
         }
 
+        [TestCase("2.05", "2.5")]
+        [TestCase("2.8.01", "2.8.1")]
+        public void Resolve_EquivalentSpelling_ReturnsTheExactMatch(string version, string expected)
+        {
+            // Arrange
+            var registry = new VersionRulesRegistry();
+
+            // Act
+            var rules = registry.Resolve(version);
+
+            // Assert
+            Assert.That(rules.Version.Value, Is.EqualTo(expected));
+        }
+
         [TestCase("2.9", "2.8.1")]
         [TestCase("2.9.1", "2.8.1")]
         [TestCase("2.10", "2.8.1")]
-        [TestCase("3", "2.8.1")]
         [TestCase("2.7.0", "2.7")]
         [TestCase("2.6.1", "2.6")]
-        [TestCase("2.05", "2.5")]
         [TestCase("2.4-AU", "2.4")]
         [TestCase("2.2.CustomZ", "2.2")]
         [TestCase("2.8.1-XX", "2.8.1")]
@@ -87,7 +98,7 @@ namespace NHapi.Base.NUnit
             var rules = registry.Resolve(version);
 
             // Assert
-            Assert.That(rules.Version, Is.EqualTo(Hl7Version.Parse(expected)));
+            Assert.That(rules.Version.Value, Is.EqualTo(expected));
         }
 
         [TestCase(null)]
@@ -97,7 +108,10 @@ namespace NHapi.Base.NUnit
         [TestCase("2.0")]
         [TestCase("2.0D")]
         [TestCase("1.9")]
-        public void Resolve_MissingInvalidOrTooLowVersion_ReturnsFallback(string version)
+        [TestCase("3")]
+        [TestCase("3.0")]
+        [TestCase("10.1")]
+        public void Resolve_MissingInvalidTooLowOrNotVersion2_ReturnsFallback(string version)
         {
             // Arrange
             var registry = new VersionRulesRegistry();
@@ -106,7 +120,11 @@ namespace NHapi.Base.NUnit
             var rules = registry.Resolve(version);
 
             // Assert
-            Assert.That(rules, Is.SameAs(registry.Fallback));
+            Assert.Multiple(() =>
+            {
+                Assert.That(rules, Is.SameAs(registry.Fallback));
+                Assert.That(rules.IsFallback, Is.True);
+            });
         }
 
         [Test]
@@ -122,17 +140,40 @@ namespace NHapi.Base.NUnit
             Assert.That(rules, Is.SameAs(registry.Fallback));
         }
 
-        [Test]
-        public void Resolve_ReturnedRules_CannotBeChangedByCasting()
+        [TestCase("2.4-XL.Site1", "2.4-XL")]
+        [TestCase("2.4-xl.site1", "2.4-XL")]
+        [TestCase("2.4-XL_Site1-Ward2", "2.4-XL")]
+        [TestCase("2.4-XL", "2.4-XL")]
+        [TestCase("2.4-XLX", "2.4")]
+        [TestCase("2.4.1-XL.Site1", "2.4")]
+        [TestCase("2.5-XL.Site1", "2.5")]
+        public void Resolve_SuffixedVersion_FollowsTheLongestRegisteredSuffixPrefix(string version, string expected)
         {
             // Arrange
             var registry = new VersionRulesRegistry();
+            registry.Register(new VersionRules(Hl7Version.Parse("2.4-XL")));
 
             // Act
-            var rules = registry.Resolve("2.8");
+            var rules = registry.Resolve(version);
 
             // Assert
-            Assert.That(rules, Is.Not.InstanceOf<VersionRules>());
+            Assert.That(rules.Version.Value, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Resolve_NestedSuffixes_PrefersTheLongestRegisteredPrefix()
+        {
+            // Arrange
+            var registry = new VersionRulesRegistry();
+            registry.Register(new VersionRules(Hl7Version.Parse("2.4-XL")));
+            registry.Register(new VersionRules(Hl7Version.Parse("2.4-XL.Site1")));
+
+            // Act / Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(registry.Resolve("2.4-XL.Site1.Ward2").Version.Value, Is.EqualTo("2.4-XL.Site1"));
+                Assert.That(registry.Resolve("2.4-XL.Site2").Version.Value, Is.EqualTo("2.4-XL"));
+            });
         }
         #endregion
 
@@ -146,12 +187,12 @@ namespace NHapi.Base.NUnit
             // Assert
             Assert.Multiple(() =>
             {
+                Assert.That(rules.IsFallback, Is.True);
                 Assert.That(rules.Version, Is.Null);
-                Assert.That(rules.MaximumEncodingCharactersLength, Is.EqualTo(4));
                 Assert.That(rules.HonoursDeclaredTruncationCharacter, Is.False);
                 Assert.That(rules.TruncationCharacterAlwaysInUse, Is.False);
                 Assert.That(rules.DefaultTruncationCharacter, Is.Null);
-                Assert.That(rules.HasDtmDataType, Is.True);
+                Assert.That(rules.ToString(), Is.EqualTo("VersionRules (fallback)"));
             });
         }
         #endregion
@@ -162,32 +203,30 @@ namespace NHapi.Base.NUnit
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            var custom = new VersionRules(registry.Resolve("2.4"))
-            {
-                Version = Hl7Version.Parse("2.4-AU"),
-                HasDtmDataType = true,
-            };
+            var custom = registry.Resolve("2.8")
+                .WithVersion(Hl7Version.Parse("2.8-AU"))
+                .WithDefaultTruncationCharacter('%');
 
             // Act
             registry.Register(custom);
-            var rules = registry.Resolve("2.4-au");
+            var rules = registry.Resolve("2.8-au");
 
             // Assert
             Assert.Multiple(() =>
             {
-                Assert.That(rules.Version.Value, Is.EqualTo("2.4-AU"));
-                Assert.That(rules.HasDtmDataType, Is.True);
-                Assert.That(rules.MaximumEncodingCharactersLength, Is.EqualTo(4));
-                Assert.That(registry.Resolve("2.4").HasDtmDataType, Is.False);
+                Assert.That(rules.Version.Value, Is.EqualTo("2.8-AU"));
+                Assert.That(rules.DefaultTruncationCharacter, Is.EqualTo('%'));
+                Assert.That(rules.TruncationCharacterAlwaysInUse, Is.True);
+                Assert.That(registry.Resolve("2.8").DefaultTruncationCharacter, Is.EqualTo('#'));
             });
         }
 
         [Test]
-        public void Register_VersionWithSuffix_IsNotUsedAsTheBaseForOtherVersions()
+        public void Register_VersionWithSuffix_IsNotUsedAsTheNumericBaseForOtherVersions()
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            registry.Register(new VersionRules(Hl7Version.Parse("2.6-XX")) { MaximumEncodingCharactersLength = 5 });
+            registry.Register(registry.Resolve("2.8").WithVersion(Hl7Version.Parse("2.6-XX")));
 
             // Act
             var rules = registry.Resolve("2.6.5");
@@ -201,7 +240,7 @@ namespace NHapi.Base.NUnit
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            var v29 = new VersionRules(registry.Resolve("2.8.1")) { Version = Hl7Version.Parse("2.9") };
+            var v29 = registry.Resolve("2.8.1").WithVersion(Hl7Version.Parse("2.9"));
 
             // Act
             registry.Register(v29);
@@ -216,11 +255,11 @@ namespace NHapi.Base.NUnit
         }
 
         [Test]
-        public void Register_KnownVersion_OverridesBuiltInRules()
+        public void Register_KnownVersion_OverridesBuiltInRulesOnlyInThatRegistry()
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            var rules = new VersionRules(registry.Resolve("2.7")) { TruncationCharacterAlwaysInUse = true };
+            var rules = registry.Resolve("2.7").WithTruncationCharacterAlwaysInUse(true);
 
             // Act
             registry.Register(rules);
@@ -230,22 +269,8 @@ namespace NHapi.Base.NUnit
             {
                 Assert.That(registry.Resolve("2.7").TruncationCharacterAlwaysInUse, Is.True);
                 Assert.That(new VersionRulesRegistry().Resolve("2.7").TruncationCharacterAlwaysInUse, Is.False);
+                Assert.That(VersionRulesRegistry.Shared.Resolve("2.7").TruncationCharacterAlwaysInUse, Is.False);
             });
-        }
-
-        [Test]
-        public void Register_CopiesTheRules()
-        {
-            // Arrange
-            var registry = new VersionRulesRegistry();
-            var rules = new VersionRules(Hl7Version.Parse("2.9")) { MaximumEncodingCharactersLength = 5 };
-            registry.Register(rules);
-
-            // Act
-            rules.MaximumEncodingCharactersLength = 4;
-
-            // Assert
-            Assert.That(registry.Resolve("2.9").MaximumEncodingCharactersLength, Is.EqualTo(5));
         }
 
         [Test]
@@ -259,31 +284,114 @@ namespace NHapi.Base.NUnit
         }
 
         [Test]
-        public void Register_RulesWithoutVersion_ThrowsArgumentException()
+        public void Register_Fallback_ThrowsArgumentException()
         {
             // Arrange
             var registry = new VersionRulesRegistry();
 
             // Act / Assert
-            Assert.That(() => registry.Register(new VersionRules()), Throws.TypeOf<ArgumentException>());
+            Assert.That(() => registry.Register(registry.Fallback), Throws.ArgumentException);
+        }
+
+        [TestCase("3.0")]
+        [TestCase("1.0")]
+        public void Register_NotVersion2_ThrowsArgumentException(string version)
+        {
+            // Arrange
+            var registry = new VersionRulesRegistry();
+
+            // Act / Assert
+            Assert.That(
+                () => registry.Register(new VersionRules(Hl7Version.Parse(version))),
+                Throws.ArgumentException);
+        }
+
+        [TestCase('|')]
+        [TestCase('^')]
+        [TestCase('~')]
+        [TestCase('\\')]
+        [TestCase('&')]
+        [TestCase(' ')]
+        [TestCase('\t')]
+        [TestCase('\r')]
+        [TestCase('\n')]
+        [TestCase('\u0000')]
+        [TestCase(' ')]
+        [TestCase('\uD800')]
+        public void Register_InvalidDefaultTruncationCharacter_ThrowsArgumentException(char truncationCharacter)
+        {
+            // Arrange
+            var registry = new VersionRulesRegistry();
+            var rules = new VersionRules(Hl7Version.Parse("2.9")).WithDefaultTruncationCharacter(truncationCharacter);
+
+            // Act / Assert
+            Assert.That(
+                () => registry.Register(rules),
+                Throws.ArgumentException.With.Message.Contains("truncation character"));
+        }
+
+        [TestCase('#')]
+        [TestCase('%')]
+        [TestCase('*')]
+        public void Register_ValidDefaultTruncationCharacter_IsAccepted(char truncationCharacter)
+        {
+            // Arrange
+            var registry = new VersionRulesRegistry();
+            var rules = new VersionRules(Hl7Version.Parse("2.9"))
+                .WithDefaultTruncationCharacter(truncationCharacter)
+                .WithTruncationCharacterAlwaysInUse(true);
+
+            // Act
+            registry.Register(rules);
+
+            // Assert
+            Assert.That(registry.Resolve("2.9").DefaultTruncationCharacter, Is.EqualTo(truncationCharacter));
+        }
+
+        [Test]
+        public void Register_AlwaysInUseWithoutDefault_ThrowsArgumentException()
+        {
+            // Arrange
+            var registry = new VersionRulesRegistry();
+            var rules = new VersionRules(Hl7Version.Parse("2.9")).WithTruncationCharacterAlwaysInUse(true);
+
+            // Act / Assert
+            Assert.That(
+                () => registry.Register(rules),
+                Throws.ArgumentException.With.Message.Contains("default truncation character"));
         }
         #endregion
 
         #region Unregister
         [Test]
-        public void Unregister_BuiltInVersion_FallsBackToTheVersionBelow()
+        public void Unregister_Override_RestoresTheBuiltInRules()
         {
             // Arrange
             var registry = new VersionRulesRegistry();
+            registry.Register(registry.Resolve("2.7").WithTruncationCharacterAlwaysInUse(true));
 
             // Act
-            var removed = registry.Unregister(Hl7Version.Parse("2.8.1"));
+            var removed = registry.Unregister(Hl7Version.V27);
 
             // Assert
             Assert.Multiple(() =>
             {
                 Assert.That(removed, Is.True);
-                Assert.That(registry.Resolve("2.8.1").Version.Value, Is.EqualTo("2.8"));
+                Assert.That(registry.Resolve("2.7").TruncationCharacterAlwaysInUse, Is.False);
+            });
+        }
+
+        [Test]
+        public void Unregister_BuiltInVersion_IsRefused()
+        {
+            // Act
+            var removed = VersionRulesRegistry.Shared.Unregister(Hl7Version.V281);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(removed, Is.False);
+                Assert.That(VersionRulesRegistry.Shared.Resolve("2.8.1").Version, Is.EqualTo(Hl7Version.V281));
             });
         }
 
@@ -302,50 +410,131 @@ namespace NHapi.Base.NUnit
         }
         #endregion
 
-        #region Shared
+        #region Concurrency
         [Test]
-        public void Shared_HoldsTheBuiltInRules()
+        public void RegisterAndResolve_FromManyThreads_StayConsistent()
         {
+            // Arrange
+            const int count = 500;
+            var registry = new VersionRulesRegistry();
+            var errors = new ConcurrentBag<Exception>();
+
             // Act
-            var rules = VersionRulesRegistry.Shared.Resolve("2.7");
+            Parallel.For(0, count, i =>
+            {
+                try
+                {
+                    var version = Hl7Version.Parse($"2.8.1-T{i}");
+                    registry.Register(registry.Resolve("2.8.1").WithVersion(version));
+                    var resolved = registry.Resolve(version);
+                    if (resolved.Version != version)
+                    {
+                        throw new InvalidOperationException($"Resolved {resolved} for {version}.");
+                    }
+
+                    if (registry.Resolve($"2.8.1-T{i}.Site").Version != version)
+                    {
+                        throw new InvalidOperationException($"Suffix chain failed for {version}.");
+                    }
+
+                    if (registry.Resolve("2.9").Version != Hl7Version.V281)
+                    {
+                        throw new InvalidOperationException("Numeric fallback failed.");
+                    }
+
+                    if (i % 2 == 0)
+                    {
+                        registry.Unregister(version);
+                    }
+                }
+                catch (Exception e)
+                {
+                    errors.Add(e);
+                }
+            });
 
             // Assert
             Assert.Multiple(() =>
             {
-                Assert.That(rules.Version.Value, Is.EqualTo("2.7"));
-                Assert.That(rules.MaximumEncodingCharactersLength, Is.EqualTo(5));
+                Assert.That(errors, Is.Empty);
+                Assert.That(registry.Resolve("2.8.1-T1").Version.Value, Is.EqualTo("2.8.1-T1"));
+                Assert.That(registry.Resolve("2.8.1-T2").Version, Is.EqualTo(Hl7Version.V281));
             });
         }
         #endregion
 
         #region VersionRules
         [Test]
-        public void VersionRules_CopyConstructor_CopiesEveryValue()
+        public void VersionRules_NewInstance_HoldsConservativeValues()
         {
-            // Arrange
-            var source = new VersionRulesRegistry().Resolve("2.8");
-
             // Act
-            var copy = new VersionRules(source);
+            var rules = new VersionRules(Hl7Version.Parse("2.9"));
 
             // Assert
             Assert.Multiple(() =>
             {
-                Assert.That(copy.Version, Is.EqualTo(source.Version));
-                Assert.That(copy.MaximumEncodingCharactersLength, Is.EqualTo(source.MaximumEncodingCharactersLength));
-                Assert.That(copy.HonoursDeclaredTruncationCharacter, Is.EqualTo(source.HonoursDeclaredTruncationCharacter));
-                Assert.That(copy.TruncationCharacterAlwaysInUse, Is.EqualTo(source.TruncationCharacterAlwaysInUse));
-                Assert.That(copy.DefaultTruncationCharacter, Is.EqualTo(source.DefaultTruncationCharacter));
-                Assert.That(copy.HasDtmDataType, Is.EqualTo(source.HasDtmDataType));
-                Assert.That(copy.ToString(), Is.EqualTo("VersionRules 2.8"));
+                Assert.That(rules.Version.Value, Is.EqualTo("2.9"));
+                Assert.That(rules.IsFallback, Is.False);
+                Assert.That(rules.HonoursDeclaredTruncationCharacter, Is.False);
+                Assert.That(rules.TruncationCharacterAlwaysInUse, Is.False);
+                Assert.That(rules.DefaultTruncationCharacter, Is.Null);
+                Assert.That(rules.ToString(), Is.EqualTo("VersionRules 2.9"));
             });
         }
 
         [Test]
-        public void VersionRules_CopyConstructor_Null_ThrowsArgumentNullException()
+        public void VersionRules_NullVersion_ThrowsArgumentNullException()
         {
             // Act / Assert
-            Assert.That(() => new VersionRules((IVersionRules)null), Throws.TypeOf<ArgumentNullException>());
+            Assert.Multiple(() =>
+            {
+                Assert.That(() => new VersionRules(null), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(
+                    () => new VersionRules(Hl7Version.V25).WithVersion(null),
+                    Throws.TypeOf<ArgumentNullException>());
+            });
+        }
+
+        [Test]
+        public void VersionRules_WithMethods_ReturnChangedCopiesAndLeaveTheOriginal()
+        {
+            // Arrange
+            var original = new VersionRules(Hl7Version.V25);
+
+            // Act
+            var changed = original
+                .WithHonoursDeclaredTruncationCharacter(true)
+                .WithDefaultTruncationCharacter('#')
+                .WithTruncationCharacterAlwaysInUse(true)
+                .WithVersion(Hl7Version.V26);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(changed, Is.Not.SameAs(original));
+                Assert.That(changed.Version, Is.EqualTo(Hl7Version.V26));
+                Assert.That(changed.HonoursDeclaredTruncationCharacter, Is.True);
+                Assert.That(changed.DefaultTruncationCharacter, Is.EqualTo('#'));
+                Assert.That(changed.TruncationCharacterAlwaysInUse, Is.True);
+                Assert.That(original.Version, Is.EqualTo(Hl7Version.V25));
+                Assert.That(original.HonoursDeclaredTruncationCharacter, Is.False);
+                Assert.That(original.DefaultTruncationCharacter, Is.Null);
+                Assert.That(original.TruncationCharacterAlwaysInUse, Is.False);
+            });
+        }
+
+        [Test]
+        public void VersionRules_WithVersionOnFallback_IsNoLongerTheFallback()
+        {
+            // Act
+            var rules = new VersionRulesRegistry().Fallback.WithVersion(Hl7Version.Parse("2.9"));
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(rules.IsFallback, Is.False);
+                Assert.That(rules.Version.Value, Is.EqualTo("2.9"));
+            });
         }
         #endregion
     }

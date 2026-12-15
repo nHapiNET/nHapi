@@ -20,54 +20,82 @@ namespace NHapi.Base
     /// Equivalent to Java HAPI's <c>ca.uhn.hl7v2.Version</c>, but deliberately not an enumeration.
     /// Any version string that follows the grammar below parses, including versions nHapi has no
     /// model for, such as "2.9.1" or "2.10", and custom versions such as "2.2.CustomZ" or "2.4-AU".
-    /// Adding a version to nHapi therefore never means editing this class.
+    /// Adding a version to nHapi therefore never means editing this class. The static fields
+    /// <see cref="V21"/> to <see cref="V281"/> exist for parity with HAPI's enumeration values.
     /// </para>
     /// <para>
-    /// A version string is one or more dot-separated non-negative integers, optionally followed
-    /// by a suffix. Leading and trailing whitespace is ignored. The suffix is everything after the
-    /// last numeric component. It must contain at least one letter or digit, must not contain
-    /// whitespace, control characters or two dots in a row, and must not end with a dot. For
+    /// A version string is one or more dot-separated non-negative integers, optionally followed by
+    /// a suffix. Leading and trailing whitespace is ignored. A suffix is an optional separator
+    /// ('-', '_' or '.') followed by a letter or digit, then any further ASCII letters, digits and
+    /// separators. A suffix must not hold two separators in a row or end with a separator. For
     /// example, "2.5" has the components 2 and 5 and no suffix, "2.0D" has the components 2 and 0
-    /// and the suffix "D", and "2.2.CustomZ" has the components 2 and 2 and the suffix ".CustomZ". Strings that don't follow the grammar, such as "", "abc", "2." or
-    /// "2..5", are invalid: <see cref="Parse"/> throws and <see cref="TryParse"/> returns
+    /// and the suffix "D", and "2.2.CustomZ" has the components 2 and 2 and the suffix ".CustomZ".
+    /// Strings that don't follow the grammar, such as "", "abc", "2.", "2..5", "2.-5" or "2.5|x",
+    /// are invalid: <see cref="Parse"/> throws and <see cref="TryParse"/> returns
     /// <see langword="false"/>.
     /// </para>
     /// <para>
     /// Versions are ordered by their numeric components, compared one at a time, where a version
-    /// that is a prefix of another is lower (2.5 &lt; 2.5.1 &lt; 2.6 &lt; 2.10). When the numeric
-    /// components are equal, a version without a suffix is lower than one with a suffix, and
-    /// suffixes are compared ordinally, ignoring case (2.5 &lt; 2.5-AU &lt; 2.5.1). Equality
-    /// follows the same rules, so "2.05" equals "2.5" and "2.4-au" equals "2.4-AU".
+    /// that is a prefix of another is lower (2.5 &lt; 2.5.0 &lt; 2.5.1 &lt; 2.6 &lt; 2.10). When
+    /// the numeric components are equal, a version without a suffix is lower than one with a
+    /// suffix, and suffixes are compared ordinally, ignoring case (2.5 &lt; 2.5-AU &lt; 2.5.1).
+    /// </para>
+    /// <para>
+    /// Equality follows the same rules. Numeric components are compared as numbers, so "2.05"
+    /// equals "2.5", and suffixes are compared ignoring case, so "2.4-au" equals "2.4-AU". A
+    /// trailing zero component is significant, so "2.5.0" doesn't equal "2.5".
     /// </para>
     /// <para>
     /// Version-dependent behaviour isn't decided by comparing versions in code. It's read from
-    /// the <see cref="IVersionRules"/> that <see cref="VersionRulesRegistry"/> resolves for a
+    /// the <see cref="VersionRules"/> that <see cref="VersionRulesRegistry"/> resolves for a
     /// version.
     /// </para>
     /// </remarks>
     public sealed class Hl7Version : IComparable<Hl7Version>, IComparable, IEquatable<Hl7Version>
     {
-        /// <summary>
-        /// The version HAPI's <c>highestAvailableVersionOrDefault</c> falls back to.
-        /// </summary>
-        private const string DefaultVersionString = "2.5";
+        /// <summary>HL7 version 2.1.</summary>
+        public static readonly Hl7Version V21 = Parse("2.1");
+
+        /// <summary>HL7 version 2.2.</summary>
+        public static readonly Hl7Version V22 = Parse("2.2");
+
+        /// <summary>HL7 version 2.3.</summary>
+        public static readonly Hl7Version V23 = Parse("2.3");
+
+        /// <summary>HL7 version 2.3.1.</summary>
+        public static readonly Hl7Version V231 = Parse("2.3.1");
+
+        /// <summary>HL7 version 2.4.</summary>
+        public static readonly Hl7Version V24 = Parse("2.4");
+
+        /// <summary>HL7 version 2.5.</summary>
+        public static readonly Hl7Version V25 = Parse("2.5");
+
+        /// <summary>HL7 version 2.5.1.</summary>
+        public static readonly Hl7Version V251 = Parse("2.5.1");
+
+        /// <summary>HL7 version 2.6.</summary>
+        public static readonly Hl7Version V26 = Parse("2.6");
+
+        /// <summary>HL7 version 2.7.</summary>
+        public static readonly Hl7Version V27 = Parse("2.7");
+
+        /// <summary>HL7 version 2.7.1.</summary>
+        public static readonly Hl7Version V271 = Parse("2.7.1");
+
+        /// <summary>HL7 version 2.8.</summary>
+        public static readonly Hl7Version V28 = Parse("2.8");
+
+        /// <summary>HL7 version 2.8.1.</summary>
+        public static readonly Hl7Version V281 = Parse("2.8.1");
 
         /// <summary>
         /// The standard versions nHapi ships model packages for, in ascending order. This is the
         /// only hand-maintained list of versions in <c>NHapi.Base</c>, and it will be replaced by a
         /// generated registry when versions become data.
         /// </summary>
-        private static readonly string[] BuiltInVersionStrings =
-        {
-            "2.1", "2.2", "2.3", "2.3.1", "2.4", "2.5", "2.5.1", "2.6", "2.7", "2.7.1", "2.8", "2.8.1",
-        };
-
         private static readonly ReadOnlyCollection<Hl7Version> KnownVersionsValue =
-            new ReadOnlyCollection<Hl7Version>(BuiltInVersionStrings.Select(Parse).ToList());
-
-        private static readonly object AvailableVersionsLock = new object();
-
-        private static ReadOnlyCollection<Hl7Version> availableVersions;
+            new ReadOnlyCollection<Hl7Version>(new[] { V21, V22, V23, V231, V24, V25, V251, V26, V27, V271, V28, V281 });
 
         private readonly int[] components;
 
@@ -94,74 +122,6 @@ namespace NHapi.Base
         /// Equivalent to HAPI's <c>Version.latestVersion()</c>.
         /// </remarks>
         public static Hl7Version Latest => KnownVersionsValue[KnownVersionsValue.Count - 1];
-
-        /// <summary>
-        /// Gets the versions that nHapi can resolve model classes for, in ascending order. These
-        /// are the <see cref="KnownVersions"/> plus any custom versions registered in the
-        /// <c>Hl7PackageCollection</c> configuration section, which is the same set that
-        /// <see cref="Parser.ParserBase.ValidVersion"/> accepts. Configured versions that aren't
-        /// valid version strings are left out.
-        /// </summary>
-        /// <remarks>
-        /// Equivalent to HAPI's <c>Version.availableVersions()</c>.
-        /// </remarks>
-        public static IList<Hl7Version> AvailableVersions
-        {
-            get
-            {
-                lock (AvailableVersionsLock)
-                {
-                    if (availableVersions == null)
-                    {
-                        var versions = new List<Hl7Version>();
-                        foreach (var package in PackageManager.Instance.Packages)
-                        {
-                            if (TryParse(package.Version, out var version) && !versions.Contains(version))
-                            {
-                                versions.Add(version);
-                            }
-                        }
-
-                        versions.Sort();
-                        availableVersions = new ReadOnlyCollection<Hl7Version>(versions);
-                    }
-
-                    return availableVersions;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Gets the lowest of the <see cref="AvailableVersions"/>, or <see langword="null"/> if
-        /// there are none.
-        /// </summary>
-        /// <remarks>
-        /// Equivalent to HAPI's <c>Version.lowestAvailableVersion()</c>.
-        /// </remarks>
-        public static Hl7Version LowestAvailable
-        {
-            get
-            {
-                var versions = AvailableVersions;
-                return versions.Count > 0 ? versions[0] : null;
-            }
-        }
-
-        /// <summary>
-        /// Gets the highest of the <see cref="AvailableVersions"/>, or version 2.5 if there are
-        /// none.
-        /// </summary>
-        /// <remarks>
-        /// Equivalent to HAPI's <c>Version.highestAvailableVersionOrDefault()</c>.
-        /// </remarks>
-        public static Hl7Version HighestAvailableOrDefault
-        {
-            get
-            {
-                var versions = AvailableVersions;
-                return versions.Count > 0 ? versions[versions.Count - 1] : Parse(DefaultVersionString);
-            }
-        }
 
         /// <summary>
         /// Gets the normalised version string, for example "2.5.1". Numeric components are written
@@ -200,7 +160,8 @@ namespace NHapi.Base
 
         /// <summary>
         /// Gets the version as it appears in nHapi model package names, for example "V251" for
-        /// "2.5.1". It's the version string with its dots removed, prefixed with "V".
+        /// "2.5.1". It's the version string with its dots removed, prefixed with "V", as
+        /// <c>PackageManager</c> builds it.
         /// </summary>
         /// <remarks>
         /// Equivalent to HAPI's <c>Version.getPackageVersion()</c>, which returns a lower case
@@ -209,13 +170,29 @@ namespace NHapi.Base
         public string PackageVersion => "V" + Value.Replace(".", string.Empty);
 
         /// <summary>
-        /// Gets the namespace of nHapi's model package for this version, for example
-        /// "NHapi.Model.V251".
+        /// Gets the conventional namespace of nHapi's model package for this version, for example
+        /// "NHapi.Model.V251", or <see langword="null"/> if <see cref="PackageVersion"/> isn't a
+        /// legal namespace segment (when the suffix contains '-').
         /// </summary>
         /// <remarks>
+        /// <para>
         /// Equivalent to HAPI's <c>Version.modelPackageName()</c>, without the trailing dot.
+        /// </para>
+        /// <para>
+        /// This is the naming convention only. A custom version registered through the
+        /// <c>Hl7PackageCollection</c> configuration section names its own namespace, which
+        /// needn't follow it: "2.2.CustomZ" is served by <c>NHapi.Model.V22_ZSegments</c>, not
+        /// "NHapi.Model.V22CustomZ".
+        /// </para>
         /// </remarks>
-        public string ModelNamespace => "NHapi.Model." + PackageVersion;
+        public string ModelNamespace
+        {
+            get
+            {
+                var packageVersion = PackageVersion;
+                return packageVersion.IndexOf('-') >= 0 ? null : "NHapi.Model." + packageVersion;
+            }
+        }
 
         /// <summary>
         /// Gets a value indicating whether this is one of the <see cref="KnownVersions"/>.
@@ -224,15 +201,6 @@ namespace NHapi.Base
         /// Equivalent to HAPI's <c>Version.supportsVersion(String)</c>.
         /// </remarks>
         public bool IsKnown => KnownVersionsValue.Contains(this);
-
-        /// <summary>
-        /// Gets a value indicating whether nHapi can resolve model classes for this version, which
-        /// means it's one of the <see cref="AvailableVersions"/>.
-        /// </summary>
-        /// <remarks>
-        /// Equivalent to HAPI's <c>Version.available()</c>.
-        /// </remarks>
-        public bool IsAvailable => AvailableVersions.Contains(this);
 
         /// <summary>
         /// Returns whether two versions are equal. Two <see langword="null"/> values are equal.
@@ -346,7 +314,7 @@ namespace NHapi.Base
             {
                 var start = position;
                 long value = 0;
-                while (position < text.Length && text[position] >= '0' && text[position] <= '9')
+                while (position < text.Length && IsDigit(text[position]))
                 {
                     value = (value * 10) + (text[position] - '0');
                     if (value > int.MaxValue)
@@ -487,23 +455,8 @@ namespace NHapi.Base
                 return 1;
             }
 
-            var count = Math.Min(components.Length, other.components.Length);
-            for (var i = 0; i < count; i++)
-            {
-                var result = components[i].CompareTo(other.components[i]);
-                if (result != 0)
-                {
-                    return result;
-                }
-            }
-
-            var lengthResult = components.Length.CompareTo(other.components.Length);
-            if (lengthResult != 0)
-            {
-                return lengthResult;
-            }
-
-            return Math.Sign(StringComparer.OrdinalIgnoreCase.Compare(Suffix, other.Suffix));
+            var result = CompareNumericParts(other);
+            return result != 0 ? result : Math.Sign(StringComparer.OrdinalIgnoreCase.Compare(Suffix, other.Suffix));
         }
 
         /// <inheritdoc />
@@ -559,6 +512,24 @@ namespace NHapi.Base
             return Value;
         }
 
+        /// <summary>
+        /// Compares the numeric components only, ignoring suffixes.
+        /// </summary>
+        internal int CompareNumericParts(Hl7Version other)
+        {
+            var count = Math.Min(components.Length, other.components.Length);
+            for (var i = 0; i < count; i++)
+            {
+                var result = components[i].CompareTo(other.components[i]);
+                if (result != 0)
+                {
+                    return result;
+                }
+            }
+
+            return components.Length.CompareTo(other.components.Length);
+        }
+
         private static int Compare(Hl7Version left, Hl7Version right)
         {
             if (left is null)
@@ -574,6 +545,16 @@ namespace NHapi.Base
             return c >= '0' && c <= '9';
         }
 
+        private static bool IsAsciiLetterOrDigit(char c)
+        {
+            return IsDigit(c) || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        }
+
+        private static bool IsSeparator(char c)
+        {
+            return c == '-' || c == '_' || c == '.';
+        }
+
         private static bool IsValidSuffix(string suffix)
         {
             if (suffix.Length == 0)
@@ -581,23 +562,28 @@ namespace NHapi.Base
                 return true;
             }
 
-            if (suffix.EndsWith(".", StringComparison.Ordinal) || suffix.IndexOf("..", StringComparison.Ordinal) >= 0)
+            // An optional leading separator, then a letter or digit.
+            var first = IsSeparator(suffix[0]) ? 1 : 0;
+            if (first >= suffix.Length || !IsAsciiLetterOrDigit(suffix[first]))
             {
                 return false;
             }
 
-            var hasLetterOrDigit = false;
-            foreach (var c in suffix)
+            for (var i = first + 1; i < suffix.Length; i++)
             {
-                if (char.IsWhiteSpace(c) || char.IsControl(c))
+                var c = suffix[i];
+                if (IsAsciiLetterOrDigit(c))
+                {
+                    continue;
+                }
+
+                if (!IsSeparator(c) || IsSeparator(suffix[i - 1]) || i == suffix.Length - 1)
                 {
                     return false;
                 }
-
-                hasLetterOrDigit |= char.IsLetterOrDigit(c);
             }
 
-            return hasLetterOrDigit;
+            return true;
         }
     }
 }
