@@ -9,90 +9,169 @@ namespace NHapi.Base
     using System;
 
     /// <summary>
-    /// A settable implementation of <see cref="IVersionRules"/>, used to describe or override the
-    /// rules for a version before registering them with <see cref="VersionRulesRegistry"/>.
+    /// The version-dependent rules that parsing and encoding follow for one HL7 version.
     /// </summary>
     /// <remarks>
-    /// A new instance holds the most conservative values: no truncation character, four MSH-2
-    /// encoding characters and the DTM data type available. To change only some of a version's
-    /// rules, copy the resolved rules and set what differs.
+    /// <para>
+    /// Every value is plain data (a flag, a character, a number or a list), never code, so a
+    /// version's rules can later be supplied by its model package or by a JSON file that describes
+    /// a custom version. <see cref="VersionRulesRegistry"/> resolves the rules for a version.
+    /// </para>
+    /// <para>
+    /// Instances are immutable. A new instance holds the most conservative values, and the
+    /// <c>With</c> methods return a changed copy, so later releases can add rules without breaking
+    /// code that builds them.
+    /// </para>
+    /// <para>
+    /// These are encoding rules, not a conformance profile. They say how nHapi treats a version
+    /// of the standard, not what a particular interface constrains.
+    /// </para>
     /// </remarks>
     /// <example>
     /// <code>
     /// var registry = VersionRulesRegistry.Shared;
-    /// var rules = new VersionRules(registry.Resolve("2.4"))
-    /// {
-    ///     Version = Hl7Version.Parse("2.4-AU"),
-    /// };
-    /// registry.Register(rules);
+    /// registry.Register(registry.Resolve("2.4").WithVersion(Hl7Version.Parse("2.4-AU")));
     /// </code>
     /// </example>
-    public sealed class VersionRules : IVersionRules
+    public sealed class VersionRules
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="VersionRules"/> class with the most
-        /// conservative values and no version.
-        /// </summary>
-        public VersionRules()
-        {
-            MaximumEncodingCharactersLength = 4;
-            HasDtmDataType = true;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="VersionRules"/> class with the most
-        /// conservative values for the given version.
+        /// conservative values for the given version: no truncation character.
         /// </summary>
         /// <param name="version">The version the rules describe.</param>
+        /// <exception cref="ArgumentNullException">If <paramref name="version"/> is <see langword="null"/>.</exception>
         public VersionRules(Hl7Version version)
-            : this()
         {
-            Version = version;
+            Version = version ?? throw new ArgumentNullException(nameof(version));
         }
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="VersionRules"/> class with every value
-        /// copied from <paramref name="source"/>.
-        /// </summary>
-        /// <param name="source">The rules to copy.</param>
-        /// <exception cref="ArgumentNullException">If <paramref name="source"/> is <see langword="null"/>.</exception>
-        public VersionRules(IVersionRules source)
+        private VersionRules()
         {
-            if (source == null)
-            {
-                throw new ArgumentNullException(nameof(source));
-            }
+            IsFallback = true;
+        }
 
+        private VersionRules(VersionRules source)
+        {
             Version = source.Version;
-            MaximumEncodingCharactersLength = source.MaximumEncodingCharactersLength;
+            IsFallback = source.IsFallback;
             HonoursDeclaredTruncationCharacter = source.HonoursDeclaredTruncationCharacter;
             TruncationCharacterAlwaysInUse = source.TruncationCharacterAlwaysInUse;
             DefaultTruncationCharacter = source.DefaultTruncationCharacter;
-            HasDtmDataType = source.HasDtmDataType;
         }
 
-        /// <inheritdoc />
-        public Hl7Version Version { get; set; }
+        /// <summary>
+        /// Gets the version these rules describe. It's <see langword="null"/> only for the
+        /// fallback rules, so check <see cref="IsFallback"/> rather than testing for
+        /// <see langword="null"/>.
+        /// </summary>
+        public Hl7Version Version { get; private set; }
 
-        /// <inheritdoc />
-        public int MaximumEncodingCharactersLength { get; set; }
+        /// <summary>
+        /// Gets a value indicating whether these are the fallback rules, used when a version is
+        /// missing, invalid or has no registered rules to follow. See
+        /// <see cref="VersionRulesRegistry.Fallback"/>.
+        /// </summary>
+        public bool IsFallback { get; private set; }
 
-        /// <inheritdoc />
-        public bool HonoursDeclaredTruncationCharacter { get; set; }
+        /// <summary>
+        /// Gets a value indicating whether a truncation character declared as the fifth MSH-2
+        /// character is honoured. When <see langword="false"/>, a fifth character is ignored and
+        /// the version has no truncation character.
+        /// </summary>
+        /// <remarks>
+        /// This describes the behaviour #949 implements, and nothing in nHapi reads it until #949
+        /// is rebased onto these rules.
+        /// </remarks>
+        public bool HonoursDeclaredTruncationCharacter { get; private set; }
 
-        /// <inheritdoc />
-        public bool TruncationCharacterAlwaysInUse { get; set; }
+        /// <summary>
+        /// Gets a value indicating whether a truncation character is always in use, so that
+        /// <see cref="DefaultTruncationCharacter"/> applies when MSH-2 doesn't declare one. When
+        /// <see langword="false"/>, a truncation character is in use only if MSH-2 declares it.
+        /// It can only be <see langword="true"/> when there is a default truncation character.
+        /// </summary>
+        /// <remarks>
+        /// This describes the behaviour #949 implements, and nothing in nHapi reads it until #949
+        /// is rebased onto these rules. For v2.7 and v2.7.1 the built-in value is
+        /// <see langword="false"/>. That's nHapi's policy rather than a reading of the standard:
+        /// those versions name '#' as the default but don't define its MSH-2 position or an
+        /// escape for it, so nHapi doesn't assume it.
+        /// </remarks>
+        public bool TruncationCharacterAlwaysInUse { get; private set; }
 
-        /// <inheritdoc />
-        public char? DefaultTruncationCharacter { get; set; }
+        /// <summary>
+        /// Gets the truncation character the version names as its default, or
+        /// <see langword="null"/> if the version has no truncation character. Whether nHapi
+        /// applies it when MSH-2 doesn't declare one is decided by
+        /// <see cref="TruncationCharacterAlwaysInUse"/>.
+        /// </summary>
+        /// <remarks>
+        /// This describes the behaviour #949 implements, and nothing in nHapi reads it until #949
+        /// is rebased onto these rules.
+        /// </remarks>
+        public char? DefaultTruncationCharacter { get; private set; }
 
-        /// <inheritdoc />
-        public bool HasDtmDataType { get; set; }
+        /// <summary>
+        /// Gets the rules used when a version is missing, invalid or has no registered rules to
+        /// follow. They hold the most conservative values, and <see cref="IsFallback"/> is
+        /// <see langword="true"/>.
+        /// </summary>
+        internal static VersionRules FallbackRules { get; } = new VersionRules();
+
+        /// <summary>
+        /// Returns a copy of these rules for another version, keeping every other value. The copy
+        /// is never the fallback.
+        /// </summary>
+        /// <param name="version">The version the copy describes.</param>
+        /// <returns>The changed copy.</returns>
+        /// <exception cref="ArgumentNullException">If <paramref name="version"/> is <see langword="null"/>.</exception>
+        public VersionRules WithVersion(Hl7Version version)
+        {
+            if (version is null)
+            {
+                throw new ArgumentNullException(nameof(version));
+            }
+
+            return new VersionRules(this) { IsFallback = false, Version = version };
+        }
+
+        /// <summary>
+        /// Returns a copy of these rules with <see cref="HonoursDeclaredTruncationCharacter"/>
+        /// changed.
+        /// </summary>
+        /// <param name="value">The new value.</param>
+        /// <returns>The changed copy.</returns>
+        public VersionRules WithHonoursDeclaredTruncationCharacter(bool value)
+        {
+            return new VersionRules(this) { HonoursDeclaredTruncationCharacter = value };
+        }
+
+        /// <summary>
+        /// Returns a copy of these rules with <see cref="TruncationCharacterAlwaysInUse"/>
+        /// changed.
+        /// </summary>
+        /// <param name="value">The new value.</param>
+        /// <returns>The changed copy.</returns>
+        public VersionRules WithTruncationCharacterAlwaysInUse(bool value)
+        {
+            return new VersionRules(this) { TruncationCharacterAlwaysInUse = value };
+        }
+
+        /// <summary>
+        /// Returns a copy of these rules with <see cref="DefaultTruncationCharacter"/> changed.
+        /// </summary>
+        /// <param name="value">The new value, or <see langword="null"/> for none.</param>
+        /// <returns>The changed copy.</returns>
+        public VersionRules WithDefaultTruncationCharacter(char? value)
+        {
+            return new VersionRules(this) { DefaultTruncationCharacter = value };
+        }
 
         /// <inheritdoc />
         public override string ToString()
         {
-            return $"{nameof(VersionRules)} {Version?.Value ?? "(fallback)"}";
+            return IsFallback ? $"{nameof(VersionRules)} (fallback)" : $"{nameof(VersionRules)} {Version.Value}";
         }
     }
 }

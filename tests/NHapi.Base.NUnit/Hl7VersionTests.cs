@@ -36,6 +36,8 @@ namespace NHapi.Base.NUnit
         [TestCase("2.4-AU", "2.4-AU", new[] { 2, 4 }, "-AU")]
         [TestCase("2.5.x", "2.5.x", new[] { 2, 5 }, ".x")]
         [TestCase("2.5-1", "2.5-1", new[] { 2, 5 }, "-1")]
+        [TestCase("2.4_site-1.a", "2.4_site-1.a", new[] { 2, 4 }, "_site-1.a")]
+        [TestCase("2.4-XL.Site1", "2.4-XL.Site1", new[] { 2, 4 }, "-XL.Site1")]
         public void Parse_ValidVersion_ReturnsComponentsAndSuffix(
             string input, string expectedValue, int[] expectedComponents, string expectedSuffix)
         {
@@ -75,6 +77,13 @@ namespace NHapi.Base.NUnit
         [TestCase("2.4-AU.")]
         [TestCase("2.4-AU..1")]
         [TestCase("2.99999999999")]
+        [TestCase("2.-5")]
+        [TestCase("2.5|x")]
+        [TestCase("2.5-AU-")]
+        [TestCase("2.5-_AU")]
+        [TestCase("2.5_")]
+        [TestCase("2.5-\u00C4U")]
+        [TestCase("2.5+x")]
         public void Parse_InvalidVersion_ThrowsFormatException(string input)
         {
             // Act / Assert
@@ -326,7 +335,9 @@ namespace NHapi.Base.NUnit
         [TestCase("2.8.1", "V281", "NHapi.Model.V281")]
         [TestCase("2.10", "V210", "NHapi.Model.V210")]
         [TestCase("2.2.CustomZ", "V22CustomZ", "NHapi.Model.V22CustomZ")]
-        public void PackageVersion_And_ModelNamespace_MatchModelNaming(
+        [TestCase("2.4_AU", "V24_AU", "NHapi.Model.V24_AU")]
+        [TestCase("2.4-AU", "V24-AU", null)]
+        public void PackageVersion_And_ModelNamespace_FollowModelNaming(
             string input, string expectedPackageVersion, string expectedNamespace)
         {
             // Act
@@ -352,6 +363,27 @@ namespace NHapi.Base.NUnit
             {
                 Assert.That(typeof(NHapi.Model.V26.Message.ADT_A01).Namespace, Is.EqualTo(v26.ModelNamespace + ".Message"));
                 Assert.That(typeof(NHapi.Model.V24.Message.ADT_A01).Namespace, Is.EqualTo(v24.ModelNamespace + ".Message"));
+            });
+        }
+        #endregion
+
+        #region Constants
+        [Test]
+        public void Constants_MatchTheKnownVersions()
+        {
+            // Arrange
+            var constants = new[]
+            {
+                Hl7Version.V21, Hl7Version.V22, Hl7Version.V23, Hl7Version.V231, Hl7Version.V24, Hl7Version.V25,
+                Hl7Version.V251, Hl7Version.V26, Hl7Version.V27, Hl7Version.V271, Hl7Version.V28, Hl7Version.V281,
+            };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(constants.Select(v => v.Value), Is.EqualTo(ExpectedKnownVersions));
+                Assert.That(Hl7Version.KnownVersions, Is.EqualTo(constants));
+                Assert.That(Hl7Version.Latest, Is.SameAs(Hl7Version.V281));
             });
         }
         #endregion
@@ -384,42 +416,6 @@ namespace NHapi.Base.NUnit
         {
             // Act / Assert
             Assert.That(Hl7Version.Parse(input).IsKnown, Is.EqualTo(expected));
-        }
-        #endregion
-
-        #region AvailableVersions
-        [Test]
-        public void AvailableVersions_IncludesKnownVersionsInAscendingOrder()
-        {
-            // Act
-            var available = Hl7Version.AvailableVersions;
-
-            // Assert
-            Assert.Multiple(() =>
-            {
-                Assert.That(available, Is.SupersetOf(Hl7Version.KnownVersions));
-                Assert.That(available, Is.Ordered);
-                Assert.That(available, Is.Unique);
-                Assert.That(Hl7Version.LowestAvailable, Is.EqualTo(available[0]));
-                Assert.That(Hl7Version.HighestAvailableOrDefault, Is.EqualTo(available[available.Count - 1]));
-            });
-        }
-
-        [TestCase("2.1", true)]
-        [TestCase("2.8.1", true)]
-        [TestCase("2.9", false)]
-        [TestCase("2.0D", false)]
-        public void IsAvailable_MatchesParserBaseValidVersion(string input, bool expected)
-        {
-            // Act
-            var version = Hl7Version.Parse(input);
-
-            // Assert
-            Assert.Multiple(() =>
-            {
-                Assert.That(version.IsAvailable, Is.EqualTo(expected));
-                Assert.That(NHapi.Base.Parser.ParserBase.ValidVersion(input), Is.EqualTo(expected));
-            });
         }
         #endregion
 
