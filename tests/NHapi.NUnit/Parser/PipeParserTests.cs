@@ -626,5 +626,52 @@ namespace NHapi.NUnit.Parser
 
             Assert.That(() => parser.Parse(message), Throws.Nothing);
         }
+
+        [TestCase("2.1")]
+        [TestCase("2.2")]
+        [TestCase("2.3")]
+        [TestCase("2.3.1")]
+        [TestCase("2.4")]
+        [TestCase("2.5")]
+        [TestCase("2.5.1")]
+        [TestCase("2.6")]
+        public void Encode_FiveEncodingCharactersBeforeV27_ThrowsHl7Exception(string version)
+        {
+            // Arrange
+            var parser = new PipeParser();
+            var message = parser.Parse(GetFiveEncodingCharactersMessage(version));
+
+            // Act / Assert
+            Assert.That(
+                () => parser.Encode(message),
+                Throws.TypeOf<HL7Exception>()
+                    .With.Message.EqualTo("Encoding characters (MSH-2) value '^~\\&#' invalid -- must be 4 characters"));
+        }
+
+        [TestCase("2.7")]
+        [TestCase("2.7.1")]
+        [TestCase("2.8")]
+        [TestCase("2.8.1")]
+        public void Encode_FiveEncodingCharactersFromV27_KeepsFifthCharacter(string version)
+        {
+            // Arrange
+            var parser = new PipeParser();
+            var message = parser.Parse(GetFiveEncodingCharactersMessage(version));
+
+            // Act
+            var encoded = parser.Encode(message);
+
+            // Assert
+            Assert.That(encoded, Does.StartWith("MSH|^~\\&#|"));
+        }
+
+#pragma warning disable SA1204
+        private static string GetFiveEncodingCharactersMessage(string version)
+        {
+            return $"MSH|^~\\&#|SENDER|FACILITY|||20110329142202||ADT^A01|90|P|{version}\r"
+                 + "EVN|A01\r"
+                 + "PID|1||12345";
+        }
+#pragma warning restore SA1204
     }
 }
