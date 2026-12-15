@@ -195,6 +195,27 @@ namespace NHapi.Base.NUnit
                 Assert.That(rules.ToString(), Is.EqualTo("VersionRules (fallback)"));
             });
         }
+
+        [Test]
+        public void Fallback_CopiesMadeWithWithMethods_AreNotTheFallback()
+        {
+            // Arrange
+            var fallback = new VersionRulesRegistry().Fallback;
+
+            // Act
+            var copy = fallback.WithDefaultTruncationCharacter('#');
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(fallback.IsFallback, Is.True);
+                Assert.That(copy.IsFallback, Is.False);
+                Assert.That(copy.Version, Is.Null);
+                Assert.That(copy.ToString(), Is.EqualTo("VersionRules (no version)"));
+                Assert.That(fallback.WithHonoursDeclaredTruncationCharacter(false).IsFallback, Is.False);
+                Assert.That(fallback.WithTruncationCharacterAlwaysInUse(false).IsFallback, Is.False);
+            });
+        }
         #endregion
 
         #region Register
@@ -290,7 +311,9 @@ namespace NHapi.Base.NUnit
             var registry = new VersionRulesRegistry();
 
             // Act / Assert
-            Assert.That(() => registry.Register(registry.Fallback), Throws.ArgumentException);
+            Assert.That(
+                () => registry.Register(registry.Fallback),
+                Throws.ArgumentException.With.Message.Contains("fallback rules can't be registered"));
         }
 
         [TestCase("3.0")]
@@ -318,6 +341,11 @@ namespace NHapi.Base.NUnit
         [TestCase('\u0000')]
         [TestCase(' ')]
         [TestCase('\uD800')]
+        [TestCase('\u200B')]
+        [TestCase('\uFEFF')]
+        [TestCase('\u00AD')]
+        [TestCase('\u00E9')]
+        [TestCase('\u007F')]
         public void Register_InvalidDefaultTruncationCharacter_ThrowsArgumentException(char truncationCharacter)
         {
             // Arrange
@@ -333,11 +361,14 @@ namespace NHapi.Base.NUnit
         [TestCase('#')]
         [TestCase('%')]
         [TestCase('*')]
+        [TestCase('!')]
+        [TestCase('}')]
         public void Register_ValidDefaultTruncationCharacter_IsAccepted(char truncationCharacter)
         {
             // Arrange
             var registry = new VersionRulesRegistry();
             var rules = new VersionRules(Hl7Version.Parse("2.9"))
+                .WithHonoursDeclaredTruncationCharacter(true)
                 .WithDefaultTruncationCharacter(truncationCharacter)
                 .WithTruncationCharacterAlwaysInUse(true);
 
@@ -353,12 +384,42 @@ namespace NHapi.Base.NUnit
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            var rules = new VersionRules(Hl7Version.Parse("2.9")).WithTruncationCharacterAlwaysInUse(true);
+            var rules = new VersionRules(Hl7Version.Parse("2.9"))
+                .WithHonoursDeclaredTruncationCharacter(true)
+                .WithTruncationCharacterAlwaysInUse(true);
 
             // Act / Assert
             Assert.That(
                 () => registry.Register(rules),
-                Throws.ArgumentException.With.Message.Contains("default truncation character"));
+                Throws.ArgumentException.With.Message.Contains("when there is a default truncation character"));
+        }
+
+        [Test]
+        public void Register_AlwaysInUseWithoutHonouringDeclared_ThrowsArgumentException()
+        {
+            // Arrange
+            var registry = new VersionRulesRegistry();
+            var rules = new VersionRules(Hl7Version.Parse("2.9"))
+                .WithDefaultTruncationCharacter('#')
+                .WithTruncationCharacterAlwaysInUse(true);
+
+            // Act / Assert
+            Assert.That(
+                () => registry.Register(rules),
+                Throws.ArgumentException.With.Message.Contains("when a declared truncation character is honoured"));
+        }
+
+        [Test]
+        public void Register_CopyOfFallbackWithoutVersion_ThrowsArgumentException()
+        {
+            // Arrange
+            var registry = new VersionRulesRegistry();
+            var rules = registry.Fallback.WithHonoursDeclaredTruncationCharacter(true);
+
+            // Act / Assert
+            Assert.That(
+                () => registry.Register(rules),
+                Throws.ArgumentException.With.Message.Contains("must name the version"));
         }
         #endregion
 
@@ -457,8 +518,13 @@ namespace NHapi.Base.NUnit
             Assert.Multiple(() =>
             {
                 Assert.That(errors, Is.Empty);
-                Assert.That(registry.Resolve("2.8.1-T1").Version.Value, Is.EqualTo("2.8.1-T1"));
-                Assert.That(registry.Resolve("2.8.1-T2").Version, Is.EqualTo(Hl7Version.V281));
+
+                // A lost update from racing writers would leave an odd version unregistered or an
+                // even one still registered.
+                var wrong = Enumerable.Range(0, count)
+                    .Where(i => registry.Resolve($"2.8.1-T{i}").Version.Value != (i % 2 == 0 ? "2.8.1" : $"2.8.1-T{i}"))
+                    .ToList();
+                Assert.That(wrong, Is.Empty);
             });
         }
         #endregion

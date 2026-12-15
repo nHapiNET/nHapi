@@ -13,7 +13,7 @@ namespace NHapi.Base
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Every value is plain data (a flag, a character, a number or a list), never code, so a
+    /// Every value is a plain value (a flag or a character), never code, so a
     /// version's rules can later be supplied by its model package or by a JSON file that describes
     /// a custom version. <see cref="VersionRulesRegistry"/> resolves the rules for a version.
     /// </para>
@@ -48,21 +48,20 @@ namespace NHapi.Base
 
         private VersionRules()
         {
-            IsFallback = true;
         }
 
         private VersionRules(VersionRules source)
         {
             Version = source.Version;
-            IsFallback = source.IsFallback;
             HonoursDeclaredTruncationCharacter = source.HonoursDeclaredTruncationCharacter;
             TruncationCharacterAlwaysInUse = source.TruncationCharacterAlwaysInUse;
             DefaultTruncationCharacter = source.DefaultTruncationCharacter;
         }
 
         /// <summary>
-        /// Gets the version these rules describe. It's <see langword="null"/> only for the
-        /// fallback rules, so check <see cref="IsFallback"/> rather than testing for
+        /// Gets the version these rules describe. It's <see langword="null"/> for the fallback
+        /// rules and for copies made from them without <see cref="WithVersion"/>, which can't be
+        /// registered. Check <see cref="IsFallback"/> rather than testing for
         /// <see langword="null"/>.
         /// </summary>
         public Hl7Version Version { get; private set; }
@@ -70,9 +69,10 @@ namespace NHapi.Base
         /// <summary>
         /// Gets a value indicating whether these are the fallback rules, used when a version is
         /// missing, invalid or has no registered rules to follow. See
-        /// <see cref="VersionRulesRegistry.Fallback"/>.
+        /// <see cref="VersionRulesRegistry.Fallback"/>. Only that one instance is the fallback, and
+        /// every copy made with a <c>With</c> method isn't.
         /// </summary>
-        public bool IsFallback { get; private set; }
+        public bool IsFallback => ReferenceEquals(this, FallbackRules);
 
         /// <summary>
         /// Gets a value indicating whether a truncation character declared as the fifth MSH-2
@@ -89,7 +89,8 @@ namespace NHapi.Base
         /// Gets a value indicating whether a truncation character is always in use, so that
         /// <see cref="DefaultTruncationCharacter"/> applies when MSH-2 doesn't declare one. When
         /// <see langword="false"/>, a truncation character is in use only if MSH-2 declares it.
-        /// It can only be <see langword="true"/> when there is a default truncation character.
+        /// <see cref="VersionRulesRegistry.Register"/> accepts <see langword="true"/> only when
+        /// there is a default truncation character and a declared one is honoured.
         /// </summary>
         /// <remarks>
         /// This describes the behaviour #949 implements, and nothing in nHapi reads it until #949
@@ -120,8 +121,7 @@ namespace NHapi.Base
         internal static VersionRules FallbackRules { get; } = new VersionRules();
 
         /// <summary>
-        /// Returns a copy of these rules for another version, keeping every other value. The copy
-        /// is never the fallback.
+        /// Returns a copy of these rules for another version, keeping every other value.
         /// </summary>
         /// <param name="version">The version the copy describes.</param>
         /// <returns>The changed copy.</returns>
@@ -133,7 +133,7 @@ namespace NHapi.Base
                 throw new ArgumentNullException(nameof(version));
             }
 
-            return new VersionRules(this) { IsFallback = false, Version = version };
+            return new VersionRules(this) { Version = version };
         }
 
         /// <summary>
@@ -171,7 +171,12 @@ namespace NHapi.Base
         /// <inheritdoc />
         public override string ToString()
         {
-            return IsFallback ? $"{nameof(VersionRules)} (fallback)" : $"{nameof(VersionRules)} {Version.Value}";
+            if (IsFallback)
+            {
+                return $"{nameof(VersionRules)} (fallback)";
+            }
+
+            return Version is null ? $"{nameof(VersionRules)} (no version)" : $"{nameof(VersionRules)} {Version.Value}";
         }
     }
 }
