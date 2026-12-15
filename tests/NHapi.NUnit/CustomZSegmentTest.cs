@@ -4,6 +4,7 @@ namespace NHapi.NUnit
 
     using global::NUnit.Framework;
 
+    using NHapi.Base;
     using NHapi.Base.Parser;
     using NHapi.Model.V22_ZSegments;
     using NHapi.Model.V22_ZSegments.Message;
@@ -61,6 +62,73 @@ ZIN|0164652011399|0164652011399|101|101|45789^Broken bone"
                 Assert.That(adtA08.ZIN.AccidentData.Id.Value, Is.EqualTo("45789"));
                 Assert.That(adtA08.ZIN.AccidentData.Text.Value, Is.EqualTo("Broken bone"));
             });
+        }
+
+        [Test]
+        public void EncodeADT_A08_ParsedWithCustomVersion_RoundTrips()
+        {
+            // Arrange
+            var parser = new PipeParser();
+            var message = GetCustomVersionMessage();
+
+            // Act
+            var parsed = parser.Parse(message, Constants.VERSION);
+            var encoded = parser.Encode(parsed);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                // The custom package's ADT_A08 inherits the v2.2 model's version, so the message
+                // reports 2.2 rather than 2.2.CustomZ, and encoding isn't affected by the custom
+                // version string.
+                Assert.That(parsed.Version, Is.EqualTo("2.2"));
+                Assert.That(encoded, Is.EqualTo(message + "\r"));
+                Assert.That(VersionRulesRegistry.Shared.Resolve(Constants.VERSION).Version, Is.EqualTo(Hl7Version.V22));
+            });
+        }
+
+        /// <summary>
+        /// Documents master's behaviour, not the intended one: a message whose model reports a
+        /// custom version string can't be encoded, because <c>PipeParser</c> reads the version with
+        /// <see cref="System.Version"/>. #949 moves that check onto <see cref="VersionRulesRegistry"/>,
+        /// which resolves "2.2.CustomZ" to the 2.2 rules, and should then change this test to expect
+        /// a successful encode.
+        /// </summary>
+        [Test]
+        public void EncodeADT_A08_ModelReportsCustomVersion_ThrowsOnMaster()
+        {
+            // Arrange
+            var parser = new PipeParser();
+            var custom = new CustomVersionADT_A08();
+            parser.Parse(custom, GetCustomVersionMessage());
+
+            // Act / Assert
+            Assert.That(() => parser.Encode(custom), Throws.TypeOf<FormatException>());
+        }
+
+#pragma warning disable SA1204
+        private static string GetCustomVersionMessage()
+        {
+            return "MSH|^~\\&|SUNS1|OVI02|AZIS|CMD|200606221348||ADT^A08|1049691900|P|2.2\r"
+                 + "EVN|A08|200601060800\r"
+                 + "PID||8912716038^^^51276|0216128^^^51276||BARDOUN^LEA SACHA||19981201|F\r"
+                 + "PV1||O\r"
+                 + "ZIN|0164652011399|0164652011399|101|101|45789^Broken bone";
+        }
+#pragma warning restore SA1204
+
+        private class CustomVersionADT_A08 : ADT_A08
+        {
+            public CustomVersionADT_A08()
+            {
+            }
+
+            public CustomVersionADT_A08(IModelClassFactory factory)
+                : base(factory)
+            {
+            }
+
+            public override string Version => Constants.VERSION;
         }
     }
 }
