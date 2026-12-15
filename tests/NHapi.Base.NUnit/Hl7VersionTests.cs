@@ -93,6 +93,15 @@ namespace NHapi.Base.NUnit
         }
 
         [Test]
+        public void Parse_InvalidVersion_KeepsTheValueOutOfTheMessage()
+        {
+            // Act / Assert
+            Assert.That(
+                () => Hl7Version.Parse("2.5\r\nMSH|secret"),
+                Throws.TypeOf<FormatException>().With.Message.EqualTo("The value is not a valid HL7 version."));
+        }
+
+        [Test]
         public void Parse_Null_ThrowsArgumentNullException()
         {
             // Act / Assert
@@ -400,7 +409,7 @@ namespace NHapi.Base.NUnit
             {
                 Assert.That(known.Select(v => v.Value), Is.EqualTo(ExpectedKnownVersions));
                 Assert.That(known, Is.Ordered);
-                Assert.That(known.IsReadOnly, Is.True);
+                Assert.That(((ICollection<Hl7Version>)known).IsReadOnly, Is.True);
                 Assert.That(Hl7Version.Latest.Value, Is.EqualTo("2.8.1"));
             });
         }

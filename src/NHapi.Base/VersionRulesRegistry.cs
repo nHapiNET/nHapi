@@ -37,11 +37,13 @@ namespace NHapi.Base
     /// </description></item>
     /// <item><description>
     /// Otherwise <see cref="Fallback"/>. That covers a missing or invalid version string, a major
-    /// version other than 2, and a version below 2.1.
+    /// version other than 2, and a version below the lowest registered version.
     /// </description></item>
     /// </list>
     /// <para>
-    /// The registry is safe to use from several threads.
+    /// The registry is safe to use from several threads. <see cref="Register"/> and
+    /// <see cref="Unregister"/> publish a new immutable snapshot under a lock, and
+    /// <see cref="Resolve(Hl7Version)"/> reads the latest snapshot without taking one.
     /// </para>
     /// </remarks>
     public sealed class VersionRulesRegistry
@@ -51,11 +53,22 @@ namespace NHapi.Base
         /// </summary>
         private const string StandardDelimiters = "|^~\\&";
 
-        private readonly object syncRoot = new object();
+        private readonly object writeLock = new object();
 
         private readonly Dictionary<Hl7Version, VersionRules> builtInRules = new Dictionary<Hl7Version, VersionRules>();
 
-        private readonly Dictionary<Hl7Version, VersionRules> registeredRules = new Dictionary<Hl7Version, VersionRules>();
+        /// <summary>
+        /// The rules registered with <see cref="Register"/>. Only replaced, never changed, and
+        /// only while holding <see cref="writeLock"/>.
+        /// </summary>
+        private Dictionary<Hl7Version, VersionRules> registeredRules = new Dictionary<Hl7Version, VersionRules>();
+
+        /// <summary>
+        /// The rules <see cref="Resolve(Hl7Version)"/> reads, built-in rules overridden by
+        /// registered ones. A snapshot is never changed after it's published, so reading it needs
+        /// no lock.
+        /// </summary>
+        private volatile Snapshot current;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="VersionRulesRegistry"/> class holding
@@ -67,6 +80,8 @@ namespace NHapi.Base
             {
                 builtInRules[builtIn.Version] = builtIn;
             }
+
+            current = new Snapshot(builtInRules, registeredRules);
         }
 
         /// <summary>
@@ -95,7 +110,8 @@ namespace NHapi.Base
         }
 
         /// <summary>
-        /// Returns the rules for a version.
+        /// Returns the rules for a version. It takes no lock, so it's cheap to call for every
+        /// message.
         /// </summary>
         /// <param name="version">The version.</param>
         /// <returns>The resolved rules, never <see langword="null"/>.</returns>
@@ -106,43 +122,7 @@ namespace NHapi.Base
                 return Fallback;
             }
 
-            lock (syncRoot)
-            {
-                var exact = Find(version);
-                if (exact != null)
-                {
-                    return exact;
-                }
-
-                VersionRules best = null;
-                if (version.HasSuffix)
-                {
-                    foreach (var candidate in Versions())
-                    {
-                        if (IsSuffixPrefixOf(candidate, version)
-                            && (best == null || candidate.Suffix.Length > best.Version.Suffix.Length))
-                        {
-                            best = Find(candidate);
-                        }
-                    }
-
-                    if (best != null)
-                    {
-                        return best;
-                    }
-                }
-
-                var numericPart = version.WithoutSuffix();
-                foreach (var candidate in Versions())
-                {
-                    if (!candidate.HasSuffix && candidate <= numericPart && (best == null || candidate > best.Version))
-                    {
-                        best = Find(candidate);
-                    }
-                }
-
-                return best ?? Fallback;
-            }
+            return current.Resolve(version) ?? Fallback;
         }
 
         /// <summary>
@@ -152,10 +132,11 @@ namespace NHapi.Base
         /// <param name="rules">The rules to register.</param>
         /// <exception cref="ArgumentNullException">If <paramref name="rules"/> is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentException">
-        /// If <paramref name="rules"/> are the fallback rules, describe a major version other than
-        /// 2, have a default truncation character that is a control or whitespace character or one
-        /// of the standard delimiters (<c>|^~\&amp;</c>), or say a truncation character is always
-        /// in use without a default.
+        /// If <paramref name="rules"/> are the fallback rules or have no version, describe a major
+        /// version other than 2, have a default truncation character that isn't printable ASCII
+        /// (0x21 to 0x7E) or is one of the standard delimiters (<c>|^~\&amp;</c>), or say a
+        /// truncation character is always in use without a default or without honouring a
+        /// declared one.
         /// </exception>
         public void Register(VersionRules rules)
         {
@@ -166,9 +147,11 @@ namespace NHapi.Base
 
             Validate(rules);
 
-            lock (syncRoot)
+            lock (writeLock)
             {
-                registeredRules[rules.Version] = rules;
+                var registered = new Dictionary<Hl7Version, VersionRules>(registeredRules);
+                registered[rules.Version] = rules;
+                Publish(registered);
             }
         }
 
@@ -185,9 +168,17 @@ namespace NHapi.Base
                 return false;
             }
 
-            lock (syncRoot)
+            lock (writeLock)
             {
-                return registeredRules.Remove(version);
+                if (!registeredRules.ContainsKey(version))
+                {
+                    return false;
+                }
+
+                var registered = new Dictionary<Hl7Version, VersionRules>(registeredRules);
+                registered.Remove(version);
+                Publish(registered);
+                return true;
             }
         }
 
@@ -196,6 +187,12 @@ namespace NHapi.Base
             if (rules.IsFallback)
             {
                 throw new ArgumentException("The fallback rules can't be registered.", nameof(rules));
+            }
+
+            if (rules.Version is null)
+            {
+                throw new ArgumentException(
+                    "Rules must name the version they describe. Use WithVersion to set it.", nameof(rules));
             }
 
             if (rules.Version.Major != 2)
@@ -208,20 +205,28 @@ namespace NHapi.Base
             if (truncationCharacter.HasValue)
             {
                 var c = truncationCharacter.Value;
-                if (char.IsControl(c) || char.IsWhiteSpace(c) || char.IsSurrogate(c) || StandardDelimiters.IndexOf(c) >= 0)
+                if (c < '\u0021' || c > '\u007E' || StandardDelimiters.IndexOf(c) >= 0)
                 {
                     throw new ArgumentException(
                         string.Format(
                             CultureInfo.InvariantCulture,
-                            "The default truncation character U+{0:X4} must be printable, not whitespace and not a standard delimiter.",
+                            "The default truncation character U+{0:X4} must be printable ASCII (0x21 to 0x7E) and not a standard delimiter.",
                             (int)c),
                         nameof(rules));
                 }
             }
-            else if (rules.TruncationCharacterAlwaysInUse)
+
+            if (rules.TruncationCharacterAlwaysInUse && !truncationCharacter.HasValue)
             {
                 throw new ArgumentException(
                     "A truncation character can only always be in use when there is a default truncation character.",
+                    nameof(rules));
+            }
+
+            if (rules.TruncationCharacterAlwaysInUse && !rules.HonoursDeclaredTruncationCharacter)
+            {
+                throw new ArgumentException(
+                    "A truncation character can only always be in use when a declared truncation character is honoured.",
                     nameof(rules));
             }
         }
@@ -281,35 +286,85 @@ namespace NHapi.Base
         }
 
         /// <summary>
-        /// Returns the registered rules for a version, or else its built-in rules. Call it while
-        /// holding <see cref="syncRoot"/>.
+        /// Publishes a new snapshot built from <paramref name="registered"/>. Call it while holding
+        /// <see cref="writeLock"/>, and don't change <paramref name="registered"/> afterwards.
         /// </summary>
-        private VersionRules Find(Hl7Version version)
+        private void Publish(Dictionary<Hl7Version, VersionRules> registered)
         {
-            if (registeredRules.TryGetValue(version, out var registered))
-            {
-                return registered;
-            }
-
-            return builtInRules.TryGetValue(version, out var builtIn) ? builtIn : null;
+            registeredRules = registered;
+            current = new Snapshot(builtInRules, registered);
         }
 
         /// <summary>
-        /// Returns every version with rules. Call it while holding <see cref="syncRoot"/>.
+        /// An immutable view of the rules, built-in rules overridden by registered ones.
         /// </summary>
-        private IEnumerable<Hl7Version> Versions()
+        private sealed class Snapshot
         {
-            foreach (var version in registeredRules.Keys)
+            private readonly Dictionary<Hl7Version, VersionRules> rules;
+
+            /// <summary>
+            /// The versions without a suffix, highest first.
+            /// </summary>
+            private readonly Hl7Version[] unsuffixedDescending;
+
+            /// <summary>
+            /// The versions with a suffix, longest suffix first.
+            /// </summary>
+            private readonly Hl7Version[] suffixedLongestFirst;
+
+            public Snapshot(Dictionary<Hl7Version, VersionRules> builtIn, Dictionary<Hl7Version, VersionRules> registered)
             {
-                yield return version;
+                rules = new Dictionary<Hl7Version, VersionRules>(builtIn);
+                foreach (var entry in registered)
+                {
+                    rules[entry.Key] = entry.Value;
+                }
+
+                var unsuffixed = new List<Hl7Version>();
+                var suffixed = new List<Hl7Version>();
+                foreach (var version in rules.Keys)
+                {
+                    (version.HasSuffix ? suffixed : unsuffixed).Add(version);
+                }
+
+                unsuffixed.Sort((a, b) => b.CompareTo(a));
+                suffixed.Sort((a, b) => b.Suffix.Length.CompareTo(a.Suffix.Length));
+                unsuffixedDescending = unsuffixed.ToArray();
+                suffixedLongestFirst = suffixed.ToArray();
             }
 
-            foreach (var version in builtInRules.Keys)
+            /// <summary>
+            /// Returns the rules for a version 2 version, or <see langword="null"/> if there are
+            /// none to follow.
+            /// </summary>
+            public VersionRules Resolve(Hl7Version version)
             {
-                if (!registeredRules.ContainsKey(version))
+                if (rules.TryGetValue(version, out var exact))
                 {
-                    yield return version;
+                    return exact;
                 }
+
+                if (version.HasSuffix)
+                {
+                    foreach (var candidate in suffixedLongestFirst)
+                    {
+                        if (IsSuffixPrefixOf(candidate, version))
+                        {
+                            return rules[candidate];
+                        }
+                    }
+                }
+
+                var numericPart = version.WithoutSuffix();
+                foreach (var candidate in unsuffixedDescending)
+                {
+                    if (candidate <= numericPart)
+                    {
+                        return rules[candidate];
+                    }
+                }
+
+                return null;
             }
         }
     }
