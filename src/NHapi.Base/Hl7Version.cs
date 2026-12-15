@@ -27,8 +27,9 @@ namespace NHapi.Base
     /// generated at compile time. So, unlike HAPI, there's no list of versions here and no
     /// <c>values()</c>, <c>latestVersion()</c>, <c>supportsVersion()</c>, <c>asOf()</c>,
     /// <c>before()</c>, <c>except()</c> or availability checks. The static fields
-    /// <see cref="V21"/> to <see cref="V281"/> are a convenience for code ported from HAPI and
-    /// don't drive any list.
+    /// <see cref="V21"/> to <see cref="V281"/> are a convenience for code ported from HAPI and for
+    /// readable comparisons. They aren't the list of supported or installed versions, and adding a
+    /// version never needs a new constant.
     /// </para>
     /// <para>
     /// A version string is one or more dot-separated non-negative integers, optionally followed by
@@ -60,6 +61,9 @@ namespace NHapi.Base
     /// </remarks>
     public sealed class Hl7Version : IComparable<Hl7Version>, IComparable, IEquatable<Hl7Version>
     {
+        // Maintainer rule: code in NHapi.Base never branches on these constants. Behaviour that
+        // depends on the version is read from VersionRules for the resolved version, so a version
+        // added later (or a custom one) gets the right behaviour without code changes here.
         /// <summary>HL7 version 2.1.</summary>
         public static readonly Hl7Version V21 = Parse("2.1");
 
