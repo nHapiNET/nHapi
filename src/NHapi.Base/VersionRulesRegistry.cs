@@ -15,8 +15,8 @@ namespace NHapi.Base
     /// </summary>
     /// <remarks>
     /// <para>
-    /// A new registry holds nHapi's built-in rules for each of the
-    /// <see cref="Hl7Version.KnownVersions"/>. <see cref="Register"/> adds rules for another
+    /// A new registry holds nHapi's built-in rules, keyed by version, for the standard versions
+    /// 2.1 to 2.8.1. They're defaults, not a list of installed versions. <see cref="Register"/> adds rules for another
     /// version, such as a custom or localised one, or overrides the rules for a version. This is
     /// the extension point that model packages, or JSON-defined versions, will use to supply their
     /// own rules. Built-in rules can be overridden but never removed.

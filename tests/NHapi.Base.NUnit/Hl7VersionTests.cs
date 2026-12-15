@@ -16,7 +16,7 @@ namespace NHapi.Base.NUnit
     [TestFixture]
     public class Hl7VersionTests
     {
-        private static readonly string[] ExpectedKnownVersions =
+        private static readonly string[] ExpectedStandardVersions =
         {
             "2.1", "2.2", "2.3", "2.3.1", "2.4", "2.5", "2.5.1", "2.6", "2.7", "2.7.1", "2.8", "2.8.1",
         };
@@ -363,7 +363,7 @@ namespace NHapi.Base.NUnit
         }
 
         [Test]
-        public void ModelNamespace_KnownVersions_MatchShippedModelTypes()
+        public void ModelNamespace_StandardVersions_MatchShippedModelTypes()
         {
             // Arrange
             var v26 = Hl7Version.Parse("2.6");
@@ -380,7 +380,7 @@ namespace NHapi.Base.NUnit
 
         #region Constants
         [Test]
-        public void Constants_MatchTheKnownVersions()
+        public void Constants_HoldTheStandardVersions()
         {
             // Arrange
             var constants = new[]
@@ -392,99 +392,10 @@ namespace NHapi.Base.NUnit
             // Assert
             Assert.Multiple(() =>
             {
-                Assert.That(constants.Select(v => v.Value), Is.EqualTo(ExpectedKnownVersions));
-                Assert.That(Hl7Version.KnownVersions, Is.EqualTo(constants));
-                Assert.That(Hl7Version.Latest, Is.SameAs(Hl7Version.V281));
+                Assert.That(constants.Select(v => v.Value), Is.EqualTo(ExpectedStandardVersions));
+                Assert.That(constants, Is.Ordered);
+                Assert.That(constants, Is.Unique);
             });
-        }
-        #endregion
-
-        #region KnownVersions
-        [Test]
-        public void KnownVersions_AreTheShippedVersionsInAscendingOrder()
-        {
-            // Act
-            var known = Hl7Version.KnownVersions;
-
-            // Assert
-            Assert.Multiple(() =>
-            {
-                Assert.That(known.Select(v => v.Value), Is.EqualTo(ExpectedKnownVersions));
-                Assert.That(known, Is.Ordered);
-                Assert.That(((ICollection<Hl7Version>)known).IsReadOnly, Is.True);
-                Assert.That(Hl7Version.Latest.Value, Is.EqualTo("2.8.1"));
-            });
-        }
-
-        [TestCase("2.1", true)]
-        [TestCase("2.5.1", true)]
-        [TestCase("2.8.1", true)]
-        [TestCase("2.05", true)]
-        [TestCase("2.9", false)]
-        [TestCase("2.2.CustomZ", false)]
-        [TestCase("2.0D", false)]
-        public void IsKnown_ReturnsWhetherVersionIsShipped(string input, bool expected)
-        {
-            // Act / Assert
-            Assert.That(Hl7Version.Parse(input).IsKnown, Is.EqualTo(expected));
-        }
-        #endregion
-
-        #region AsOf
-        [Test]
-        public void AsOf_ReturnsKnownVersionsFromTheGivenVersion()
-        {
-            // Act
-            var result = Hl7Version.AsOf(Hl7Version.Parse("2.7"));
-
-            // Assert
-            Assert.That(result.Select(v => v.Value), Is.EqualTo(new[] { "2.7", "2.7.1", "2.8", "2.8.1" }));
-        }
-
-        [Test]
-        public void AsOf_UnknownVersion_ReturnsKnownVersionsAboveIt()
-        {
-            // Act
-            var result = Hl7Version.AsOf(Hl7Version.Parse("2.7.0"));
-
-            // Assert
-            Assert.That(result.Select(v => v.Value), Is.EqualTo(new[] { "2.7.1", "2.8", "2.8.1" }));
-        }
-        #endregion
-
-        #region Before
-        [Test]
-        public void Before_ReturnsKnownVersionsLowerThanTheGivenVersion()
-        {
-            // Act
-            var result = Hl7Version.Before(Hl7Version.Parse("2.4"));
-
-            // Assert
-            Assert.That(result.Select(v => v.Value), Is.EqualTo(new[] { "2.1", "2.2", "2.3", "2.3.1" }));
-        }
-        #endregion
-
-        #region Except
-        [Test]
-        public void Except_ReturnsOtherKnownVersionsInOrder()
-        {
-            // Act
-            var result = Hl7Version.Except(Hl7Version.Parse("2.1"), Hl7Version.Parse("2.5"), Hl7Version.Parse("2.9"));
-
-            // Assert
-            Assert.That(
-                result.Select(v => v.Value),
-                Is.EqualTo(ExpectedKnownVersions.Where(v => v != "2.1" && v != "2.5")));
-        }
-
-        [Test]
-        public void Except_Null_ReturnsAllKnownVersions()
-        {
-            // Act
-            var result = Hl7Version.Except(null);
-
-            // Assert
-            Assert.That(result.Select(v => v.Value), Is.EqualTo(ExpectedKnownVersions));
         }
         #endregion
     }

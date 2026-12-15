@@ -8,7 +8,6 @@ namespace NHapi.Base
 {
     using System;
     using System.Collections.Generic;
-    using System.Collections.ObjectModel;
     using System.Globalization;
     using System.Linq;
 
@@ -20,8 +19,16 @@ namespace NHapi.Base
     /// Equivalent to Java HAPI's <c>ca.uhn.hl7v2.Version</c>, but deliberately not an enumeration.
     /// Any version string that follows the grammar below parses, including versions nHapi has no
     /// model for, such as "2.9.1" or "2.10", and custom versions such as "2.2.CustomZ" or "2.4-AU".
-    /// Adding a version to nHapi therefore never means editing this class. The static fields
-    /// <see cref="V21"/> to <see cref="V281"/> exist for parity with HAPI's enumeration values.
+    /// Adding a version to nHapi therefore never means editing this class.
+    /// </para>
+    /// <para>
+    /// It's a pure value. It never knows which versions exist or which model packages are
+    /// installed. Today that belongs to <c>PackageManager</c>, and in 4.0 it moves to a registry
+    /// generated at compile time. So, unlike HAPI, there's no list of versions here and no
+    /// <c>values()</c>, <c>latestVersion()</c>, <c>supportsVersion()</c>, <c>asOf()</c>,
+    /// <c>before()</c>, <c>except()</c> or availability checks. The static fields
+    /// <see cref="V21"/> to <see cref="V281"/> are a convenience for code ported from HAPI and
+    /// don't drive any list.
     /// </para>
     /// <para>
     /// A version string is one or more dot-separated non-negative integers, optionally followed by
@@ -89,14 +96,6 @@ namespace NHapi.Base
         /// <summary>HL7 version 2.8.1.</summary>
         public static readonly Hl7Version V281 = Parse("2.8.1");
 
-        /// <summary>
-        /// The standard versions nHapi ships model packages for, in ascending order. This is the
-        /// only hand-maintained list of versions in <c>NHapi.Base</c>, and it will be replaced by a
-        /// generated registry when versions become data.
-        /// </summary>
-        private static readonly ReadOnlyCollection<Hl7Version> KnownVersionsValue =
-            new ReadOnlyCollection<Hl7Version>(new[] { V21, V22, V23, V231, V24, V25, V251, V26, V27, V271, V28, V281 });
-
         private readonly int[] components;
 
         private Hl7Version(int[] components, string suffix)
@@ -105,23 +104,6 @@ namespace NHapi.Base
             Suffix = suffix;
             Value = string.Join(".", components.Select(c => c.ToString(CultureInfo.InvariantCulture)).ToArray()) + suffix;
         }
-
-        /// <summary>
-        /// Gets the standard HL7 versions that nHapi ships model packages for, in ascending order
-        /// (2.1 to 2.8.1).
-        /// </summary>
-        /// <remarks>
-        /// Equivalent to HAPI's <c>Version.values()</c>.
-        /// </remarks>
-        public static ReadOnlyCollection<Hl7Version> KnownVersions => KnownVersionsValue;
-
-        /// <summary>
-        /// Gets the latest of the <see cref="KnownVersions"/>.
-        /// </summary>
-        /// <remarks>
-        /// Equivalent to HAPI's <c>Version.latestVersion()</c>.
-        /// </remarks>
-        public static Hl7Version Latest => KnownVersionsValue[KnownVersionsValue.Count - 1];
 
         /// <summary>
         /// Gets the normalised version string, for example "2.5.1". Numeric components are written
@@ -193,14 +175,6 @@ namespace NHapi.Base
                 return packageVersion.IndexOf('-') >= 0 ? null : "NHapi.Model." + packageVersion;
             }
         }
-
-        /// <summary>
-        /// Gets a value indicating whether this is one of the <see cref="KnownVersions"/>.
-        /// </summary>
-        /// <remarks>
-        /// Equivalent to HAPI's <c>Version.supportsVersion(String)</c>.
-        /// </remarks>
-        public bool IsKnown => KnownVersionsValue.Contains(this);
 
         /// <summary>
         /// Returns whether two versions are equal. Two <see langword="null"/> values are equal.
@@ -275,7 +249,7 @@ namespace NHapi.Base
         /// <exception cref="FormatException">If <paramref name="version"/> isn't a valid version string.</exception>
         /// <remarks>
         /// Replaces HAPI's <c>Version.versionOf(String)</c>, which returns <see langword="null"/>
-        /// for anything but a known version. Use <see cref="IsKnown"/> to check that.
+        /// for anything but a version in its enumeration.
         /// </remarks>
         public static Hl7Version Parse(string version)
         {
@@ -351,48 +325,6 @@ namespace NHapi.Base
 
             result = new Hl7Version(values.ToArray(), suffix);
             return true;
-        }
-
-        /// <summary>
-        /// Returns the <see cref="KnownVersions"/> that are equal to or higher than
-        /// <paramref name="version"/>.
-        /// </summary>
-        /// <param name="version">The lowest version to include.</param>
-        /// <returns>The matching known versions, in ascending order.</returns>
-        /// <remarks>
-        /// Equivalent to HAPI's <c>Version.asOf(Version)</c>.
-        /// </remarks>
-        public static Hl7Version[] AsOf(Hl7Version version)
-        {
-            return KnownVersionsValue.Where(v => v >= version).ToArray();
-        }
-
-        /// <summary>
-        /// Returns the <see cref="KnownVersions"/> that are lower than <paramref name="version"/>.
-        /// </summary>
-        /// <param name="version">The version to stop before.</param>
-        /// <returns>The matching known versions, in ascending order.</returns>
-        /// <remarks>
-        /// Equivalent to HAPI's <c>Version.before(Version)</c>.
-        /// </remarks>
-        public static Hl7Version[] Before(Hl7Version version)
-        {
-            return KnownVersionsValue.Where(v => v < version).ToArray();
-        }
-
-        /// <summary>
-        /// Returns the <see cref="KnownVersions"/> other than those given.
-        /// </summary>
-        /// <param name="versions">The versions to leave out.</param>
-        /// <returns>The remaining known versions, in ascending order.</returns>
-        /// <remarks>
-        /// Equivalent to HAPI's <c>Version.except(Version...)</c>, which returns them in no
-        /// particular order.
-        /// </remarks>
-        public static Hl7Version[] Except(params Hl7Version[] versions)
-        {
-            var excluded = versions ?? new Hl7Version[0];
-            return KnownVersionsValue.Where(v => !excluded.Contains(v)).ToArray();
         }
 
         /// <summary>
