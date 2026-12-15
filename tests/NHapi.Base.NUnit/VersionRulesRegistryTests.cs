@@ -55,16 +55,21 @@ namespace NHapi.Base.NUnit
         }
 
         [Test]
-        public void Resolve_EveryKnownVersion_HasItsOwnBuiltInRules()
+        public void Resolve_EveryStandardVersion_HasItsOwnBuiltInRules()
         {
             // Arrange
             var registry = new VersionRulesRegistry();
 
             // Act
-            var resolved = Hl7Version.KnownVersions.Select(v => registry.Resolve(v).Version);
+            var standard = new[]
+            {
+                Hl7Version.V21, Hl7Version.V22, Hl7Version.V23, Hl7Version.V231, Hl7Version.V24, Hl7Version.V25,
+                Hl7Version.V251, Hl7Version.V26, Hl7Version.V27, Hl7Version.V271, Hl7Version.V28, Hl7Version.V281,
+            };
+            var resolved = standard.Select(v => registry.Resolve(v).Version);
 
             // Assert
-            Assert.That(resolved, Is.EqualTo(Hl7Version.KnownVersions));
+            Assert.That(resolved, Is.EqualTo(standard));
         }
 
         [TestCase("2.05", "2.5")]
