@@ -75,10 +75,11 @@ namespace NHapi.Base
 
         private void LoadBaseVersions()
         {
-            foreach (var version in Hl7Version.KnownVersions)
+            var versions = new string[] { "2.1", "2.2", "2.3", "2.3.1", "2.4", "2.5", "2.5.1", "2.6", "2.7", "2.7.1", "2.8", "2.8.1" };
+            foreach (var version in versions)
             {
-                var packageName = GetVersionPackageName(version.Value);
-                Packages.Add(new Hl7Package(packageName, version.Value));
+                var packageName = GetVersionPackageName(version);
+                Packages.Add(new Hl7Package(packageName, version));
             }
         }
 
