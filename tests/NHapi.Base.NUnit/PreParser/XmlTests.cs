@@ -118,5 +118,50 @@
             Assert.That(parsed, Is.True);
             Assert.That(actualResults, Does.Contain(expectedValue));
         }
+
+        [TestCase("PID-1", "1")]
+        [TestCase("PID-5-1", "Smith")]
+        [TestCase("PID-5-1-1", "Smith")]
+        [TestCase("PID-5-11", "G")]
+        [TestCase("PID-11", "1 Main St")]
+        [TestCase("PID-21", "Mother")]
+        public void TryParseMessage_ElementNumbersShareTrailingDigits_ReturnsExactMatch(string pathSpec, string expectedValue)
+        {
+            // Arrange
+            var pathSpecs = new List<DatumPath> { pathSpec.FromPathSpec() };
+
+            // Act
+            var parsed = Xml.TryParseMessage(MessageWithTwoDigitElements, pathSpecs, out var results);
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(parsed, Is.True);
+                Assert.That(results.Values, Is.EqualTo(new[] { expectedValue }));
+            });
+        }
+
+        [Test]
+        public void TryParseMessage_FieldIsMissing_DoesNotReturnFieldWithSameTrailingDigit()
+        {
+            // Arrange
+            var pathSpecs = new List<DatumPath> { "PID-2".FromPathSpec() };
+
+            // Act
+            Xml.TryParseMessage(MessageWithTwoDigitElements, pathSpecs, out var results);
+
+            // Assert
+            Assert.That(results.Values, Does.Not.Contain("County"));
+        }
+
+#pragma warning disable SA1201
+        private const string MessageWithTwoDigitElements =
+            "<?xml version=\"1.0\"?><ADT_A01 xmlns=\"urn:hl7-org:v2xml\">"
+            + "<MSH><MSH.1>|</MSH.1><MSH.2>^~\\&amp;</MSH.2><MSH.9><MSG.1>ADT</MSG.1><MSG.2>A01</MSG.2></MSH.9></MSH>"
+            + "<PID><PID.1>1</PID.1>"
+            + "<PID.5><XPN.1><FN.1>Smith</FN.1></XPN.1><XPN.2>John</XPN.2><XPN.11>G</XPN.11></PID.5>"
+            + "<PID.11><XAD.1><SAD.1>1 Main St</SAD.1></XAD.1></PID.11><PID.12>County</PID.12>"
+            + "<PID.21><CX.1>Mother</CX.1></PID.21></PID></ADT_A01>";
+#pragma warning restore SA1201
     }
 }
