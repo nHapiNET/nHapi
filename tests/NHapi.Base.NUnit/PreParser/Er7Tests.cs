@@ -85,5 +85,39 @@
                 Assert.That(actualResults, Does.Contain(expectedValue));
             });
         }
+
+        [Test]
+        public void TryParseMessage_NullMask_ReturnsValuesFromEverySegment()
+        {
+            // Arrange / Act
+            var parsed = Er7.TryParseMessage(MESSAGE, null, out var results);
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(parsed, Is.True);
+                Assert.That(results["MSH[0]-9[0]-1-1"], Is.EqualTo("ADT"));
+                Assert.That(results["PID[0]-5[0]-1-2"], Is.EqualTo("Booth"));
+                Assert.That(results["NTE[0]-3[2]-1-1"], Is.EqualTo("three"));
+                Assert.That(results["NTE[1]-3[0]-1-1"], Is.EqualTo("four"));
+            });
+        }
+
+        [Test]
+        public void TryParseMessage_SegmentOnlyMask_ReturnsValuesFromThatSegment()
+        {
+            // Arrange
+            var messageMask = new List<DatumPath> { new DatumPath().Add("NTE") };
+
+            // Act
+            var parsed = Er7.TryParseMessage(MESSAGE, messageMask, out var results);
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(parsed, Is.True);
+                Assert.That(results.Values, Is.EquivalentTo(new[] { "a", "one", "two", "three", "b", "four" }));
+            });
+        }
     }
 }
