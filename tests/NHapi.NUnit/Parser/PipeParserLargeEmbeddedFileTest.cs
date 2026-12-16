@@ -47,7 +47,7 @@ OBX|20|ED|PDF^Display format in PDF^AUSPDI||^TX^PDF^Base64^JVBERi0xLjcNJeLjz9MNC
         public void TestParseLargeEmbeddedFiles()
         {
             var parser = new PipeParser();
-            var oru = (ORU_R01)parser.Parse(LargeEmbeddedFileTest.Replace(Environment.NewLine, "\r"));
+            var oru = (ORU_R01)parser.Parse(LargeEmbeddedFileTest.Replace("\r\n", "\r").Replace("\n", "\r"));
 
             var expectedObservationCount = 20;
             var parsedObservations = oru.GetPATIENT_RESULT(0).GetORDER_OBSERVATION(0).OBSERVATIONRepetitionsUsed;

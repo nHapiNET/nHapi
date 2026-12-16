@@ -25,7 +25,7 @@ OBX|1|SI|||-1||||||F";
         [Test]
         public void TestStrictValidation_NegativeNumber()
         {
-            var message = MessageSINegativeNumber.Replace(Environment.NewLine, "\r");
+            var message = MessageSINegativeNumber.Replace("\r\n", "\r").Replace("\n", "\r");
 
             var parser = new PipeParser();
 
@@ -86,7 +86,7 @@ OBX|1|NM|||1.5||||||F";
         [TestCase(MessageNMDecimal, false)]
         public void TestStrictValidation_NMFields_ValidNumbers(string testMessage, bool shouldThrow)
         {
-            testMessage = testMessage.Replace(Environment.NewLine, "\r");
+            testMessage = testMessage.Replace("\r\n", "\r").Replace("\n", "\r");
 
             var parser = new PipeParser();
 
