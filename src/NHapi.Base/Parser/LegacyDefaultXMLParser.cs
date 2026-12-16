@@ -27,7 +27,7 @@
     /// changed to correspond with the official group names, once these are all assigned.
     /// </remarks>
     /// <author>Bryan Tripp.</author>
-    [Obsolete("Use DefaultXMLParser instead.")]
+    [Obsolete("Use DefaultXMLParser instead. LegacyDefaultXMLParser will be removed in nHapi 4.0.0.")]
     public class LegacyDefaultXMLParser : LegacyXMLParser
     {
         private static readonly IHapiLog Log = HapiLogFactory.GetHapiLog(typeof(LegacyDefaultXMLParser));

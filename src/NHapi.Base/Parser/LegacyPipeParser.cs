@@ -45,7 +45,7 @@ namespace NHapi.Base.Parser
     /// Any legacy code which still depends on previous behaviour can use this
     /// implementation.
     /// </summary>
-    [Obsolete("Use PipeParser instead.")]
+    [Obsolete("Use PipeParser instead. LegacyPipeParser will be removed in nHapi 4.0.0.")]
     public class LegacyPipeParser : ParserBase
     {
         private const string SegDelim = "\r"; // see section 2.8 of spec
