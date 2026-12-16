@@ -35,4 +35,5 @@ public class SNM: AbstractPrimitive
                 ///</summary>
 		        public SNM(IMessage message, string description) : base(message,description)
     	        {}
-                }}
+                }
+}
