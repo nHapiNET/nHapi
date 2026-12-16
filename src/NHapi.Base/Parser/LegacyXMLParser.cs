@@ -42,7 +42,7 @@ namespace NHapi.Base.Parser
     /// </code> as appropriate.  XMLParser uses the Xerces parser, which must be installed in your class path.
     /// </summary>
     /// <author>Bryan Tripp, Shawn Bellina.</author>
-    [Obsolete("Use XMLParser instead.")]
+    [Obsolete("Use XMLParser instead. LegacyXMLParser will be removed in nHapi 4.0.0.")]
     public abstract class LegacyXMLParser : ParserBase
     {
         private static readonly IHapiLog Log = HapiLogFactory.GetHapiLog(typeof(LegacyXMLParser));
