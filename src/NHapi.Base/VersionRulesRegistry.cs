@@ -93,7 +93,7 @@ namespace NHapi.Base
         /// truncation character), and <see cref="VersionRules.IsFallback"/> is
         /// <see langword="true"/>.
         /// </summary>
-        public VersionRules Fallback => VersionRules.FallbackRules;
+        public static VersionRules Fallback => VersionRules.FallbackRules;
 
         /// <summary>
         /// Returns the rules for a version string, such as "2.5.1".
@@ -231,25 +231,6 @@ namespace NHapi.Base
         }
 
         /// <summary>
-        /// Returns whether <paramref name="candidate"/> has the same numeric components as
-        /// <paramref name="version"/> and a suffix that <paramref name="version"/>'s suffix
-        /// extends, ending at a separator.
-        /// </summary>
-        private static bool IsSuffixPrefixOf(Hl7Version candidate, Hl7Version version)
-        {
-            if (!candidate.HasSuffix
-                || candidate.CompareNumericParts(version) != 0
-                || candidate.Suffix.Length >= version.Suffix.Length
-                || !version.Suffix.StartsWith(candidate.Suffix, StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            var next = version.Suffix[candidate.Suffix.Length];
-            return next == '-' || next == '_' || next == '.';
-        }
-
-        /// <summary>
         /// Returns nHapi's built-in rules. They're the defaults until each version's model
         /// package supplies its own, and they're written as data, one row per version, as a
         /// version definition file would hold them.
@@ -345,7 +326,8 @@ namespace NHapi.Base
 
                 if (version.HasSuffix)
                 {
-                    foreach (var candidate in suffixedLongestFirst)
+                    // Plain loops rather than LINQ, because this runs on every parse and encode.
+                    foreach (var candidate in suffixedLongestFirst) // NOSONAR
                     {
                         if (IsSuffixPrefixOf(candidate, version))
                         {
@@ -355,7 +337,7 @@ namespace NHapi.Base
                 }
 
                 var numericPart = version.WithoutSuffix();
-                foreach (var candidate in unsuffixedDescending)
+                foreach (var candidate in unsuffixedDescending) // NOSONAR
                 {
                     if (candidate <= numericPart)
                     {
@@ -364,6 +346,25 @@ namespace NHapi.Base
                 }
 
                 return null;
+            }
+
+            /// <summary>
+            /// Returns whether <paramref name="candidate"/> has the same numeric components as
+            /// <paramref name="version"/> and a suffix that <paramref name="version"/>'s suffix
+            /// extends, ending at a separator.
+            /// </summary>
+            private static bool IsSuffixPrefixOf(Hl7Version candidate, Hl7Version version)
+            {
+                if (!candidate.HasSuffix
+                    || candidate.CompareNumericParts(version) != 0
+                    || candidate.Suffix.Length >= version.Suffix.Length
+                    || !version.Suffix.StartsWith(candidate.Suffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                var next = version.Suffix[candidate.Suffix.Length];
+                return next == '-' || next == '_' || next == '.';
             }
         }
     }
