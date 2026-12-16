@@ -205,9 +205,8 @@ namespace NHapi.Base.PreParser
                 segmentId2NextRepetitionIndex[segmentId] = currentSegmentRepetitionIndex + 1;
 
                 var segmentIdAsDatumPath = new DatumPath().Add(segmentId);
-                var parseThisSegment = messageMask.Any(m => segmentIdAsDatumPath.StartsWith(m));
-
-                parseThisSegment = messageMask.Any(m => m.StartsWith(segmentIdAsDatumPath) && !parseThisSegment);
+                var parseThisSegment = messageMask.Any(m => segmentIdAsDatumPath.StartsWith(m))
+                    || messageMask.Any(m => m.StartsWith(segmentIdAsDatumPath));
 
                 if (parseThisSegment && (segment[3] == encodingCharacters.FieldSeparator))
                 {
