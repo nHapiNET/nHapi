@@ -22,7 +22,7 @@ PV1||O|^^|U|||07632^MORTELO^POL^^^DR.|^^^^^|||||N||||||0200001198
 PV2|||^^AZIS||N|||200601060800
 IN1|0001|2|314000|||||||||19800101|||1|BARDOUN^LEA SACHA|1|19981201|AVENUE FRANC GOLD 8^^LUXEMBOURGH^^6780^150|||||||||||||||||
 ZIN|0164652011399|0164652011399|101|101|45789^Broken bone"
-            .Replace(Environment.NewLine, "\r");
+            .Replace("\r\n", "\r").Replace("\n", "\r");
 
             /*  **********************************************************
              * Requirements:
