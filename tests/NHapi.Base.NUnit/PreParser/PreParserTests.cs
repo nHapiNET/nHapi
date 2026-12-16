@@ -66,5 +66,35 @@ namespace NHapi.Base.NUnit.PreParser
             // Assert
             Assert.That(results, Does.Contain(expectedValue));
         }
+
+        [Test]
+        public void GetFields_Er7PathIsMissing_ReturnsNullForThatPath()
+        {
+            // Arrange / Act
+            var results = PreParser.GetFields(ER7MESSAGE, "MSH-18(0)");
+
+            // Assert
+            Assert.That(results, Is.EqualTo(new string[] { null }));
+        }
+
+        [Test]
+        public void GetFields_Er7PathsRequestedOutOfMessageOrder_ReturnsValuesInRequestOrder()
+        {
+            // Arrange / Act
+            var results = PreParser.GetFields(ER7MESSAGE, "NTE(1)-1", "MSH-18", "MSH-9-2", "NTE(0)-1");
+
+            // Assert
+            Assert.That(results, Is.EqualTo(new[] { "b", null, "A01", "a" }));
+        }
+
+        [Test]
+        public void GetFields_XmlPathsRequestedOutOfMessageOrder_ReturnsValuesInRequestOrder()
+        {
+            // Arrange / Act
+            var results = PreParser.GetFields(XMLMESSAGE, "NTE(1)-1", "MSH-9-2", "NTE(0)-1");
+
+            // Assert
+            Assert.That(results, Is.EqualTo(new[] { "b", "A01", "a" }));
+        }
     }
 }
