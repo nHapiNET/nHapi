@@ -128,7 +128,7 @@ namespace NHapi.Base.NUnit
             // Assert
             Assert.Multiple(() =>
             {
-                Assert.That(rules, Is.SameAs(registry.Fallback));
+                Assert.That(rules, Is.SameAs(VersionRulesRegistry.Fallback));
                 Assert.That(rules.IsFallback, Is.True);
             });
         }
@@ -143,7 +143,7 @@ namespace NHapi.Base.NUnit
             var rules = registry.Resolve((Hl7Version)null);
 
             // Assert
-            Assert.That(rules, Is.SameAs(registry.Fallback));
+            Assert.That(rules, Is.SameAs(VersionRulesRegistry.Fallback));
         }
 
         [TestCase("2.4-XL.Site1", "2.4-XL")]
@@ -188,7 +188,7 @@ namespace NHapi.Base.NUnit
         public void Fallback_HoldsTheMostConservativeValues()
         {
             // Act
-            var rules = new VersionRulesRegistry().Fallback;
+            var rules = VersionRulesRegistry.Fallback;
 
             // Assert
             Assert.Multiple(() =>
@@ -206,7 +206,7 @@ namespace NHapi.Base.NUnit
         public void Fallback_CopiesMadeWithWithMethods_AreNotTheFallback()
         {
             // Arrange
-            var fallback = new VersionRulesRegistry().Fallback;
+            var fallback = VersionRulesRegistry.Fallback;
 
             // Act
             var copy = fallback.WithDefaultTruncationCharacter('#');
@@ -318,7 +318,7 @@ namespace NHapi.Base.NUnit
 
             // Act / Assert
             Assert.That(
-                () => registry.Register(registry.Fallback),
+                () => registry.Register(VersionRulesRegistry.Fallback),
                 Throws.ArgumentException.With.Message.Contains("fallback rules can't be registered"));
         }
 
@@ -420,7 +420,7 @@ namespace NHapi.Base.NUnit
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            var rules = registry.Fallback.WithHonoursDeclaredTruncationCharacter(true);
+            var rules = VersionRulesRegistry.Fallback.WithHonoursDeclaredTruncationCharacter(true);
 
             // Act / Assert
             Assert.That(
@@ -599,7 +599,7 @@ namespace NHapi.Base.NUnit
         public void VersionRules_WithVersionOnFallback_IsNoLongerTheFallback()
         {
             // Act
-            var rules = new VersionRulesRegistry().Fallback.WithVersion(Hl7Version.Parse("2.9"));
+            var rules = VersionRulesRegistry.Fallback.WithVersion(Hl7Version.Parse("2.9"));
 
             // Assert
             Assert.Multiple(() =>
