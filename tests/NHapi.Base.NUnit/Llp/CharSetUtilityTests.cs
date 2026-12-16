@@ -56,6 +56,36 @@
             Assert.That(result, Is.EqualTo(Encoding.UTF8));
         }
 
+        [Test]
+        public void CheckCharset_MessageIsUtf16BigEndianBytesWithBom_ReturnsEncodingFromMsh18()
+        {
+            // Arrange
+            var messageBytes = GetBom("utf-16BE")
+                .Concat(Encoding.BigEndianUnicode.GetBytes(
+                    "MSH|^~\\&|XPress Arrival||||200610120839||ORU^R01|EBzH1711114101206|P|2.3|||AL|||8859/1\r"
+                    + "PID|1||1711114||Appt^Test||19720501||||||||||||001020006\r"))
+                .ToArray();
+
+            // Act
+            var result = CharSetUtility.CheckCharset(messageBytes);
+
+            // Assert
+            Assert.That(result.BodyName, Is.EqualTo("iso-8859-1"));
+        }
+
+        [Test]
+        public void WithoutBom_MessageHasUtf16BigEndianBom_RemovesTwoByteBom()
+        {
+            // Arrange
+            var messageBytes = new byte[] { 0xFE, 0xFF, 0x00, 0x4D };
+
+            // Act
+            var result = CharSetUtility.WithoutBom(messageBytes);
+
+            // Assert
+            Assert.That(result, Is.EqualTo(new byte[] { 0x00, 0x4D }));
+        }
+
         [TestCase("ISO IR6")]
         [TestCase("ISO IR14")]
         [TestCase("ISO IR87")]
@@ -165,7 +195,7 @@
         {
             "utf-8" => new byte[] { 0xEF, 0xBB, 0xBF },
             "utf-16" => new byte[] { 0xFF, 0xFE }, // UTF-16LE
-            "utf-16BE" => new byte[] { 0xFE, 0xFF, 0xBF }, // UTF-16BE
+            "utf-16BE" => new byte[] { 0xFE, 0xFF }, // UTF-16BE
             "utf-32" => new byte[] { 0xFF, 0xFE, 0x00, 0x00 }, // UTF-32LE
             "utf-32BE" => new byte[] { 0x00, 0x00, 0xFE, 0xFF }, // UTF-32BE
             _ => Array.Empty<byte>()

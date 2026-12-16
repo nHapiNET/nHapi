@@ -141,7 +141,7 @@ namespace NHapi.Base.Llp
                 new Bom(new byte[] { 0xFF, 0xFE, 0x00, 0x00 }, Encoding.UTF32),                 // UTF-32LE
                 new Bom(new byte[] { 0x00, 0x00, 0xFE, 0xFF }, new UTF32Encoding(true, true)),  // UTF-32BE
                 new Bom(new byte[] { 0xEF, 0xBB, 0xBF }, Encoding.UTF8),                        // Unicode (UTF-8)
-                new Bom(new byte[] { 0xFE, 0xFF, 0xBF }, Encoding.BigEndianUnicode),            // UTF-16BE
+                new Bom(new byte[] { 0xFE, 0xFF }, Encoding.BigEndianUnicode),                  // UTF-16BE
                 new Bom(new byte[] { 0xFF, 0xFE }, Encoding.Unicode),                           // UTF-16LE
             };
 
