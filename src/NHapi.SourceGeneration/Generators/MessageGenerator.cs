@@ -139,8 +139,8 @@ namespace NHapi.SourceGeneration.Generators
                 }
 
                 // add implementation of model.control interface, if any
-                stringBuilder.Append("}\r\n"); // End class
-                stringBuilder.Append("}\r\n"); // End namespace
+                stringBuilder.Append("}\n"); // End class
+                stringBuilder.Append("}\n"); // End namespace
 
                 FileAbstraction.WriteAllBytes(targetFile, Encoding.UTF8.GetBytes(stringBuilder.ToString()));
             }
@@ -159,36 +159,36 @@ namespace NHapi.SourceGeneration.Generators
         public static string MakePreamble(IStructureDef[] contents, string message, string chapter, string version)
         {
             var preamble = new StringBuilder();
-            preamble.Append("using System;\r\n");
-            preamble.Append("using System.Collections.Generic;\r\n");
-            preamble.Append("using NHapi.Base.Log;\r\n");
+            preamble.Append("using System;\n");
+            preamble.Append("using System.Collections.Generic;\n");
+            preamble.Append("using NHapi.Base.Log;\n");
             preamble.Append("using ");
             preamble.Append((string)PackageManager.GetVersionPackageName(version));
-            preamble.Append("Group;\r\n");
+            preamble.Append("Group;\n");
             preamble.Append("using ");
             preamble.Append((string)PackageManager.GetVersionPackageName(version));
-            preamble.Append("Segment;\r\n");
+            preamble.Append("Segment;\n");
             preamble.Append("using ");
             preamble.Append((string)PackageManager.GetVersionPackageName(version));
-            preamble.Append("Datatype;\r\n");
-            preamble.Append("using NHapi.Base;\r\n");
-            preamble.Append("using NHapi.Base.Parser;\r\n");
-            preamble.Append("using NHapi.Base.Model;\r\n\r\n");
+            preamble.Append("Datatype;\n");
+            preamble.Append("using NHapi.Base;\n");
+            preamble.Append("using NHapi.Base.Parser;\n");
+            preamble.Append("using NHapi.Base.Model;\n\n");
 
             preamble.Append("namespace ");
             preamble.Append((string)PackageManager.GetVersionPackageName(version));
-            preamble.Append("Message\r\n\r\n");
-            preamble.Append("{\r\n");
-            preamble.Append("///<summary>\r\n");
+            preamble.Append("Message\n\n");
+            preamble.Append("{\n");
+            preamble.Append("///<summary>\n");
             preamble.Append("/// Represents a ");
             preamble.Append(message);
             preamble.Append(" message structure (see chapter ");
             preamble.Append(chapter);
-            preamble.Append("). This structure contains the \r\n");
-            preamble.Append("/// following elements:\r\n");
+            preamble.Append("). This structure contains the \n");
+            preamble.Append("/// following elements:\n");
             preamble.Append(GroupGenerator.MakeElementsDoc(contents));
-            preamble.Append("///</summary>\r\n");
-            preamble.Append("[Serializable]\r\n");
+            preamble.Append("///</summary>\n");
+            preamble.Append("[Serializable]\n");
             preamble.Append("public class ");
             preamble.Append(message);
             preamble.Append(" : AbstractMessage ");
@@ -200,7 +200,7 @@ namespace NHapi.SourceGeneration.Generators
             preamble.append(correspondingControlInterface.getName());
             }*/
 
-            preamble.Append(" {\r\n\r\n");
+            preamble.Append(" {\n\n");
 
             return preamble.ToString();
         }
@@ -212,33 +212,33 @@ namespace NHapi.SourceGeneration.Generators
 
             var source = new StringBuilder();
 
-            source.Append("\t///<summary> \r\n");
+            source.Append("\t///<summary> \n");
             source.Append("\t/// Creates a new ");
             source.Append(messageName);
-            source.Append(" Group with custom IModelClassFactory.\r\n");
-            source.Append("\t///</summary>\r\n");
+            source.Append(" Group with custom IModelClassFactory.\n");
+            source.Append("\t///</summary>\n");
             source.Append("\tpublic ");
             source.Append(messageName);
-            source.Append("(IModelClassFactory factory) : base(factory){\r\n");
-            source.Append("\t   init(factory);\r\n");
-            source.Append("\t}\r\n\r\n");
-            source.Append("\t///<summary>\r\n");
+            source.Append("(IModelClassFactory factory) : base(factory){\n");
+            source.Append("\t   init(factory);\n");
+            source.Append("\t}\n\n");
+            source.Append("\t///<summary>\n");
             source.Append("\t/// Creates a new ");
             source.Append(messageName);
-            source.Append(" Group with DefaultModelClassFactory. \r\n");
-            source.Append("\t///</summary> \r\n");
+            source.Append(" Group with DefaultModelClassFactory. \n");
+            source.Append("\t///</summary> \n");
             source.Append("\tpublic ");
             source.Append(messageName);
-            source.Append("() : base(new DefaultModelClassFactory()) { \r\n");
-            source.Append("\t   init(new DefaultModelClassFactory());\r\n");
-            source.Append("\t}\r\n\r\n");
-            source.Append("\t///<summary>\r\n");
+            source.Append("() : base(new DefaultModelClassFactory()) { \n");
+            source.Append("\t   init(new DefaultModelClassFactory());\n");
+            source.Append("\t}\n\n");
+            source.Append("\t///<summary>\n");
             source.Append("\t/// initialize method for ");
             source.Append(messageName);
-            source.Append(".  This does the segment setup for the message. \r\n");
-            source.Append("\t///</summary> \r\n");
-            source.Append("\tprivate void init(IModelClassFactory factory) {\r\n");
-            source.Append("\t   try {\r\n");
+            source.Append(".  This does the segment setup for the message. \n");
+            source.Append("\t///</summary> \n");
+            source.Append("\tprivate void init(IModelClassFactory factory) {\n");
+            source.Append("\t   try {\n");
             var numStructs = structs.Length;
             for (var i = 0; i < numStructs; i++)
             {
@@ -264,22 +264,22 @@ namespace NHapi.SourceGeneration.Generators
                 source.Append(", ");
                 source.Append(def.Repeating.ToString().ToLower());
                 source.Append(GroupGenerator.GetChoiceArgument(def));
-                source.Append(");\r\n");
+                source.Append(");\n");
             }
 
-            source.Append("\t   } catch(HL7Exception e) {\r\n");
+            source.Append("\t   } catch(HL7Exception e) {\n");
             source.Append("\t      HapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected error creating ");
             source.Append(messageName);
-            source.Append(" - this is probably a bug in the source code generator.\", e);\r\n");
-            source.Append("\t   }\r\n");
-            source.Append("\t}\r\n\r\n");
-            source.Append(Environment.NewLine);
-            source.Append("\tpublic override string Version\r\n");
-            source.Append("\t\t{\r\n");
-            source.Append("\t\t\tget{\r\n");
-            source.Append("\t\t\treturn Constants.VERSION;\r\n");
-            source.Append("\t\t\t}\r\n");
-            source.Append("\t\t}\r\n");
+            source.Append(" - this is probably a bug in the source code generator.\", e);\n");
+            source.Append("\t   }\n");
+            source.Append("\t}\n\n");
+            source.Append("\n");
+            source.Append("\tpublic override string Version\n");
+            source.Append("\t\t{\n");
+            source.Append("\t\t\tget{\n");
+            source.Append("\t\t\treturn Constants.VERSION;\n");
+            source.Append("\t\t\t}\n");
+            source.Append("\t\t}\n");
             return source.ToString();
         }
 

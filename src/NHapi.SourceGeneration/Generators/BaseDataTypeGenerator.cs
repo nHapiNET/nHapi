@@ -52,7 +52,7 @@ namespace NHapi.SourceGeneration.Generators
             sb.Append("{\n");
             sb.Append("/// <summary>Return the version\n");
             sb.Append("/// <returns>" + version + "</returns>\n");
-            sb.Append("///</summary>\r\n");
+            sb.Append("///</summary>\n");
             sb.Append(@"
             virtual public System.String Version
             {
@@ -109,8 +109,8 @@ namespace NHapi.SourceGeneration.Generators
                 ");
             }
 
-            sb.Append("}\r");
-            sb.Append("}\r");
+            sb.Append("}\n");
+            sb.Append("}\n");
             return sb.ToString();
         }
     }

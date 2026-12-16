@@ -34,10 +34,10 @@ namespace NHapi.SourceGeneration.Generators
 
             var stringBuilder = new StringBuilder();
 
-            stringBuilder.AppendLine($"#event -> structure map for {version}");
+            stringBuilder.Append($"#event -> structure map for {version}\n");
             if (version == "2.1" || version == "2.2")
             {
-                stringBuilder.AppendLine("#note: no mappings are defined for 2.1 and 2.2");
+                stringBuilder.Append("#note: no mappings are defined for 2.1 and 2.2\n");
             }
             else
             {
@@ -46,7 +46,7 @@ namespace NHapi.SourceGeneration.Generators
                     var messageType = $"{rs["message_typ_snd"]}_{rs["event_code"]}";
                     var structure = (string)rs["message_structure_snd"];
 
-                    stringBuilder.AppendLine($"{messageType} {structure}");
+                    stringBuilder.Append($"{messageType} {structure}\n");
                 }
             }
 

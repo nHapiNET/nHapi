@@ -11,9 +11,12 @@
 *.cmd text eol=crlf
 *.sln text eol=crlf
 
-# HL7 test data and Verify snapshots are checked out with CRLF.
+# HL7 test data is checked out with CRLF.
 *.txt text eol=crlf
 *.hl7 text eol=crlf
+
+# Verify snapshots use LF, as Verify writes and compares them.
+*.verified.txt text eol=lf working-tree-encoding=UTF-8
 
 # Binary files must never be converted.
 *.dll binary
