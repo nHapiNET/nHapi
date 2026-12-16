@@ -88,22 +88,28 @@ ZIN|0164652011399|0164652011399|101|101|45789^Broken bone"
         }
 
         /// <summary>
-        /// Documents master's behaviour, not the intended one: a message whose model reports a
-        /// custom version string can't be encoded, because <c>PipeParser</c> reads the version with
-        /// <see cref="System.Version"/>. #949 moves that check onto <see cref="VersionRulesRegistry"/>,
-        /// which resolves "2.2.CustomZ" to the 2.2 rules, and should then change this test to expect
-        /// a successful encode.
+        /// A message whose model reports a custom version string encodes, because the encoding
+        /// characters follow the rules <see cref="VersionRulesRegistry"/> resolves for "2.2.CustomZ",
+        /// which are the 2.2 rules, rather than reading the version with <see cref="System.Version"/>.
         /// </summary>
         [Test]
-        public void EncodeADT_A08_ModelReportsCustomVersion_ThrowsOnMaster()
+        public void EncodeADT_A08_ModelReportsCustomVersion_RoundTrips()
         {
             // Arrange
             var parser = new PipeParser();
             var custom = new CustomVersionADT_A08();
-            parser.Parse(custom, GetCustomVersionMessage());
+            var message = GetCustomVersionMessage();
+            parser.Parse(custom, message);
 
-            // Act / Assert
-            Assert.That(() => parser.Encode(custom), Throws.TypeOf<FormatException>());
+            // Act
+            var encoded = parser.Encode(custom);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(custom.Version, Is.EqualTo(Constants.VERSION));
+                Assert.That(encoded, Is.EqualTo(message + "\r"));
+            });
         }
 
 #pragma warning disable SA1204

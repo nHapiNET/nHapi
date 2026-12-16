@@ -332,107 +332,103 @@
             Assert.That(dollar, Is.Not.EqualTo(hash));
         }
 
-        [TestCase(null, false)]
-        [TestCase("^~\\&", false)]
-        [TestCase("^~\\&|", false)]
-        [TestCase("^~\\&#", true)]
-        [TestCase("^~\\&$", true)]
-        public void Constructor_HasTruncationCharacter_ReturnsExpectedResult(string encodingCharacters, bool expected)
+        [TestCase(null, false, false)]
+        [TestCase("", false, false)]
+        [TestCase("not a version", false, false)]
+        [TestCase("2.3", false, false)]
+        [TestCase("2.5.1", false, false)]
+        [TestCase("2.6", false, false)]
+        [TestCase("2.7", true, false)]
+        [TestCase("2.7.1", true, false)]
+        [TestCase("2.8", true, true)]
+        [TestCase("2.8.1", true, true)]
+        [TestCase("2.9", true, true)]
+        public void Create_FollowsRulesResolvedForVersion(
+            string version, bool expectDeclaredHonoured, bool expectAlwaysInUse)
         {
             // Arrange / Act
-            var sut = new EncodingCharacters('|', encodingCharacters);
-
-            // Assert
-            Assert.That(sut.HasTruncationCharacter, Is.EqualTo(expected));
-        }
-
-        [Test]
-        public void Constructor_WithTruncationCharacterArgument_HasTruncationCharacter()
-        {
-            // Arrange / Act
-            var withTruncationCharacter = new EncodingCharacters('|', '^', '~', '\\', '&', '$');
-            var withoutTruncationCharacter = new EncodingCharacters('|', '^', '~', '\\', '&');
+            var declared = EncodingCharacters.Create('|', "^~\\&$", version);
+            var undeclared = EncodingCharacters.Create('|', "^~\\&", version);
 
             Assert.Multiple(() =>
             {
                 // Assert
-                Assert.That(withTruncationCharacter.HasTruncationCharacter, Is.True);
-                Assert.That(withoutTruncationCharacter.HasTruncationCharacter, Is.False);
+                Assert.That(declared.HasTruncationCharacter, Is.EqualTo(expectDeclaredHonoured));
+                Assert.That(declared.TruncationCharacter, Is.EqualTo(expectDeclaredHonoured ? '$' : '#'));
+                Assert.That(undeclared.HasTruncationCharacter, Is.EqualTo(expectAlwaysInUse));
             });
         }
 
-        [TestCase("^~\\&")]
-        [TestCase("^~\\&$")]
-        public void Clone_CopiesHasTruncationCharacter(string encodingCharacters)
+        // A custom version follows the rules of its numeric part, and an unknown later version follows the
+        // highest known version below it, so neither throws or loses the truncation character.
+        [TestCase("2.5-XL", "2.5", "^~\\&$", '#', false)]
+        [TestCase("2.5-XL", "2.5", "^~\\&", '#', false)]
+        [TestCase("2.7-XL", "2.7", "^~\\&$", '$', true)]
+        [TestCase("2.7-XL", "2.7", "^~\\&", '#', false)]
+        [TestCase("2.8-XL", "2.8", "^~\\&", '#', true)]
+        [TestCase("2.9.1", "2.8.1", "^~\\&", '#', true)]
+        [TestCase("2.9.1", "2.8.1", "^~\\&$", '$', true)]
+        public void Create_CustomOrUnknownVersion_FollowsNearestLowerRules(
+            string version,
+            string nearestLowerVersion,
+            string encodingCharacters,
+            char expectedTruncationCharacter,
+            bool expectedHasTruncationCharacter)
         {
             // Arrange
-            var sut = new EncodingCharacters('|', encodingCharacters) { HasTruncationCharacter = true };
+            var expected = EncodingCharacters.Create('|', encodingCharacters, nearestLowerVersion);
 
             // Act
-            var clone = (EncodingCharacters)sut.Clone();
-            var copy = new EncodingCharacters(sut);
+            var sut = EncodingCharacters.Create('|', encodingCharacters, version);
+            var unescaped = Escape.UnescapeText("abcde\\P\\", sut);
 
             Assert.Multiple(() =>
             {
                 // Assert
-                Assert.That(clone.HasTruncationCharacter, Is.True);
-                Assert.That(copy.HasTruncationCharacter, Is.True);
-                Assert.That(clone, Is.EqualTo(sut));
-                Assert.That(clone.GetHashCode(), Is.EqualTo(sut.GetHashCode()));
+                Assert.That(VersionRulesRegistry.Shared.Resolve(version).Version.Value, Is.EqualTo(nearestLowerVersion));
+                Assert.That(sut.TruncationCharacter, Is.EqualTo(expectedTruncationCharacter));
+                Assert.That(sut.HasTruncationCharacter, Is.EqualTo(expectedHasTruncationCharacter));
+                Assert.That(sut.TruncationCharacter, Is.EqualTo(expected.TruncationCharacter));
+                Assert.That(sut.HasTruncationCharacter, Is.EqualTo(expected.HasTruncationCharacter));
+                Assert.That(
+                    unescaped,
+                    Is.EqualTo(expectedHasTruncationCharacter ? $"abcde{expectedTruncationCharacter}" : "abcde\\P\\"));
             });
         }
 
         [Test]
-        public void Equals_DifferentHasTruncationCharacter_AreEqual()
+        public void Create_RulesWithAnotherDefaultTruncationCharacter_UsesThatDefault()
         {
             // Arrange
-            var without = new EncodingCharacters('|', "^~\\&");
-            var with = new EncodingCharacters('|', "^~\\&") { HasTruncationCharacter = true };
+            var rules = new VersionRules(Hl7Version.Parse("2.8-XL"))
+                .WithHonoursDeclaredTruncationCharacter(true)
+                .WithTruncationCharacterAlwaysInUse(true)
+                .WithDefaultTruncationCharacter('$');
+
+            // Act
+            var sut = EncodingCharacters.Create('|', "^~\\&", rules);
 
             Assert.Multiple(() =>
             {
-                // Act / Assert
-                Assert.That(with, Is.EqualTo(without));
-                Assert.That(with.GetHashCode(), Is.EqualTo(without.GetHashCode()));
+                // Assert
+                Assert.That(sut.TruncationCharacter, Is.EqualTo('$'));
+                Assert.That(sut.HasTruncationCharacter, Is.True);
+                Assert.That(Escape.UnescapeText("abcde\\P\\", sut), Is.EqualTo("abcde$"));
             });
         }
 
-        [TestCase(null, false)]
-        [TestCase("", false)]
-        [TestCase("not a version", false)]
-        [TestCase("2.3", false)]
-        [TestCase("2.5.1", false)]
-        [TestCase("2.6", false)]
-        [TestCase("2.7", true)]
-        [TestCase("2.7.1", true)]
-        [TestCase("2.8", true)]
-        [TestCase("2.8.1", true)]
-        [TestCase("2.9", true)]
-        public void IsTruncationCharacterSupported_ReturnsExpectedResult(string version, bool expected)
+        [Test]
+        public void Create_FallbackRules_IgnoresDeclaredTruncationCharacter()
         {
             // Arrange / Act
-            var actual = EncodingCharacters.IsTruncationCharacterSupported(version);
+            var sut = EncodingCharacters.Create('|', "^~\\&$", VersionRulesRegistry.Fallback);
 
-            // Assert
-            Assert.That(actual, Is.EqualTo(expected));
-        }
-
-        [TestCase(null, false)]
-        [TestCase("", false)]
-        [TestCase("not a version", false)]
-        [TestCase("2.5.1", false)]
-        [TestCase("2.7", false)]
-        [TestCase("2.7.1", false)]
-        [TestCase("2.8", true)]
-        [TestCase("2.8.1", true)]
-        [TestCase("2.9", true)]
-        public void IsTruncationCharacterAlwaysInUse_ReturnsExpectedResult(string version, bool expected)
-        {
-            // Arrange / Act
-            var actual = EncodingCharacters.IsTruncationCharacterAlwaysInUse(version);
-
-            // Assert
-            Assert.That(actual, Is.EqualTo(expected));
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(sut.ToString(), Is.EqualTo("^~\\&"));
+                Assert.That(sut.HasTruncationCharacter, Is.False);
+            });
         }
 
         [TestCase(null, "^~\\&$", '#', false)]
