@@ -739,6 +739,37 @@
             Assert.That(pid.GetPatientIdentifierList(0).IDNumber.Value, Is.EqualTo(expectedValue));
         }
 
+        // A model reporting a custom version such as "2.5-XL" follows the 2.5 rules, and one reporting an unknown
+        // later version such as "2.9.1" follows the 2.8.1 rules. Neither stops the message being encoded.
+        [TestCase("2.5-XL", "^~\\&", "abcde\\P\\", "abcde\\E\\P\\E\\")]
+        [TestCase("2.5-XL", "^~\\&$", "abcde\\P\\", "abcde\\E\\P\\E\\")]
+        [TestCase("2.9.1", "^~\\&", "abcde#", "abcde#")]
+        [TestCase("2.9.1", "^~\\&$", "abcde$", "abcde$")]
+        public void WhenModelReportsCustomOrUnknownVersion_TruncationFollowsNearestLowerRulesAndEncodes(
+            string modelVersion, string msh2, string expectedValue, string expectedEncodedValue)
+        {
+            // Arrange
+            var isCustom = modelVersion == "2.5-XL";
+            var message = BuildMessage(msh2, isCustom ? "2.5" : "2.8.1", "abcde\\P\\");
+            var model = isCustom ? (IMessage)new Version25XlAdtA01() : new Version291AdtA01();
+            var parser = new PipeParser();
+
+            // Act
+            parser.Parse(model, message);
+            var parsedValue = new Terser(model).Get("/.PID-3-1");
+            var encoded = parser.Encode(model);
+            var encodedValue = encoded.Split('\r')[2].Split('|')[3].Split('^')[0];
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(model.Version, Is.EqualTo(modelVersion));
+                Assert.That(parsedValue, Is.EqualTo(expectedValue));
+                Assert.That(encodedValue, Is.EqualTo(expectedEncodedValue));
+                Assert.That(encoded.Split('\r')[0], Does.StartWith($"MSH|{msh2}|"));
+            });
+        }
+
         #endregion
 
         private static readonly object[] TruncationVersionTestCases =
@@ -844,6 +875,36 @@
             var reparsedValue = new Terser(parser.Parse(encoded)).Get("/.PID-3-1");
 
             return (parsedValue, encodedValue, reparsedValue);
+        }
+
+        private sealed class Version25XlAdtA01 : NHapi.Model.V25.Message.ADT_A01
+        {
+            public Version25XlAdtA01()
+            {
+            }
+
+            // PipeParser builds the structure definition through this constructor.
+            public Version25XlAdtA01(IModelClassFactory factory)
+                : base(factory)
+            {
+            }
+
+            public override string Version => "2.5-XL";
+        }
+
+        private sealed class Version291AdtA01 : NHapi.Model.V281.Message.ADT_A01
+        {
+            public Version291AdtA01()
+            {
+            }
+
+            // PipeParser builds the structure definition through this constructor.
+            public Version291AdtA01(IModelClassFactory factory)
+                : base(factory)
+            {
+            }
+
+            public override string Version => "2.9.1";
         }
     }
 }

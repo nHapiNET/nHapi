@@ -39,10 +39,6 @@ namespace NHapi.Base.Parser
     /// <author>Bryan Tripp (bryan_tripp@sourceforge.net).</author>
     public class EncodingCharacters : object, ICloneable
     {
-        private static readonly Version DeclaredTruncationCharacterVersion = new Version(2, 7);
-
-        private static readonly Version TruncationCharacterVersion = new Version(2, 8);
-
         private readonly char[] encChars;
 
         /// <summary>
@@ -248,8 +244,8 @@ namespace NHapi.Base.Parser
         /// <para>
         /// This is <see langword="true"/> when a constructor is given a truncation character, either as the
         /// fifth encoding character or as the truncation character argument. <see cref="PipeParser"/> and
-        /// <see cref="FromMessage"/> also set it for v2.8 and later messages, which use
-        /// <see cref="DefaultTruncationCharacter"/> when MSH-2 has no fifth character, unless the default is
+        /// <see cref="FromMessage"/> also set it for v2.8 and later messages, which use the version's default
+        /// truncation character, #, when MSH-2 has no fifth character, unless the default is
         /// the field separator or one of the other encoding characters. For v2.7 and v2.7.1 messages they set
         /// it only when MSH-2 declares a fifth character, and before v2.7 a fifth character is ignored.
         /// <see cref="LegacyPipeParser"/> never sets it, so it keeps \P\ as written.
@@ -257,7 +253,9 @@ namespace NHapi.Base.Parser
         /// <para>
         /// The version used is the version of the message model class, <see cref="IMessage.Version"/>, not
         /// MSH-12. So parsing with a forced version, or into a custom message class whose namespace doesn't
-        /// contain a version such as ".V28.", which reports v2.4, follows the rules of that model version.
+        /// contain a version such as ".V28.", which reports v2.4, follows the rules of that model version. The
+        /// rules come from <see cref="VersionRulesRegistry.Shared"/>, so a custom version such as "2.5-XL", or
+        /// an unknown later version such as "2.9.1", follows the rules of the nearest lower version.
         /// </para>
         /// <para>
         /// Encoding characters you construct yourself have no message version. For example, parsing a single
@@ -276,11 +274,13 @@ namespace NHapi.Base.Parser
         /// Returns an instance using the MSH-1 and MSH-2 values of the given message.
         /// </summary>
         /// <remarks>
-        /// A fifth MSH-2 character is used as the truncation character for v2.7 and later messages, and is
-        /// ignored before v2.7. From v2.8 a truncation character is always in use, defaulting to
-        /// <see cref="DefaultTruncationCharacter"/>. A fifth character which can't be a truncation character,
-        /// such as whitespace or a repeat of another encoding character, is ignored, as when parsing. The
-        /// version is the message model version, <see cref="IMessage.Version"/>, not MSH-12.
+        /// The truncation character follows the <see cref="VersionRules"/> that
+        /// <see cref="VersionRulesRegistry.Shared"/> resolves for the message model version,
+        /// <see cref="IMessage.Version"/>, not MSH-12. With the built-in rules, a fifth MSH-2 character is used
+        /// as the truncation character for v2.7 and later messages, and is ignored before v2.7. From v2.8 a
+        /// truncation character is always in use, defaulting to #. A fifth character which can't be a
+        /// truncation character, such as whitespace or a repeat of another encoding character, is ignored, as
+        /// when parsing.
         /// </remarks>
         /// <param name="message">The message.</param>
         /// <returns>the encoding characters for this message.</returns>
@@ -347,41 +347,6 @@ namespace NHapi.Base.Parser
         }
 
         /// <summary>
-        /// Returns <see langword="true"/> if a truncation character declared as the fifth MSH-2 character is
-        /// honoured for messages of the given version, which is v2.7 and later.
-        /// </summary>
-        /// <remarks>
-        /// v2.7 intends a truncation character but doesn't define its position or an escape code for it. In
-        /// v2.7 chapter 2, section 2.5.5.2 says the truncation character is defined in MSH-2 and gives # as the
-        /// default, section 2.6 lists it among the special characters used to construct a message, and section
-        /// 2.7.1 says its escape is valid in ST. The MSH attribute table in section 2.14.9 also gives MSH-2 a
-        /// length of 4 to 5. But the MSH-2 definition and the delimiter table in section 2.5.4 give only four
-        /// positions, and the escape list in section 2.7.1 has no code for it. So for v2.7
-        /// and v2.7.1, nHapi deliberately decodes \P\ only when a message declares a fifth MSH-2 character, and
-        /// doesn't assume the # default. From v2.8, MSH-2 has a fifth position and the truncation escape is
-        /// defined, see <see cref="IsTruncationCharacterAlwaysInUse"/>.
-        /// </remarks>
-        /// <param name="version">The HL7 version, for example "2.7.1".</param>
-        /// <returns><see langword="true"/> for v2.7 and later, otherwise <see langword="false"/>.</returns>
-        internal static bool IsTruncationCharacterSupported(string version)
-        {
-            var parsedVersion = ParseVersion(version);
-            return parsedVersion != null && parsedVersion >= DeclaredTruncationCharacterVersion;
-        }
-
-        /// <summary>
-        /// Returns <see langword="true"/> if messages of the given version always use a truncation character,
-        /// defaulting to <see cref="DefaultTruncationCharacter"/>, which is v2.8 and later.
-        /// </summary>
-        /// <param name="version">The HL7 version, for example "2.8.1".</param>
-        /// <returns><see langword="true"/> for v2.8 and later, otherwise <see langword="false"/>.</returns>
-        internal static bool IsTruncationCharacterAlwaysInUse(string version)
-        {
-            var parsedVersion = ParseVersion(version);
-            return parsedVersion != null && parsedVersion >= TruncationCharacterVersion;
-        }
-
-        /// <summary>
         /// Creates an instance from the MSH-2 value of a message of the given version.
         /// </summary>
         /// <remarks>
@@ -392,11 +357,29 @@ namespace NHapi.Base.Parser
         /// encoding both use this, so any MSH-2 value a message is parsed with can be encoded again.
         /// </para>
         /// <para>
-        /// Before v2.7 a fifth MSH-2 character is ignored. For v2.7 and v2.7.1 a fifth character is used as the
-        /// truncation character when it's declared, otherwise no truncation character is in use. From v2.8 a
-        /// truncation character is always in use, and it defaults to <see cref="DefaultTruncationCharacter"/>,
-        /// unless the default is the field separator or one of the other encoding characters, in which case no
-        /// truncation character is in use.
+        /// Which truncation character is in use follows the <see cref="VersionRules"/> that
+        /// <see cref="VersionRulesRegistry.Shared"/> resolves for the version, so a custom version such as
+        /// "2.5-XL", or a version nHapi doesn't know such as "2.9.1", follows the nearest lower version's rules,
+        /// and a missing or invalid version follows the fallback rules. A fifth character is used only when
+        /// <see cref="VersionRules.HonoursDeclaredTruncationCharacter"/> is set. When
+        /// <see cref="VersionRules.TruncationCharacterAlwaysInUse"/> is set and no fifth character is used,
+        /// <see cref="VersionRules.DefaultTruncationCharacter"/> is used, unless it's the field separator or one
+        /// of the other encoding characters, in which case no truncation character is in use.
+        /// </para>
+        /// <para>
+        /// With the built-in rules, a fifth character is ignored before v2.7. For v2.7 and v2.7.1 it's used when
+        /// declared, otherwise no truncation character is in use. From v2.8 a truncation character is always in
+        /// use, defaulting to #.
+        /// </para>
+        /// <para>
+        /// v2.7 intends a truncation character but doesn't define its position or an escape code for it. In
+        /// v2.7 chapter 2, section 2.5.5.2 says the truncation character is defined in MSH-2 and gives # as the
+        /// default, section 2.6 lists it among the special characters used to construct a message, and section
+        /// 2.7.1 says its escape is valid in ST. The MSH attribute table in section 2.14.9 also gives MSH-2 a
+        /// length of 4 to 5. But the MSH-2 definition and the delimiter table in section 2.5.4 give only four
+        /// positions, and the escape list in section 2.7.1 has no code for it. So for v2.7 and v2.7.1, nHapi
+        /// deliberately decodes \P\ only when a message declares a fifth MSH-2 character, and doesn't assume the
+        /// # default. From v2.8, MSH-2 has a fifth position and the truncation escape is defined.
         /// </para>
         /// </remarks>
         /// <param name="fieldSeparator">The field separator.</param>
@@ -407,12 +390,25 @@ namespace NHapi.Base.Parser
         /// <returns>The encoding characters.</returns>
         internal static EncodingCharacters Create(char fieldSeparator, string encodingCharacters, string version)
         {
+            return Create(fieldSeparator, encodingCharacters, VersionRulesRegistry.Shared.Resolve(version));
+        }
+
+        /// <summary>
+        /// Creates an instance from the MSH-2 value of a message which follows the given rules.
+        /// </summary>
+        /// <param name="fieldSeparator">The field separator.</param>
+        /// <param name="encodingCharacters">The MSH-2 value.</param>
+        /// <param name="rules">The rules of the message version.</param>
+        /// <returns>The encoding characters.</returns>
+        /// <seealso cref="Create(char, string, string)"/>
+        internal static EncodingCharacters Create(char fieldSeparator, string encodingCharacters, VersionRules rules)
+        {
             if (encodingCharacters != null && encodingCharacters.Length > 4)
             {
                 var firstFour = encodingCharacters.Substring(0, 4);
                 var fifth = encodingCharacters[4];
                 encodingCharacters = firstFour;
-                if (IsTruncationCharacterSupported(version)
+                if (rules.HonoursDeclaredTruncationCharacter
                     && IsPossibleTruncationCharacter(fifth, fieldSeparator, firstFour))
                 {
                     encodingCharacters += fifth;
@@ -420,10 +416,13 @@ namespace NHapi.Base.Parser
             }
 
             var result = new EncodingCharacters(fieldSeparator, encodingCharacters);
-            if (IsTruncationCharacterAlwaysInUse(version)
+            var defaultTruncationCharacter = rules.DefaultTruncationCharacter;
+            if (rules.TruncationCharacterAlwaysInUse
+                && defaultTruncationCharacter.HasValue
                 && !result.HasTruncationCharacter
-                && !result.IsDelimiter(result.TruncationCharacter))
+                && !result.IsDelimiter(defaultTruncationCharacter.Value))
             {
+                result.TruncationCharacter = defaultTruncationCharacter.Value;
                 result.HasTruncationCharacter = true;
             }
 
@@ -436,31 +435,6 @@ namespace NHapi.Base.Parser
                 && !char.IsWhiteSpace(character)
                 && !char.IsControl(character)
                 && firstFour.IndexOf(character) == -1;
-        }
-
-        private static Version ParseVersion(string version)
-        {
-            if (string.IsNullOrEmpty(version))
-            {
-                return null;
-            }
-
-            try
-            {
-                return new Version(version);
-            }
-            catch (ArgumentException)
-            {
-                return null;
-            }
-            catch (FormatException)
-            {
-                return null;
-            }
-            catch (OverflowException)
-            {
-                return null;
-            }
         }
 
         private bool IsDelimiter(char character)

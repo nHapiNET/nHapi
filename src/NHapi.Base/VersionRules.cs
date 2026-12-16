@@ -87,8 +87,8 @@ namespace NHapi.Base
         /// <see cref="DefaultTruncationCharacter"/>.
         /// </summary>
         /// <remarks>
-        /// This describes the behaviour #949 implements, and nothing in nHapi reads it until #949
-        /// is rebased onto these rules.
+        /// <c>PipeParser</c> and <c>EncodingCharacters.FromMessage</c> read it when they build the
+        /// encoding characters of a message.
         /// </remarks>
         public bool HonoursDeclaredTruncationCharacter { get; private set; }
 
@@ -100,8 +100,8 @@ namespace NHapi.Base
         /// there is a default truncation character and a declared one is honoured.
         /// </summary>
         /// <remarks>
-        /// This describes the behaviour #949 implements, and nothing in nHapi reads it until #949
-        /// is rebased onto these rules. For v2.7 and v2.7.1 the built-in value is
+        /// <c>PipeParser</c> and <c>EncodingCharacters.FromMessage</c> read it when they build the
+        /// encoding characters of a message. For v2.7 and v2.7.1 the built-in value is
         /// <see langword="false"/>. That's nHapi's policy rather than a reading of the standard:
         /// those versions name '#' as the default but don't define its MSH-2 position or an
         /// escape for it, so nHapi doesn't assume it.
@@ -115,8 +115,8 @@ namespace NHapi.Base
         /// <see cref="TruncationCharacterAlwaysInUse"/>.
         /// </summary>
         /// <remarks>
-        /// This describes the behaviour #949 implements, and nothing in nHapi reads it until #949
-        /// is rebased onto these rules.
+        /// <c>PipeParser</c> and <c>EncodingCharacters.FromMessage</c> read it when they build the
+        /// encoding characters of a message.
         /// </remarks>
         public char? DefaultTruncationCharacter { get; private set; }
 
