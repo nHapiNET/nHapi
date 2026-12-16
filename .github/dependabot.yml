@@ -8,6 +8,13 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Actions are pinned to commit SHAs with a "# vX.Y.Z" comment, and Dependabot
+    # updates both. CodeQL ships security fixes, so skip the default 3-day cooldown
+    # for it. Dependabot names it with the subpath, e.g. github/codeql-action/init.
+    cooldown:
+      default-days: 3
+      exclude:
+        - "github/codeql-action*"
     groups:
       github-actions:
         patterns:
