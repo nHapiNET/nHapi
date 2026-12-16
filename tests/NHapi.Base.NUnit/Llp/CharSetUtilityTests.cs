@@ -41,6 +41,21 @@
             Assert.That(result.BodyName, Is.EqualTo("us-ascii"));
         }
 
+        [Test]
+        public void CheckCharset_WhenMsh18IsMissing_ReturnsDefaultEncoding()
+        {
+            // Arrange
+            var message =
+                "MSH|^~\\&|XPress Arrival||||200610120839||ORU^R01|EBzH1711114101206|P|2.3\r"
+                + "PID|1||1711114||Appt^Test||19720501||||||||||||001020006\r";
+
+            // Act
+            var result = CharSetUtility.CheckCharset(message, Encoding.UTF8);
+
+            // Assert
+            Assert.That(result, Is.EqualTo(Encoding.UTF8));
+        }
+
         [TestCase("ISO IR6")]
         [TestCase("ISO IR14")]
         [TestCase("ISO IR87")]
