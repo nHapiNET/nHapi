@@ -2,7 +2,6 @@ name: Build Status
 on:
   push:
     branches:
-      - master
       - main
 
 permissions:
