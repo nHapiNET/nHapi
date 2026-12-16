@@ -54,7 +54,10 @@ namespace NHapi.Base.PreParser
         /// These paths are identical except that they start with the segment name (search flags and group
         /// names are to be omitted as they are not relevant with unparsed ER7 messages).
         /// </param>
-        /// <returns>Field values corresponding to the given paths.</returns>
+        /// <returns>
+        /// Field values corresponding to the given paths, in the same order, with <see langword="null"/> for
+        /// any path that is not present in the message.
+        /// </returns>
         /// <exception cref="HL7Exception">When detecting message encoding fails or when parsing the message fails.</exception>
         public static string[] GetFields(string message, params string[] pathSpecs)
         {
@@ -80,7 +83,9 @@ namespace NHapi.Base.PreParser
                 throw new HL7Exception("Parse failed");
             }
 
-            return results.Select(x => x.Value).ToArray();
+            return datumPaths
+                .Select(x => results.TryGetValue(x.ToString(), out var value) ? value : null)
+                .ToArray();
         }
     }
 }
