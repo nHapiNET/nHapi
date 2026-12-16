@@ -35,4 +35,5 @@ namespace NHapi.Model.V27.Datatype
                 ///</summary>
 		        public SNM(IMessage message, string description) : base(message,description)
     	        {}
-                }}
+                }
+}

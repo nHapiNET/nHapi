@@ -5,6 +5,58 @@
 # Remove the line below if you want to inherit .editorconfig settings from higher directories
 root = true
 
+# All files
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Markdown uses trailing spaces for hard line breaks
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{yml,yaml}]
+indent_size = 2
+indent_style = space
+
+[*.json]
+indent_size = 2
+indent_style = space
+
+# Most project files carry a UTF-8 BOM, so leave the encoding as it is
+[*.{csproj,props,targets}]
+charset = unset
+indent_size = 2
+indent_style = space
+
+[*.xml]
+indent_size = 4
+indent_style = space
+
+# Windows-only formats
+[*.{bat,cmd}]
+end_of_line = crlf
+
+[*.sln]
+charset = utf-8-bom
+end_of_line = crlf
+indent_style = tab
+
+# HL7 test data and Verify snapshots: CRLF, BOMs and whitespace are significant
+[*.{txt,hl7}]
+charset = unset
+end_of_line = crlf
+insert_final_newline = unset
+trim_trailing_whitespace = false
+
+# Test inputs whose exact bytes matter
+[tests/NHapi.NUnit/TestData/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = false
+
 # C# files
 [*.cs]
 
@@ -16,7 +68,9 @@ indent_style = space
 tab_width = 4
 
 # New line preferences
-end_of_line = crlf
+## LF to match .gitattributes. insert_final_newline stays false because StyleCop SA1518 reads it
+## and most existing files have no final newline.
+end_of_line = lf
 insert_final_newline = false
 
 #### .NET Coding Conventions ####

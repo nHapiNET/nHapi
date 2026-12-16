@@ -1,14 +1,29 @@
-# Set the default behavior, in case people don't have core.autocrlf set.
-* text=auto
+# Store text with LF line endings in the repository and check it out with LF.
+# Windows users who set core.autocrlf=true still get CRLF in their working copy.
+* text=auto eol=lf
 
-# Declare files that will always have CRLF line endings on checkout.
+# C# source is always text, even if a generator writes stray CR characters,
+# so diffs stay readable and line endings are normalised on commit.
+*.cs text eol=lf
+
+# Windows-only formats keep CRLF on checkout.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sln text eol=crlf
+
+# HL7 test data and Verify snapshots are checked out with CRLF.
 *.txt text eol=crlf
 *.hl7 text eol=crlf
 
-# Denote all files that are truly binary and should not be modified.
-*.png binary
+# Binary files must never be converted.
+*.dll binary
+*.exe binary
 *.jpg binary
+*.nupkg binary
+*.p7s binary
+*.png binary
+*.snk binary
 
-# Treat these files as text so we don;t get inconsistency with line endings between OS
-tests/NHapi.NUnit/TestData/BadInputs/**/*   -text
-tests/NHapi.NUnit/TestData/Util/**/*   -text
+# Test inputs whose exact bytes matter. Git must not convert them.
+tests/NHapi.NUnit/TestData/BadInputs/**/* -text
+tests/NHapi.NUnit/TestData/Util/**/* -text
