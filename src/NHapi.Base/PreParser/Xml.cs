@@ -21,6 +21,7 @@ namespace NHapi.Base.PreParser
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Xml.Linq;
 
@@ -157,23 +158,40 @@ namespace NHapi.Base.PreParser
             if (search?.HasElements == true)
             {
                 search = search.Elements()
-                    .Where(x => x.Name.LocalName.EndsWith($"{(int)datumPath.Get(2)}"))
+                    .Where(x => HasElementNumber(x, (int)datumPath.Get(2)))
                     .ElementAt((int)datumPath.Get(3));
             }
 
             if (search?.HasElements == true)
             {
                 search = search.Elements()
-                    .SingleOrDefault(x => x.Name.LocalName.EndsWith($"{(int)datumPath.Get(4)}"));
+                    .SingleOrDefault(x => HasElementNumber(x, (int)datumPath.Get(4)));
             }
 
             if (search?.HasElements == true)
             {
                 search = search.Elements()
-                    .SingleOrDefault(x => x.Name.LocalName.EndsWith($"{(int)datumPath.Get(5)}"));
+                    .SingleOrDefault(x => HasElementNumber(x, (int)datumPath.Get(5)));
             }
 
             return search?.Value;
+        }
+
+        /// <summary>
+        /// Checks whether the number after the first '.' in an element name, such as the 11 in
+        /// <c>PID.11</c> or <c>XPN.11</c>, is the number wanted.
+        /// </summary>
+        /// <remarks>
+        /// Matching the name's ending would also match <c>PID.11</c> and <c>PID.21</c> when asking for 1.
+        /// </remarks>
+        private static bool HasElementNumber(XElement element, int number)
+        {
+            var name = element.Name.LocalName;
+            var dotIndex = name.IndexOf('.');
+
+            return dotIndex >= 0
+                && int.TryParse(name.Substring(dotIndex + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+                && parsed == number;
         }
     }
 }
