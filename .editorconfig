@@ -43,11 +43,21 @@ charset = utf-8-bom
 end_of_line = crlf
 indent_style = tab
 
-# HL7 test data and Verify snapshots: CRLF, BOMs and whitespace are significant
+# HL7 test data: CRLF, BOMs and whitespace are significant
 [*.{txt,hl7}]
 charset = unset
 end_of_line = crlf
 insert_final_newline = unset
+trim_trailing_whitespace = false
+
+# Verify snapshots, as Verify recommends
+[*.{received,verified}.txt]
+charset = utf-8-bom
+end_of_line = lf
+indent_size = unset
+indent_style = unset
+insert_final_newline = false
+tab_width = unset
 trim_trailing_whitespace = false
 
 # Test inputs whose exact bytes matter
