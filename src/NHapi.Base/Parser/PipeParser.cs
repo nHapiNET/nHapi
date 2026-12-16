@@ -847,9 +847,10 @@ namespace NHapi.Base.Parser
         /// Returns object that contains the field separator and encoding characters
         /// for this message.
         /// <para>
-        /// From v2.8, MSH-2 has a fifth character, the truncation character, and the truncation escape \P\ is
-        /// decoded. For v2.7 and v2.7.1, \P\ is decoded only when MSH-2 declares a fifth character. Before v2.7
-        /// a fifth character is ignored and \P\ is kept as written.
+        /// The truncation character follows the <see cref="VersionRules"/> resolved for the version. With the
+        /// built-in rules, from v2.8 MSH-2 has a fifth character, the truncation character, and the truncation
+        /// escape \P\ is decoded. For v2.7 and v2.7.1, \P\ is decoded only when MSH-2 declares a fifth
+        /// character. Before v2.7 a fifth character is ignored and \P\ is kept as written.
         /// </para>
         /// </summary>
         /// <param name="message">The message text.</param>
@@ -977,7 +978,8 @@ namespace NHapi.Base.Parser
             }
 
             // Read MSH-2 the same way as when parsing, so any message which was parsed can be encoded again.
-            // Create ignores a fifth character before v2.7, or one which can't be a truncation character.
+            // Create ignores a fifth character the version's rules don't honour, or one which can't be a
+            // truncation character.
             return EncodingCharacters.Create(fieldSep, encCharString, msh.Message.Version);
         }
 
