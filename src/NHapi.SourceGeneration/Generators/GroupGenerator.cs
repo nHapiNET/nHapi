@@ -113,8 +113,8 @@ namespace NHapi.SourceGeneration.Generators
                 stringBuilder.Append(MakeAccessor(group, i));
             }
 
-            stringBuilder.Append("}\r\n"); // Closing class
-            stringBuilder.Append("}\r\n"); // Closing namespace
+            stringBuilder.Append("}\n"); // Closing class
+            stringBuilder.Append("}\n"); // Closing namespace
 
             FileAbstraction.WriteAllBytes(targetFile, Encoding.UTF8.GetBytes(stringBuilder.ToString()));
             return group;
@@ -269,34 +269,34 @@ namespace NHapi.SourceGeneration.Generators
         public static string MakePreamble(GroupDef group, string version)
         {
             var preamble = new StringBuilder();
-            preamble.Append("using NHapi.Base.Parser;\r\n");
-            preamble.Append("using NHapi.Base;\r\n");
-            preamble.Append("using NHapi.Base.Log;\r\n");
-            preamble.Append("using System;\r\n");
-            preamble.Append("using System.Collections.Generic;\r\n");
+            preamble.Append("using NHapi.Base.Parser;\n");
+            preamble.Append("using NHapi.Base;\n");
+            preamble.Append("using NHapi.Base.Log;\n");
+            preamble.Append("using System;\n");
+            preamble.Append("using System.Collections.Generic;\n");
             preamble.Append("using ");
             preamble.Append(PackageManager.GetVersionPackageName(version));
-            preamble.Append("Segment;\r\n");
+            preamble.Append("Segment;\n");
             preamble.Append("using ");
             preamble.Append(PackageManager.GetVersionPackageName(version));
-            preamble.Append("Datatype;\r\n");
-            preamble.Append("using NHapi.Base.Model;\r\n\r\n");
+            preamble.Append("Datatype;\n");
+            preamble.Append("using NHapi.Base.Model;\n\n");
             preamble.Append("namespace ");
             preamble.Append(PackageManager.GetVersionPackageName(version));
             preamble.Append("Group\n");
-            preamble.Append("{\r\n");
-            preamble.Append("///<summary>\r\n");
+            preamble.Append("{\n");
+            preamble.Append("///<summary>\n");
             preamble.Append("///Represents the ");
             preamble.Append(group.Name);
-            preamble.Append(" Group.  A Group is an ordered collection of message \r\n");
-            preamble.Append("/// segments that can repeat together or be optionally in/excluded together.\r\n");
-            preamble.Append("/// This Group contains the following elements: \r\n");
+            preamble.Append(" Group.  A Group is an ordered collection of message \n");
+            preamble.Append("/// segments that can repeat together or be optionally in/excluded together.\n");
+            preamble.Append("/// This Group contains the following elements: \n");
             preamble.Append(MakeElementsDoc(group.Structures));
-            preamble.Append("///</summary>\r\n");
-            preamble.Append("[Serializable]\r\n");
+            preamble.Append("///</summary>\n");
+            preamble.Append("[Serializable]\n");
             preamble.Append("public class ");
             preamble.Append(group.Name);
-            preamble.Append(" : AbstractGroup {\r\n\r\n");
+            preamble.Append(" : AbstractGroup {\n\n");
             return preamble.ToString();
         }
 
@@ -307,15 +307,15 @@ namespace NHapi.SourceGeneration.Generators
 
             var source = new StringBuilder();
 
-            source.Append("\t///<summary> \r\n");
+            source.Append("\t///<summary> \n");
             source.Append("\t/// Creates a new ");
             source.Append(group.Name);
-            source.Append(" Group.\r\n");
-            source.Append("\t///</summary>\r\n");
+            source.Append(" Group.\n");
+            source.Append("\t///</summary>\n");
             source.Append("\tpublic ");
             source.Append(group.Name);
-            source.Append("(IGroup parent, IModelClassFactory factory) : base(parent, factory){\r\n");
-            source.Append("\t   try {\r\n");
+            source.Append("(IGroup parent, IModelClassFactory factory) : base(parent, factory){\n");
+            source.Append("\t   try {\n");
             var structs = group.Structures;
             var numStructs = structs.Length;
             for (var i = 0; i < numStructs; i++)
@@ -324,7 +324,7 @@ namespace NHapi.SourceGeneration.Generators
 
                 if (def.Name.Equals("?"))
                 {
-                    source.Append("\t      this.addNonstandardSegment(\"ANY\");\r\n");
+                    source.Append("\t      this.addNonstandardSegment(\"ANY\");\n");
                 }
                 else
                 {
@@ -349,16 +349,16 @@ namespace NHapi.SourceGeneration.Generators
                     source.Append(", ");
                     source.Append(def.Repeating.ToString().ToLower());
                     source.Append(GetChoiceArgument(def));
-                    source.Append(");\r\n");
+                    source.Append(");\n");
                 }
             }
 
-            source.Append("\t   } catch(HL7Exception e) {\r\n");
+            source.Append("\t   } catch(HL7Exception e) {\n");
             source.Append("\t      HapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected error creating ");
             source.Append(group.Name);
-            source.Append(" - this is probably a bug in the source code generator.\", e);\r\n");
-            source.Append("\t   }\r\n");
-            source.Append("\t}\r\n\r\n");
+            source.Append(" - this is probably a bug in the source code generator.\", e);\n");
+            source.Append("\t   }\n");
+            source.Append("\t}\n\n");
             return source.ToString();
         }
 
@@ -368,7 +368,7 @@ namespace NHapi.SourceGeneration.Generators
         public static string MakeElementsDoc(IStructureDef[] structures)
         {
             var elements = new StringBuilder();
-            elements.Append("///<ol>\r\n");
+            elements.Append("///<ol>\n");
             for (var i = 0; i < structures.Length; i++)
             {
                 var def = structures[i];
@@ -389,10 +389,10 @@ namespace NHapi.SourceGeneration.Generators
                     elements.Append("repeating");
                 }
 
-                elements.Append("</li>\r\n");
+                elements.Append("</li>\n");
             }
 
-            elements.Append("///</ol>\r\n");
+            elements.Append("///</ol>\n");
             return elements.ToString();
         }
 
@@ -414,7 +414,7 @@ namespace NHapi.SourceGeneration.Generators
             }
 
             // make accessor for first (or only) rep ...
-            source.Append("\t///<summary>\r\n");
+            source.Append("\t///<summary>\n");
             source.Append("\t/// Returns ");
             if (def.Repeating)
             {
@@ -424,8 +424,8 @@ namespace NHapi.SourceGeneration.Generators
             source.Append(indexName);
             source.Append(" (");
             source.Append(def.Description);
-            source.Append(") - creates it if necessary\r\n");
-            source.Append("\t///</summary>\r\n");
+            source.Append(") - creates it if necessary\n");
+            source.Append("\t///</summary>\n");
             source.Append("\tpublic ");
             source.Append(def.Name);
             source.Append(" ");
@@ -433,134 +433,134 @@ namespace NHapi.SourceGeneration.Generators
             {
                 source.Append("Get");
                 source.Append(getterName);
-                source.Append("() {\r\n");
+                source.Append("() {\n");
             }
             else
             {
                 source.Append(getterName);
-                source.Append(" { \r\n");
-                source.Append("get{\r\n");
+                source.Append(" { \n");
+                source.Append("get{\n");
             }
 
             source.Append("\t   ");
             source.Append(def.Name);
-            source.Append(" ret = null;\r\n");
-            source.Append("\t   try {\r\n");
+            source.Append(" ret = null;\n");
+            source.Append("\t   try {\n");
             source.Append("\t      ret = (");
             source.Append(def.Name);
             source.Append(")this.GetStructure(\"");
             source.Append(getterName);
-            source.Append("\");\r\n");
-            source.Append("\t   } catch(HL7Exception e) {\r\n");
+            source.Append("\");\n");
+            source.Append("\t   } catch(HL7Exception e) {\n");
             source.Append(
-                "\t      HapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected error accessing data - this is probably a bug in the source code generator.\", e);\r\n");
-            source.Append("\t      throw new System.Exception(\"An unexpected error occurred\",e);\r\n");
-            source.Append("\t   }\r\n");
-            source.Append("\t   return ret;\r\n");
+                "\t      HapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected error accessing data - this is probably a bug in the source code generator.\", e);\n");
+            source.Append("\t      throw new System.Exception(\"An unexpected error occurred\",e);\n");
+            source.Append("\t   }\n");
+            source.Append("\t   return ret;\n");
             if (!def.Repeating)
             {
-                source.Append("\t}\r\n");
+                source.Append("\t}\n");
             }
 
-            source.Append("\t}\r\n\r\n");
+            source.Append("\t}\n\n");
 
             if (def.Repeating)
             {
                 // make accessor for specific rep ...
-                source.Append("\t///<summary>\r\n");
+                source.Append("\t///<summary>\n");
                 source.Append("\t///Returns a specific repetition of ");
                 source.Append(indexName);
-                source.Append("\r\n");
+                source.Append("\n");
                 source.Append("\t/// * (");
                 source.Append(def.Description);
-                source.Append(") - creates it if necessary\r\n");
-                source.Append("\t/// throws HL7Exception if the repetition requested is more than one \r\n");
-                source.Append("\t///     greater than the number of existing repetitions.\r\n");
-                source.Append("\t///</summary>\r\n");
+                source.Append(") - creates it if necessary\n");
+                source.Append("\t/// throws HL7Exception if the repetition requested is more than one \n");
+                source.Append("\t///     greater than the number of existing repetitions.\n");
+                source.Append("\t///</summary>\n");
                 source.Append("\tpublic ");
                 source.Append(def.Name);
                 source.Append(" Get");
                 source.Append(getterName);
-                source.Append("(int rep) { \r\n");
+                source.Append("(int rep) { \n");
                 source.Append("\t   return (");
                 source.Append(def.Name);
                 source.Append(")this.GetStructure(\"");
                 source.Append(getterName);
-                source.Append("\", rep);\r\n");
-                source.Append("\t}\r\n\r\n");
+                source.Append("\", rep);\n");
+                source.Append("\t}\n\n");
 
                 // make accessor for number of reps
-                source.Append("\t/** \r\n");
+                source.Append("\t/** \n");
                 source.Append("\t * Returns the number of existing repetitions of ");
                 source.Append(indexName);
-                source.Append(" \r\n");
-                source.Append("\t */ \r\n");
+                source.Append(" \n");
+                source.Append("\t */ \n");
                 source.Append("\tpublic int ");
                 source.Append(getterName);
-                source.Append("RepetitionsUsed { \r\n");
-                source.Append("get{\r\n");
-                source.Append("\t    int reps = -1; \r\n");
-                source.Append("\t    try { \r\n");
+                source.Append("RepetitionsUsed { \n");
+                source.Append("get{\n");
+                source.Append("\t    int reps = -1; \n");
+                source.Append("\t    try { \n");
                 source.Append("\t        reps = this.GetAll(\"");
                 source.Append(getterName);
-                source.Append("\").Length; \r\n");
-                source.Append("\t    } catch (HL7Exception e) { \r\n");
+                source.Append("\").Length; \n");
+                source.Append("\t    } catch (HL7Exception e) { \n");
                 source.Append(
-                    "\t        string message = \"Unexpected error accessing data - this is probably a bug in the source code generator.\"; \r\n");
-                source.Append("\t        HapiLogFactory.GetHapiLog(GetType()).Error(message, e); \r\n");
-                source.Append("\t        throw new System.Exception(message);\r\n");
-                source.Append("\t    } \r\n");
-                source.Append("\t    return reps; \r\n");
-                source.Append("\t}\r\n");
-                source.Append("\t} \r\n\r\n");
+                    "\t        string message = \"Unexpected error accessing data - this is probably a bug in the source code generator.\"; \n");
+                source.Append("\t        HapiLogFactory.GetHapiLog(GetType()).Error(message, e); \n");
+                source.Append("\t        throw new System.Exception(message);\n");
+                source.Append("\t    } \n");
+                source.Append("\t    return reps; \n");
+                source.Append("\t}\n");
+                source.Append("\t} \n\n");
 
                 // make enumerator
-                source.Append("\t/** \r\n");
-                source.Append("\t * Enumerate over the " + def.Name + " results \r\n");
-                source.Append("\t */ \r\n");
-                source.Append("\tpublic IEnumerable<" + def.Name + "> " + getterName + "s \r\n");
-                source.Append("\t{ \r\n");
-                source.Append("\t\tget\r\n");
-                source.Append("\t\t{\r\n");
-                source.Append("\t\t\tfor (int rep = 0; rep < " + getterName + "RepetitionsUsed; rep++)\r\n");
-                source.Append("\t\t\t{\r\n");
-                source.Append("\t\t\t\tyield return (" + def.Name + ")this.GetStructure(\"" + getterName + "\", rep);\r\n");
-                source.Append("\t\t\t}\r\n");
-                source.Append("\t\t}\r\n");
-                source.Append("\t}\r\n\r\n");
+                source.Append("\t/** \n");
+                source.Append("\t * Enumerate over the " + def.Name + " results \n");
+                source.Append("\t */ \n");
+                source.Append("\tpublic IEnumerable<" + def.Name + "> " + getterName + "s \n");
+                source.Append("\t{ \n");
+                source.Append("\t\tget\n");
+                source.Append("\t\t{\n");
+                source.Append("\t\t\tfor (int rep = 0; rep < " + getterName + "RepetitionsUsed; rep++)\n");
+                source.Append("\t\t\t{\n");
+                source.Append("\t\t\t\tyield return (" + def.Name + ")this.GetStructure(\"" + getterName + "\", rep);\n");
+                source.Append("\t\t\t}\n");
+                source.Append("\t\t}\n");
+                source.Append("\t}\n\n");
 
                 // make Add function
-                source.Append("\t///<summary>\r\n");
-                source.Append("\t///Adds a new " + def.Name + "\r\n");
-                source.Append("\t///</summary>\r\n");
-                source.Append("\tpublic " + def.Name + " Add" + getterName + "()\r\n");
-                source.Append("\t{\r\n");
-                source.Append("\t\treturn this.AddStructure(\"" + getterName + "\") as " + def.Name + ";\r\n");
-                source.Append("\t}\r\n");
+                source.Append("\t///<summary>\n");
+                source.Append("\t///Adds a new " + def.Name + "\n");
+                source.Append("\t///</summary>\n");
+                source.Append("\tpublic " + def.Name + " Add" + getterName + "()\n");
+                source.Append("\t{\n");
+                source.Append("\t\treturn this.AddStructure(\"" + getterName + "\") as " + def.Name + ";\n");
+                source.Append("\t}\n");
 
-                source.Append("\r\n");
+                source.Append("\n");
 
                 // make Remove function
-                source.Append("\t///<summary>\r\n");
-                source.Append("\t///Removes the given " + def.Name + "\r\n");
-                source.Append("\t///</summary>\r\n");
-                source.Append("\tpublic void Remove" + getterName + "(" + def.Name + " toRemove)\r\n");
-                source.Append("\t{\r\n");
-                source.Append("\t\tthis.RemoveStructure(\"" + getterName + "\", toRemove);\r\n");
-                source.Append("\t}\r\n");
+                source.Append("\t///<summary>\n");
+                source.Append("\t///Removes the given " + def.Name + "\n");
+                source.Append("\t///</summary>\n");
+                source.Append("\tpublic void Remove" + getterName + "(" + def.Name + " toRemove)\n");
+                source.Append("\t{\n");
+                source.Append("\t\tthis.RemoveStructure(\"" + getterName + "\", toRemove);\n");
+                source.Append("\t}\n");
 
-                source.Append("\r\n");
+                source.Append("\n");
 
                 // make Remove At function
-                source.Append("\t///<summary>\r\n");
-                source.Append("\t///Removes the " + def.Name + " at the given index\r\n");
-                source.Append("\t///</summary>\r\n");
-                source.Append("\tpublic void Remove" + getterName + "At(int index)\r\n");
-                source.Append("\t{\r\n");
-                source.Append("\t\tthis.RemoveRepetition(\"" + getterName + "\", index);\r\n");
-                source.Append("\t}\r\n");
+                source.Append("\t///<summary>\n");
+                source.Append("\t///Removes the " + def.Name + " at the given index\n");
+                source.Append("\t///</summary>\n");
+                source.Append("\tpublic void Remove" + getterName + "At(int index)\n");
+                source.Append("\t{\n");
+                source.Append("\t\tthis.RemoveRepetition(\"" + getterName + "\", index);\n");
+                source.Append("\t}\n");
 
-                source.Append("\r\n");
+                source.Append("\n");
             }
 
             return source.ToString();

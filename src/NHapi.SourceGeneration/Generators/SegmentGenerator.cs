@@ -249,23 +249,23 @@ namespace NHapi.SourceGeneration.Generators
                 NormativeDatabase.Instance.ReturnConnection(conn);
 
                 // write imports, class documentation, etc ...
-                source.Append("using System;\r\n");
-                source.Append("using NHapi.Base;\r\n");
-                source.Append("using NHapi.Base.Parser;\r\n");
-                source.Append("using NHapi.Base.Model;\r\n");
+                source.Append("using System;\n");
+                source.Append("using NHapi.Base;\n");
+                source.Append("using NHapi.Base.Parser;\n");
+                source.Append("using NHapi.Base.Model;\n");
                 source.Append("using ");
                 source.Append((string)PackageManager.GetVersionPackageName(version));
-                source.Append("Datatype;\r\n");
-                source.Append("using NHapi.Base.Log;\r\n\r\n");
+                source.Append("Datatype;\n");
+                source.Append("using NHapi.Base.Log;\n\n");
 
                 source.Append("namespace ");
                 source.Append((string)PackageManager.GetVersionPackageName(version));
-                source.Append("Segment{\r\n\r\n");
-                source.Append("///<summary>\r\n");
+                source.Append("Segment{\n\n");
+                source.Append("///<summary>\n");
                 source.Append("/// Represents an HL7 ");
                 source.Append(name);
-                source.Append(" message segment. \r\n");
-                source.Append("/// This segment has the following fields:<ol>\r\n");
+                source.Append(" message segment. \n");
+                source.Append("/// This segment has the following fields:<ol>\n");
 
                 PrepareAppendStringsForElementsWithDuplicateDescriptions(name, elements);
 
@@ -281,17 +281,17 @@ namespace NHapi.SourceGeneration.Generators
                     source.Append(se.GetDescriptionWithoutSpecialCharacters());
                     source.Append(" (");
                     source.Append(se.Type);
-                    source.Append(")</li>\r\n");
+                    source.Append(")</li>\n");
                 }
 
-                source.Append("///</ol>\r\n");
-                source.Append("/// The get...() methods return data from individual fields.  These methods \r\n");
-                source.Append("/// do not throw exceptions and may therefore have to handle exceptions internally.  \r\n");
-                source.Append("/// If an exception is handled internally, it is logged and null is returned.  \r\n");
-                source.Append("/// This is not expected to happen - if it does happen this indicates not so much \r\n");
-                source.Append("/// an exceptional circumstance as a bug in the code for this class.\r\n");
-                source.Append("///</summary>\r\n");
-                source.Append("[Serializable]\r\n");
+                source.Append("///</ol>\n");
+                source.Append("/// The get...() methods return data from individual fields.  These methods \n");
+                source.Append("/// do not throw exceptions and may therefore have to handle exceptions internally.  \n");
+                source.Append("/// If an exception is handled internally, it is logged and null is returned.  \n");
+                source.Append("/// This is not expected to happen - if it does happen this indicates not so much \n");
+                source.Append("/// an exceptional circumstance as a bug in the code for this class.\n");
+                source.Append("///</summary>\n");
+                source.Append("[Serializable]\n");
                 source.Append("public class ");
                 source.Append(name);
                 source.Append(" : AbstractSegment ");
@@ -303,24 +303,24 @@ namespace NHapi.SourceGeneration.Generators
                 source.append(correspondingControlInterface.getName());
                 } */
 
-                source.Append(" {\r\n\r\n");
-                source.Append("  /**\r\n");
+                source.Append(" {\n\n");
+                source.Append("  /**\n");
                 source.Append("   * Creates a ");
                 source.Append(name);
                 source.Append(" (");
                 source.Append(segDesc);
-                source.Append(") segment object that belongs to the given \r\n");
-                source.Append("   * message.  \r\n");
-                source.Append("   */\r\n");
+                source.Append(") segment object that belongs to the given \n");
+                source.Append("   * message.  \n");
+                source.Append("   */\n");
 
                 // write constructor
                 source.Append("\tpublic ");
                 source.Append(name);
-                source.Append("(IGroup parent, IModelClassFactory factory) : base(parent,factory) {\r\n");
-                source.Append("\tIMessage message = Message;\r\n");
+                source.Append("(IGroup parent, IModelClassFactory factory) : base(parent,factory) {\n");
+                source.Append("\tIMessage message = Message;\n");
                 if (elements.Count > 0)
                 {
-                    source.Append("    try {\r\n");
+                    source.Append("    try {\n");
                     for (var i = 0; i < elements.Count; i++)
                     {
                         se = (SegmentElement)elements[i];
@@ -376,16 +376,16 @@ namespace NHapi.SourceGeneration.Generators
                             source.Append("\"" + se.GetDescriptionWithoutSpecialCharacters() + "\"");
                         }
 
-                        source.Append(");\r\n");
+                        source.Append(");\n");
                     }
 
-                    source.Append("    } catch (HL7Exception he) {\r\n");
+                    source.Append("    } catch (HL7Exception he) {\n");
                     source.Append(
-                        "        HapiLogFactory.GetHapiLog(GetType()).Error(\"Can't instantiate \" + GetType().Name, he);\r\n");
-                    source.Append("    }\r\n");
+                        "        HapiLogFactory.GetHapiLog(GetType()).Error(\"Can't instantiate \" + GetType().Name, he);\n");
+                    source.Append("    }\n");
                 }
 
-                source.Append("  }\r\n\r\n");
+                source.Append("  }\n\n");
 
                 // write a datatype-specific accessor for each field
                 for (var i = 0; i < elements.Count; i++)
@@ -395,7 +395,7 @@ namespace NHapi.SourceGeneration.Generators
                     {
                         // some entries in 2.1 DB say "unused"
                         var type = SourceGenerator.GetAlternateType(se.Type, version);
-                        source.Append("\t///<summary>\r\n");
+                        source.Append("\t///<summary>\n");
                         source.Append("\t/// Returns ");
                         if (se.Repetitions != 1)
                         {
@@ -407,14 +407,14 @@ namespace NHapi.SourceGeneration.Generators
                         source.Append(name);
                         source.Append("-");
                         source.Append(se.Field);
-                        source.Append(").\r\n");
+                        source.Append(").\n");
                         if (se.Repetitions != 1)
                         {
-                            source.Append("\t/// throws HL7Exception if the repetition number is invalid.\r\n");
-                            source.Append("\t/// <param name=\"rep\">The repetition number (this is a repeating field)</param>\r\n");
+                            source.Append("\t/// throws HL7Exception if the repetition number is invalid.\n");
+                            source.Append("\t/// <param name=\"rep\">The repetition number (this is a repeating field)</param>\n");
                         }
 
-                        source.Append("\t///</summary>\r\n");
+                        source.Append("\t///</summary>\n");
                         source.Append("\tpublic ");
                         source.Append(type);
                         source.Append(" ");
@@ -424,16 +424,16 @@ namespace NHapi.SourceGeneration.Generators
                             source.Append("(int rep)");
                         }
 
-                        source.Append("\n\t{\r\n");
+                        source.Append("\n\t{\n");
                         if (se.Repetitions == 1)
                         {
-                            source.Append("\t\tget{\r\n");
+                            source.Append("\t\tget{\n");
                         }
 
                         source.Append("\t\t\t");
                         source.Append(type);
-                        source.Append(" ret = null;\r\n");
-                        source.Append("\t\t\ttry\n\t\t\t{\r\n");
+                        source.Append(" ret = null;\n");
+                        source.Append("\t\t\ttry\n\t\t\t{\n");
                         source.Append("\t\t\tIType t = this.GetField(");
                         source.Append(se.Field);
                         source.Append(", ");
@@ -446,104 +446,104 @@ namespace NHapi.SourceGeneration.Generators
                             source.Append("rep");
                         }
 
-                        source.Append(");\r\n");
+                        source.Append(");\n");
                         source.Append("\t\t\t\tret = (");
                         source.Append(type);
-                        source.Append(")t;\r\n");
+                        source.Append(")t;\n");
                         if (se.Repetitions == 1)
                         {
-                            source.Append("\t\t\t}\n\t\t\t catch (HL7Exception he) {\r\n");
+                            source.Append("\t\t\t}\n\t\t\t catch (HL7Exception he) {\n");
                             source.Append(
-                                "\t\t\tHapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", he);\r\n");
-                            source.Append("\t\t\t\tthrow new System.Exception(\"An unexpected error occurred\", he);\r\n");
+                                "\t\t\tHapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", he);\n");
+                            source.Append("\t\t\t\tthrow new System.Exception(\"An unexpected error occurred\", he);\n");
                         }
 
-                        source.Append("\t\t} catch (System.Exception ex) {\r\n");
+                        source.Append("\t\t} catch (System.Exception ex) {\n");
                         source.Append(
-                            "\t\t\tHapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", ex);\r\n");
-                        source.Append("\t\t\t\tthrow new System.Exception(\"An unexpected error occurred\", ex);\r\n");
-                        source.Append("    }\r\n");
-                        source.Append("\t\t\treturn ret;\r\n");
+                            "\t\t\tHapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", ex);\n");
+                        source.Append("\t\t\t\tthrow new System.Exception(\"An unexpected error occurred\", ex);\n");
+                        source.Append("    }\n");
+                        source.Append("\t\t\treturn ret;\n");
                         if (se.Repetitions == 1)
                         {
-                            source.Append("\t}\r\n"); // End get
+                            source.Append("\t}\n"); // End get
                         }
 
-                        source.Append("  }\r\n\r\n");
+                        source.Append("  }\n\n");
 
                         // add an array accessor as well for repeating fields
                         if (se.Repetitions != 1)
                         {
-                            source.Append("  ///<summary>\r\n");
+                            source.Append("  ///<summary>\n");
                             source.Append("  /// Returns all repetitions of ");
                             source.Append(se.GetDescriptionWithoutSpecialCharacters());
                             source.Append(" (");
                             source.Append(name);
                             source.Append("-");
                             source.Append(se.Field);
-                            source.Append(").\r\n");
-                            source.Append("   ///</summary>\r\n");
+                            source.Append(").\n");
+                            source.Append("   ///</summary>\n");
                             source.Append("  public ");
                             source.Append(type);
                             source.Append("[] Get");
                             source.Append(SourceGenerator.MakeAccessorName(se.Desc) + se.AccessorNameToAppend);
-                            source.Append("() {\r\n");
+                            source.Append("() {\n");
                             source.Append("     ");
                             source.Append(type);
-                            source.Append("[] ret = null;\r\n");
-                            source.Append("    try {\r\n");
+                            source.Append("[] ret = null;\n");
+                            source.Append("    try {\n");
                             source.Append("        IType[] t = this.GetField(");
                             source.Append(se.Field);
-                            source.Append(");  \r\n");
+                            source.Append(");  \n");
                             source.Append("        ret = new ");
                             source.Append(type);
-                            source.Append("[t.Length];\r\n");
-                            source.Append("        for (int i = 0; i < ret.Length; i++) {\r\n");
+                            source.Append("[t.Length];\n");
+                            source.Append("        for (int i = 0; i < ret.Length; i++) {\n");
                             source.Append("            ret[i] = (");
                             source.Append(type);
-                            source.Append(")t[i];\r\n");
-                            source.Append("        }\r\n");
-                            source.Append("    } catch (HL7Exception he) {\r\n");
+                            source.Append(")t[i];\n");
+                            source.Append("        }\n");
+                            source.Append("    } catch (HL7Exception he) {\n");
                             source.Append(
-                                "        HapiLogFactory.GetHapiLog(this.GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", he);\r\n");
-                            source.Append("        throw new System.Exception(\"An unexpected error occurred\", he);\r\n");
-                            source.Append("    } catch (System.Exception cce) {\r\n");
+                                "        HapiLogFactory.GetHapiLog(this.GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", he);\n");
+                            source.Append("        throw new System.Exception(\"An unexpected error occurred\", he);\n");
+                            source.Append("    } catch (System.Exception cce) {\n");
                             source.Append(
-                                "        HapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", cce);\r\n");
-                            source.Append("        throw new System.Exception(\"An unexpected error occurred\", cce);\r\n");
-                            source.Append("  }\r\n");
-                            source.Append(" return ret;\r\n");
-                            source.Append("}\r\n\r\n");
+                                "        HapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", cce);\n");
+                            source.Append("        throw new System.Exception(\"An unexpected error occurred\", cce);\n");
+                            source.Append("  }\n");
+                            source.Append(" return ret;\n");
+                            source.Append("}\n\n");
 
                             // Add property for the total repetitions of this object
-                            source.Append("  ///<summary>\r\n");
+                            source.Append("  ///<summary>\n");
                             source.Append("  /// Returns the total repetitions of ");
                             source.Append(se.GetDescriptionWithoutSpecialCharacters());
                             source.Append(" (");
                             source.Append(name);
                             source.Append("-");
                             source.Append(se.Field);
-                            source.Append(").\r\n");
-                            source.Append("   ///</summary>\r\n");
+                            source.Append(").\n");
+                            source.Append("   ///</summary>\n");
                             source.Append("  public int ");
                             source.Append(SourceGenerator.MakeName(se.Desc) + se.AccessorNameToAppend);
-                            source.Append("RepetitionsUsed\r\n");
-                            source.Append("{\r\n");
-                            source.Append("get{\r\n");
-                            source.Append("    try {\r\n");
-                            source.Append("\treturn GetTotalFieldRepetitionsUsed(" + se.Field + ");\r\n");
-                            source.Append("    }\r\n");
-                            source.Append("catch (HL7Exception he) {\r\n");
+                            source.Append("RepetitionsUsed\n");
+                            source.Append("{\n");
+                            source.Append("get{\n");
+                            source.Append("    try {\n");
+                            source.Append("\treturn GetTotalFieldRepetitionsUsed(" + se.Field + ");\n");
+                            source.Append("    }\n");
+                            source.Append("catch (HL7Exception he) {\n");
                             source.Append(
-                                "        HapiLogFactory.GetHapiLog(this.GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", he);\r\n");
-                            source.Append("        throw new System.Exception(\"An unexpected error occurred\", he);\r\n");
-                            source.Append("} catch (System.Exception cce) {\r\n");
+                                "        HapiLogFactory.GetHapiLog(this.GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", he);\n");
+                            source.Append("        throw new System.Exception(\"An unexpected error occurred\", he);\n");
+                            source.Append("} catch (System.Exception cce) {\n");
                             source.Append(
-                                "        HapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", cce);\r\n");
-                            source.Append("        throw new System.Exception(\"An unexpected error occurred\", cce);\r\n");
-                            source.Append("}\r\n");
-                            source.Append("}\r\n");
-                            source.Append("}\r\n");
+                                "        HapiLogFactory.GetHapiLog(GetType()).Error(\"Unexpected problem obtaining field value.  This is a bug.\", cce);\n");
+                            source.Append("        throw new System.Exception(\"An unexpected error occurred\", cce);\n");
+                            source.Append("}\n");
+                            source.Append("}\n");
+                            source.Append("}\n");
                         }
                     }
                 }

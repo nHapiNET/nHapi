@@ -283,55 +283,55 @@ namespace NHapi.SourceGeneration.Generators
             source.Append("using System;\n");
             source.Append("using NHapi.Base.Model;\n");
             source.Append("using NHapi.Base;\n");
-            source.Append("using NHapi.Base.Model.Primitive;\r\n");
+            source.Append("using NHapi.Base.Model.Primitive;\n");
             source.Append("namespace ");
             source.Append((string)PackageManager.GetVersionPackageName(version));
-            source.Append("Datatype\r\n");
-            source.Append("{\r\n");
-            source.Append("///<summary>\r\n");
+            source.Append("Datatype\n");
+            source.Append("{\n");
+            source.Append("///<summary>\n");
             source.Append("///Represents the HL7 ");
             source.Append(datatype);
             source.Append(" (");
             source.Append(description);
             source.Append(") datatype.  A ");
             source.Append(datatype);
-            source.Append(" contains a single String value.\r\n");
-            source.Append("///</summary>\r\n");
-            source.Append("[Serializable]\r\n");
+            source.Append(" contains a single String value.\n");
+            source.Append("///</summary>\n");
+            source.Append("[Serializable]\n");
             source.Append("public class ");
             source.Append(datatype);
             source.Append(" : AbstractPrimitive ");
-            source.Append(" {\r\n\r\n");
+            source.Append(" {\n\n");
 
-            // source.append("\tprotected String value;\r\n\r\n");
-            source.Append("\t///<summary>\r\n");
+            // source.append("\tprotected String value;\n\n");
+            source.Append("\t///<summary>\n");
             source.Append("\t///Constructs an uninitialized ");
             source.Append(datatype);
-            source.Append(".\r\n");
-            source.Append("\t///<param name=\"message\">The Message to which this Type belongs</param>\r\n");
-            source.Append("\t///</summary>\r\n");
+            source.Append(".\n");
+            source.Append("\t///<param name=\"message\">The Message to which this Type belongs</param>\n");
+            source.Append("\t///</summary>\n");
             source.Append("\tpublic ");
             source.Append(datatype);
-            source.Append("(IMessage message) : base(message){\r\n");
-            source.Append("\t}\r\n\r\n");
+            source.Append("(IMessage message) : base(message){\n");
+            source.Append("\t}\n\n");
 
-            source.Append("\t///<summary>\r\n");
+            source.Append("\t///<summary>\n");
             source.Append("\t///Constructs an uninitialized ");
             source.Append(datatype);
-            source.Append(".\r\n");
-            source.Append("\t///<param name=\"message\">The Message to which this Type belongs</param>\r\n");
-            source.Append("\t///<param name=\"description\">The description of this type</param>\r\n");
-            source.Append("\t///</summary>\r\n");
+            source.Append(".\n");
+            source.Append("\t///<param name=\"message\">The Message to which this Type belongs</param>\n");
+            source.Append("\t///<param name=\"description\">The description of this type</param>\n");
+            source.Append("\t///</summary>\n");
             source.Append("\tpublic ");
             source.Append(datatype);
-            source.Append("(IMessage message, string description) : base(message,description){\r\n");
-            source.Append("\t}\r\n\r\n");
-            source.Append("\t///<summary>\r\n");
+            source.Append("(IMessage message, string description) : base(message,description){\n");
+            source.Append("\t}\n\n");
+            source.Append("\t///<summary>\n");
             source.Append("\t///  @return \"");
             source.Append(version);
-            source.Append("\"\r\n");
-            source.Append("\t///</summary>\r\n");
-            source.Append("\tpublic string getVersion() {\r\n");
+            source.Append("\"\n");
+            source.Append("\t///</summary>\n");
+            source.Append("\tpublic string getVersion() {\n");
             source.Append("\t    return \"");
             if (version.IndexOf("UCH", StringComparison.Ordinal) > -1)
             {
@@ -342,9 +342,9 @@ namespace NHapi.SourceGeneration.Generators
                 source.Append(version);
             }
 
-            source.Append("\";\r\n");
-            source.Append("}\r\n");
-            source.Append("}\r\n");
+            source.Append("\";\n");
+            source.Append("}\n");
+            source.Append("}\n");
 
             return source.ToString();
         }
@@ -366,56 +366,56 @@ namespace NHapi.SourceGeneration.Generators
             source.Append("using NHapi.Base.Model;\n");
             source.Append("using NHapi.Base.Log;\n");
             source.Append("using NHapi.Base;\n");
-            source.Append("using NHapi.Base.Model.Primitive;\r\n\r\n");
+            source.Append("using NHapi.Base.Model.Primitive;\n\n");
             source.Append("namespace ");
             source.Append((string)PackageManager.GetVersionPackageName(version));
-            source.Append("Datatype\r\n");
-            source.Append("{\r\n\r\n");
-            source.Append("///<summary>\r\n");
+            source.Append("Datatype\n");
+            source.Append("{\n\n");
+            source.Append("///<summary>\n");
             source.Append("/// <p>The HL7 ");
             source.Append(dataType);
             source.Append(" (");
             source.Append(description);
-            source.Append(") data type.  Consists of the following components: </p><ol>\r\n");
+            source.Append(") data type.  Consists of the following components: </p><ol>\n");
             for (var i = 0; i < dataTypes.Length; i++)
             {
                 source.Append("/// <li>");
                 source.Append(GetDescription(descriptions[i]));
                 source.Append(" (");
                 source.Append(dataTypes[i]);
-                source.Append(")</li>\r\n");
+                source.Append(")</li>\n");
             }
 
-            source.Append("/// </ol>\r\n");
-            source.Append("///</summary>\r\n");
-            source.Append("[Serializable]\r\n");
+            source.Append("/// </ol>\n");
+            source.Append("///</summary>\n");
+            source.Append("[Serializable]\n");
             source.Append("public class ");
             source.Append(dataType);
             source.Append(" : AbstractType, IComposite");
-            source.Append("{\r\n");
-            source.Append("\tprivate IType[] data;\r\n\r\n");
-            source.Append("\t///<summary>\r\n");
+            source.Append("{\n");
+            source.Append("\tprivate IType[] data;\n\n");
+            source.Append("\t///<summary>\n");
             source.Append("\t/// Creates a ");
             source.Append(dataType);
-            source.Append(".\r\n");
-            source.Append("\t/// <param name=\"message\">The Message to which this Type belongs</param>\r\n");
-            source.Append("\t///</summary>\r\n");
+            source.Append(".\n");
+            source.Append("\t/// <param name=\"message\">The Message to which this Type belongs</param>\n");
+            source.Append("\t///</summary>\n");
             source.Append("\tpublic ");
             source.Append(dataType);
-            source.Append("(IMessage message) : this(message, null){}\r\n\r\n");
-            source.Append("\t///<summary>\r\n");
+            source.Append("(IMessage message) : this(message, null){}\n\n");
+            source.Append("\t///<summary>\n");
             source.Append("\t/// Creates a ");
             source.Append(dataType);
-            source.Append(".\r\n");
-            source.Append("\t/// <param name=\"message\">The Message to which this Type belongs</param>\r\n");
-            source.Append("\t/// <param name=\"description\">The description of this type</param>\r\n");
-            source.Append("\t///</summary>\r\n");
+            source.Append(".\n");
+            source.Append("\t/// <param name=\"message\">The Message to which this Type belongs</param>\n");
+            source.Append("\t/// <param name=\"description\">The description of this type</param>\n");
+            source.Append("\t///</summary>\n");
             source.Append("\tpublic ");
             source.Append(dataType);
-            source.Append("(IMessage message, string description) : base(message, description){\r\n");
+            source.Append("(IMessage message, string description) : base(message, description){\n");
             source.Append("\t\tdata = new IType[");
             source.Append(dataTypes.Length);
-            source.Append("];\r\n");
+            source.Append("];\n");
             for (var i = 0; i < dataTypes.Length; i++)
             {
                 source.Append("\t\tdata[");
@@ -441,51 +441,51 @@ namespace NHapi.SourceGeneration.Generators
                 }
 
                 source.Append(")");
-                source.Append(";\r\n");
+                source.Append(";\n");
             }
 
-            source.Append("\t}\r\n\r\n");
-            source.Append("\t///<summary>\r\n");
-            source.Append("\t/// Returns an array containing the data elements.\r\n");
-            source.Append("\t///</summary>\r\n");
-            source.Append("\tpublic IType[] Components\r\n");
-            source.Append("\t{ \r\n");
-            source.Append("\t\tget{\r\n");
-            source.Append("\t\t\treturn this.data; \r\n");
-            source.Append("\t\t}\r\n");
-            source.Append("\t}\r\n\r\n");
-            source.Append("\t///<summary>\r\n");
-            source.Append("\t/// Returns an individual data component.\r\n");
-            source.Append("\t/// @throws DataTypeException if the given element number is out of range.\r\n");
-            source.Append("\t///<param name=\"index\">The index item to get (zero based)</param>\r\n");
-            source.Append("\t///<returns>The data component (as a type) at the requested number (ordinal)</returns>\r\n");
-            source.Append("\t///</summary>\r\n");
-            source.Append("\tpublic IType this[int index] { \r\n\r\n");
-            source.Append("get{\r\n");
-            source.Append("\t\ttry { \r\n");
-            source.Append("\t\t\treturn this.data[index]; \r\n");
-            source.Append("\t\t} catch (System.ArgumentOutOfRangeException) { \r\n");
+            source.Append("\t}\n\n");
+            source.Append("\t///<summary>\n");
+            source.Append("\t/// Returns an array containing the data elements.\n");
+            source.Append("\t///</summary>\n");
+            source.Append("\tpublic IType[] Components\n");
+            source.Append("\t{ \n");
+            source.Append("\t\tget{\n");
+            source.Append("\t\t\treturn this.data; \n");
+            source.Append("\t\t}\n");
+            source.Append("\t}\n\n");
+            source.Append("\t///<summary>\n");
+            source.Append("\t/// Returns an individual data component.\n");
+            source.Append("\t/// @throws DataTypeException if the given element number is out of range.\n");
+            source.Append("\t///<param name=\"index\">The index item to get (zero based)</param>\n");
+            source.Append("\t///<returns>The data component (as a type) at the requested number (ordinal)</returns>\n");
+            source.Append("\t///</summary>\n");
+            source.Append("\tpublic IType this[int index] { \n\n");
+            source.Append("get{\n");
+            source.Append("\t\ttry { \n");
+            source.Append("\t\t\treturn this.data[index]; \n");
+            source.Append("\t\t} catch (System.ArgumentOutOfRangeException) { \n");
             source.Append("\t\t\tthrow new DataTypeException(\"Element \" + index + \" doesn't exist in ");
             source.Append(dataTypes.Length);
             source.Append(" element ");
             source.Append(dataType);
-            source.Append(" composite\"); \r\n");
-            source.Append("\t\t} \r\n");
-            source.Append("\t} \r\n");
-            source.Append("\t} \r\n");
+            source.Append(" composite\"); \n");
+            source.Append("\t\t} \n");
+            source.Append("\t} \n");
+            source.Append("\t} \n");
 
             // make type-specific accessors ...
             for (var i = 0; i < dataTypes.Length; i++)
             {
                 var dtName = SourceGenerator.GetAlternateType(dataTypes[i], version);
-                source.Append("\t///<summary>\r\n");
+                source.Append("\t///<summary>\n");
                 source.Append("\t/// Returns ");
                 source.Append(GetDescription(descriptions[i]));
                 source.Append(" (component #");
                 source.Append(i);
-                source.Append(").  This is a convenience method that saves you from \r\n");
-                source.Append("\t/// casting and handling an exception.\r\n");
-                source.Append("\t///</summary>\r\n");
+                source.Append(").  This is a convenience method that saves you from \n");
+                source.Append("\t/// casting and handling an exception.\n");
+                source.Append("\t///</summary>\n");
                 source.Append("\tpublic ");
                 source.Append(dtName);
                 source.Append(" ");
@@ -496,25 +496,25 @@ namespace NHapi.SourceGeneration.Generators
                     source.Append("_" + i);
                 }
 
-                source.Append(" {\r\n");
-                source.Append("get{\r\n");
+                source.Append(" {\n");
+                source.Append("get{\n");
                 source.Append("\t   ");
                 source.Append(dtName);
-                source.Append(" ret = null;\r\n");
-                source.Append("\t   try {\r\n");
+                source.Append(" ret = null;\n");
+                source.Append("\t   try {\n");
                 source.Append("\t      ret = (");
                 source.Append(dtName);
                 source.Append(")this[");
                 source.Append(i);
-                source.Append("];\r\n");
-                source.Append("\t   } catch (DataTypeException e) {\r\n");
+                source.Append("];\n");
+                source.Append("\t   } catch (DataTypeException e) {\n");
                 source.Append(
-                    "\t      HapiLogFactory.GetHapiLog(this.GetType()).Error(\"Unexpected problem accessing known data type component - this is a bug.\", e);\r\n");
-                source.Append("\t      throw new System.Exception(\"An unexpected error occurred\",e);\r\n");
-                source.Append("\t   }\r\n");
-                source.Append("\t   return ret;\r\n");
-                source.Append("}\r\n\r\n");
-                source.Append("}\r\n");
+                    "\t      HapiLogFactory.GetHapiLog(this.GetType()).Error(\"Unexpected problem accessing known data type component - this is a bug.\", e);\n");
+                source.Append("\t      throw new System.Exception(\"An unexpected error occurred\",e);\n");
+                source.Append("\t   }\n");
+                source.Append("\t   return ret;\n");
+                source.Append("}\n\n");
+                source.Append("}\n");
             }
 
             /*if (correspondingControlInterface != null) {
