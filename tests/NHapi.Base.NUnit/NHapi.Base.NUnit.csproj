@@ -17,7 +17,7 @@
 
   <ItemGroup>
     <PackageReference Include="NUnit" Version="5.0.0" />
-    <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
     <PackageReference Include="TimeZoneConverter" Version="8.0.1" />
 
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
