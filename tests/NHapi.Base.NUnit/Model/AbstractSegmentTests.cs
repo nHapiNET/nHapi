@@ -13,17 +13,14 @@
     [TestFixture]
     public class AbstractSegmentTests
     {
-        private DefaultModelClassFactory factory;
-        private NHapi.Model.V26.Message.ADT_A01 message;
         private NHapi.Model.V26.Segment.PID pid;
         private V24Segment.MSH msh;
 
         [SetUp]
         public void SetUp()
         {
-            factory = new DefaultModelClassFactory();
-            message = new NHapi.Model.V26.Message.ADT_A01();
-            pid = message.PID;
+            var factory = new DefaultModelClassFactory();
+            pid = new NHapi.Model.V26.Message.ADT_A01().PID;
             msh = new V24Segment.MSH(new GenericMessage.V25(factory), factory);
         }
 
