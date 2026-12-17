@@ -129,12 +129,14 @@
         [Test]
         public void GetStructureName_ReturnsMsh()
         {
+            // Act & Assert
             Assert.That(msh.GetStructureName(), Is.EqualTo("MSH"));
         }
 
         [Test]
         public void GetStructureName_PID_ReturnsPid()
         {
+            // Act & Assert
             Assert.That(pid.GetStructureName(), Is.EqualTo("PID"));
         }
         #endregion
@@ -143,7 +145,10 @@
         [Test]
         public void GetFieldDescription_ValidField_ReturnsDescription()
         {
+            // Act
             var desc = pid.GetFieldDescription(3);
+
+            // Assert
             Assert.That(desc, Is.EqualTo("Patient Identifier List"));
         }
         #endregion
@@ -152,15 +157,18 @@
         [Test]
         public void GetTotalFieldRepetitionsUsed_NoAccess_ReturnsZero()
         {
+            // Act & Assert
             Assert.That(pid.GetTotalFieldRepetitionsUsed(3), Is.EqualTo(0));
         }
 
         [Test]
         public void GetTotalFieldRepetitionsUsed_AfterAccess_ReturnsCount()
         {
+            // Arrange
             pid.GetField(3, 0);
             pid.GetField(3, 1);
 
+            // Act & Assert
             Assert.That(pid.GetTotalFieldRepetitionsUsed(3), Is.EqualTo(2));
         }
         #endregion
@@ -169,12 +177,14 @@
         [Test]
         public void IsRequired_RequiredField_ReturnsTrue()
         {
+            // Act & Assert
             Assert.That(pid.IsRequired(3), Is.True);
         }
 
         [Test]
         public void IsRequired_OptionalField_ReturnsFalse()
         {
+            // Act & Assert
             Assert.That(pid.IsRequired(1), Is.False);
         }
 
@@ -195,6 +205,7 @@
         [Test]
         public void GetLength_ValidField_ReturnsLength()
         {
+            // Act & Assert
             // PID-1 is SI with length 4
             Assert.That(pid.GetLength(1), Is.EqualTo(4));
         }
@@ -216,6 +227,7 @@
         [Test]
         public void GetMaxCardinality_SingleRepField_ReturnsOne()
         {
+            // Act & Assert
             // PID-1 maxReps=1
             Assert.That(pid.GetMaxCardinality(1), Is.EqualTo(1));
         }
@@ -223,6 +235,7 @@
         [Test]
         public void GetMaxCardinality_UnlimitedRepField_ReturnsIntMaxValue()
         {
+            // Act & Assert
             // PID-3 maxReps=0 in definition → stored as int.MaxValue (unlimited)
             Assert.That(pid.GetMaxCardinality(3), Is.EqualTo(int.MaxValue));
         }
@@ -244,25 +257,31 @@
         [Test]
         public void RemoveRepetition_ByIndex_ReducesCount()
         {
+            // Arrange
             pid.GetField(3, 0);
             pid.GetField(3, 1);
 
+            // Act
             pid.RemoveRepetition(3, 0);
 
+            // Assert
             Assert.That(pid.GetTotalFieldRepetitionsUsed(3), Is.EqualTo(1));
         }
 
         [Test]
         public void RemoveRepetition_ByIndex_EmptyField_ThrowsHL7Exception()
         {
+            // Act & Assert
             Assert.That(() => pid.RemoveRepetition(3, 0), Throws.TypeOf<HL7Exception>());
         }
 
         [Test]
         public void RemoveRepetition_ByIndex_OutOfRange_ThrowsHL7Exception()
         {
+            // Arrange
             pid.GetField(3, 0);
 
+            // Act & Assert
             Assert.That(() => pid.RemoveRepetition(3, 5), Throws.TypeOf<HL7Exception>());
         }
 
@@ -282,28 +301,35 @@
         [Test]
         public void RemoveRepetition_ByItem_ReducesCount()
         {
+            // Arrange
             var rep = pid.GetField(3, 0);
             pid.GetField(3, 1);
 
+            // Act
             pid.RemoveRepetition(3, rep);
 
+            // Assert
             Assert.That(pid.GetTotalFieldRepetitionsUsed(3), Is.EqualTo(1));
         }
 
         [Test]
         public void RemoveRepetition_ByItem_EmptyField_ThrowsHL7Exception()
         {
+            // Arrange
             var someType = pid.GetField(1, 0);
 
+            // Act & Assert
             Assert.That(() => pid.RemoveRepetition(3, someType), Throws.TypeOf<HL7Exception>());
         }
 
         [Test]
         public void RemoveRepetition_ByItem_ItemNotContained_ThrowsHL7Exception()
         {
+            // Arrange
             pid.GetField(3, 0);
             var foreignType = pid.GetField(1, 0);
 
+            // Act & Assert
             Assert.That(() => pid.RemoveRepetition(3, foreignType), Throws.TypeOf<HL7Exception>());
         }
 
@@ -326,6 +352,7 @@
         [Test]
         public void FindField_ExistingField_ReturnsZeroBasedIndex()
         {
+            // Act & Assert
             // PID-3 description "Patient Identifier List" → stripped → "PatientIdentifierList"
             Assert.That(pid.FindField("PatientIdentifierList"), Is.EqualTo(2));
         }
@@ -333,6 +360,7 @@
         [Test]
         public void FindField_NotFound_ReturnsNegativeOne()
         {
+            // Act & Assert
             Assert.That(pid.FindField("DoesNotExist"), Is.EqualTo(-1));
         }
         #endregion
