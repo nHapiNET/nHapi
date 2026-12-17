@@ -208,7 +208,11 @@ namespace NHapi.Base.PreParser
                 var parseThisSegment = messageMask.Any(m => segmentIdAsDatumPath.StartsWith(m))
                     || messageMask.Any(m => m.StartsWith(segmentIdAsDatumPath));
 
-                if (parseThisSegment && (segment[3] == encodingCharacters.FieldSeparator))
+                // A segment with nothing after its ID, such as a bare "NTE", has no fields to read. HAPI skips it
+                // too, because its charAt(3) throws and the exception is caught.
+                if (parseThisSegment
+                    && segment.Length > 3
+                    && segment[3] == encodingCharacters.FieldSeparator)
                 {
                     var handler = new Er7SegmentHandler(encodingCharacters, props)
                     {
