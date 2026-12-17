@@ -78,6 +78,19 @@ namespace NHapi.Base.NUnit.PreParser
         }
 
         [Test]
+        public void GetFields_Er7SegmentHasNoFields_ReturnsNullForThatPath()
+        {
+            // Arrange
+            var message = "MSH|^~\\&|A||||2006||ADT^A01|1|P|2.5\rNTE\rPID|1";
+
+            // Act
+            var results = PreParser.GetFields(message, "NTE-1", "PID-1");
+
+            // Assert
+            Assert.That(results, Is.EqualTo(new[] { null, "1" }));
+        }
+
+        [Test]
         public void GetFields_Er7PathsRequestedOutOfMessageOrder_ReturnsValuesInRequestOrder()
         {
             // Arrange / Act

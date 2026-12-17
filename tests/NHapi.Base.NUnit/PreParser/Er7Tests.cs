@@ -104,6 +104,25 @@
         }
 
         [Test]
+        public void TryParseMessage_NullMaskAndSegmentHasNoFields_SkipsThatSegment()
+        {
+            // Arrange
+            var message = "MSH|^~\\&|A||||2006||ADT^A01|1|P|2.5\rNTE\rNTE|x\rPID|1";
+
+            // Act
+            var parsed = Er7.TryParseMessage(message, null, out var results);
+
+            Assert.Multiple(() =>
+            {
+                // Assert
+                Assert.That(parsed, Is.True);
+                Assert.That(results["PID[0]-1[0]-1-1"], Is.EqualTo("1"));
+                Assert.That(results["NTE[1]-1[0]-1-1"], Is.EqualTo("x"));
+                Assert.That(results.Keys, Has.None.StartsWith("NTE[0]"));
+            });
+        }
+
+        [Test]
         public void TryParseMessage_SegmentOnlyMask_ReturnsValuesFromThatSegment()
         {
             // Arrange
