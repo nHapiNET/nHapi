@@ -17,9 +17,11 @@ namespace NHapi.Base
     /// a custom version. <see cref="VersionRulesRegistry"/> resolves the rules for a version.
     /// </para>
     /// <para>
-    /// Instances are immutable. A new instance holds the most conservative values, and the
-    /// <c>With</c> methods return a changed copy, so later releases can add rules without breaking
-    /// code that builds them.
+    /// Instances are immutable, and the <c>With</c> methods return a changed copy. There's no
+    /// public constructor. To describe another version, start from rules that already exist with
+    /// <c>registry.Resolve(parent).WithVersion(version)</c>, which copies every rule of the parent.
+    /// Building rules from scratch would silently give the most conservative value for any rule
+    /// added in a later release, whereas a copy keeps the parent's value.
     /// </para>
     /// <para>
     /// These are encoding rules, not a conformance profile. They say how nHapi treats a version
@@ -40,7 +42,11 @@ namespace NHapi.Base
         /// </summary>
         /// <param name="version">The version the rules describe.</param>
         /// <exception cref="ArgumentNullException">If <paramref name="version"/> is <see langword="null"/>.</exception>
-        public VersionRules(Hl7Version version)
+        /// <remarks>
+        /// Internal so that callers copy existing rules with <see cref="WithVersion"/> instead,
+        /// and so pick up rules added in later releases.
+        /// </remarks>
+        internal VersionRules(Hl7Version version)
         {
             Version = version ?? throw new ArgumentNullException(nameof(version));
         }
@@ -59,9 +65,9 @@ namespace NHapi.Base
 
         /// <summary>
         /// Gets the version these rules describe. It's <see langword="null"/> for the fallback
-        /// rules and for copies made from them without <see cref="WithVersion"/>, which can't be
-        /// registered. Check <see cref="IsFallback"/> rather than testing for
-        /// <see langword="null"/>.
+        /// rules (<see cref="VersionRulesRegistry.Fallback"/>) and for copies made from them
+        /// without <see cref="WithVersion"/>, which can't be registered. Check
+        /// <see cref="IsFallback"/> rather than testing for <see langword="null"/>.
         /// </summary>
         public Hl7Version Version { get; private set; }
 
@@ -76,7 +82,9 @@ namespace NHapi.Base
         /// <summary>
         /// Gets a value indicating whether a truncation character declared as the fifth MSH-2
         /// character is honoured. When <see langword="false"/>, a fifth character is ignored and
-        /// the version has no truncation character.
+        /// the version has no truncation character, so
+        /// <see cref="VersionRulesRegistry.Register"/> accepts such rules only without a
+        /// <see cref="DefaultTruncationCharacter"/>.
         /// </summary>
         /// <remarks>
         /// This describes the behaviour #949 implements, and nothing in nHapi reads it until #949
@@ -120,7 +128,9 @@ namespace NHapi.Base
         internal static VersionRules FallbackRules { get; } = new VersionRules();
 
         /// <summary>
-        /// Returns a copy of these rules for another version, keeping every other value.
+        /// Returns a copy of these rules for another version, keeping every other value. This is
+        /// how to create rules for a new version: resolve the version it derives from, then copy
+        /// it, as in <c>registry.Register(registry.Resolve("2.4").WithVersion(version))</c>.
         /// </summary>
         /// <param name="version">The version the copy describes.</param>
         /// <returns>The changed copy.</returns>
