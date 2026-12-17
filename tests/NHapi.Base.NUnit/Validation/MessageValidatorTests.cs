@@ -148,7 +148,7 @@ namespace NHapi.Base.NUnit.Validation
 #pragma warning restore CS0618
 
             public ValidationException[] Test(IMessage msg) =>
-                new[] { new ValidationException("rule failure") };
+                new[] { new ValidationException($"{Description}: {msg.GetStructureName()}") };
         }
 
         private sealed class AlwaysFailEncodingRule : IEncodingRule
@@ -162,7 +162,7 @@ namespace NHapi.Base.NUnit.Validation
 #pragma warning restore CS0618
 
             public ValidationException[] Test(string msg) =>
-                new[] { new ValidationException("encoding rule failure") };
+                new[] { new ValidationException($"{Description}: {msg.Length} characters") };
         }
 #pragma warning restore SA1201
     }
