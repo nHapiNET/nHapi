@@ -12,8 +12,9 @@ jobs:
     name: Build And Test ${{matrix.os}}
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macOS-latest]
+        os: [ubuntu-latest, windows-latest, ubuntu-24.04-arm, windows-11-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -23,12 +24,12 @@ jobs:
           global-json-file: global.json
 
       - name: Restore nHapi (Windows)
-        if: matrix.os == 'windows-latest'
+        if: runner.os == 'Windows'
         run: |
           dotnet restore nHapi.sln --configfile build\.nuget\NuGet.config
 
       - name: Restore nHapi (Non-Windows)
-        if: matrix.os != 'windows-latest'
+        if: runner.os != 'Windows'
         run: |
           dotnet restore nHapi.sln --configfile build/.nuget/NuGet.config
 
@@ -37,7 +38,7 @@ jobs:
           dotnet build nHapi.sln -c Release --no-restore
 
       - name: Run tests for all target frameworks (Windows)
-        if: matrix.os == 'windows-latest'
+        if: runner.os == 'Windows'
         run: |
           dotnet test --project tests\NHapi.Base.NUnit\NHapi.Base.NUnit.csproj --results-directory TestResults -c Release -f net462 --no-restore --no-build
           dotnet test --project tests\NHapi.Base.NUnit\NHapi.Base.NUnit.csproj --results-directory TestResults -c Release -f net10.0 --no-restore --no-build
@@ -51,7 +52,7 @@ jobs:
           dotnet run -c Release --project tests\NHapi.Benchmarks\NHapi.Benchmarks.csproj -f net10.0 --no-restore --no-build
 
       - name: Run tests for all target frameworks (Non-Windows)
-        if: matrix.os != 'windows-latest'
+        if: runner.os != 'Windows'
         run: |
           dotnet test --project tests/NHapi.Base.NUnit/NHapi.Base.NUnit.csproj --results-directory TestResults --results-directory-layout per-module --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml -c Release -f net10.0 --no-restore --no-build
           dotnet test --project tests/NHapi.NUnit.SourceGeneration/NHapi.NUnit.SourceGeneration.csproj --results-directory TestResults -c Release -f net10.0 --no-restore --no-build
