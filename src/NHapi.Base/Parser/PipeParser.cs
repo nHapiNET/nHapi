@@ -977,9 +977,10 @@ namespace NHapi.Base.Parser
                     ErrorCode.DATA_TYPE_ERROR);
             }
 
-            // Read MSH-2 the same way as when parsing, so any message which was parsed can be encoded again.
-            // Create ignores a fifth character the version's rules don't honour, or one which can't be a
-            // truncation character.
+            // Read MSH-2 the same way as when parsing, so a fifth character is treated the same way on both
+            // paths. Create ignores a fifth character the version's rules don't honour, or one which can't be a
+            // truncation character. An MSH-2 value shorter than 4 or longer than 5 characters was rejected above,
+            // even if the message was parsed with it.
             return EncodingCharacters.Create(fieldSep, encCharString, msh.Message.Version);
         }
 

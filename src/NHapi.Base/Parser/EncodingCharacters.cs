@@ -55,15 +55,21 @@ namespace NHapi.Base.Parser
         /// the Truncation Character, which v2.7 introduced without fixing its position.
         /// If a fifth character is given which can be a truncation character, it is used as the
         /// truncation character and <see cref="HasTruncationCharacter"/> is set. A fifth character
-        /// which is the field separator or a control character is ignored, as when parsing, rather
-        /// than rejected, so existing callers keep working. Otherwise
+        /// which is the field separator, or a control character other than whitespace, is ignored
+        /// rather than rejected, so existing callers keep working. The constructor is stricter than
+        /// parsing in other ways: a fifth character which repeats one of the first four, and
+        /// whitespace or a null character anywhere in a value that isn't blank, still throw
+        /// <see cref="HL7Exception"/>. Characters after the fifth are ignored, but must still be
+        /// unique. When no fifth character is used,
         /// <see cref="DefaultTruncationCharacter"/> is used and <see cref="HasTruncationCharacter"/>
         /// isn't set, whatever the message version. For example, parsing a single v2.8 segment with
         /// <see cref="PipeParser.Parse(Model.ISegment, string, EncodingCharacters)"/> and four encoding
         /// characters keeps \P\ as written. Pass a fifth character, or set
         /// <see cref="HasTruncationCharacter"/>, to decode it.
         /// </param>
-        /// <exception cref="HL7Exception">If encoding characters are not unique.</exception>
+        /// <exception cref="HL7Exception">
+        /// If the encoding characters aren't unique, or any of them is whitespace or a null character.
+        /// </exception>
         public EncodingCharacters(char fieldSeparator, string encodingCharacters)
         {
             if (char.IsWhiteSpace(fieldSeparator) || fieldSeparator == char.MinValue)
@@ -354,7 +360,9 @@ namespace NHapi.Base.Parser
         /// Only the first four MSH-2 characters, and a fifth which can be a truncation character, are read.
         /// Anything else, such as further characters, or a fifth character which is whitespace, a control
         /// character, the field separator or a repeat of another encoding character, is ignored. Parsing and
-        /// encoding both use this, so any MSH-2 value a message is parsed with can be encoded again.
+        /// encoding both use this, so they treat a fifth character the same way. Encoding still rejects an
+        /// MSH-2 value shorter than 4 or longer than 5 characters before calling this, even one a message was
+        /// parsed with.
         /// </para>
         /// <para>
         /// Which truncation character is in use follows the <see cref="VersionRules"/> that
