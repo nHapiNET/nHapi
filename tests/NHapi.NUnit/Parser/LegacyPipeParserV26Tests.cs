@@ -2,7 +2,6 @@
 {
     using System;
     using System.Collections.Generic;
-    using System.IO;
     using System.Linq;
 
     using global::NUnit.Framework;
@@ -315,30 +314,6 @@
                     });
                 }
             }
-        }
-
-        [Test]
-        [Ignore("Contains a path that does not exist within the solution.")]
-        public void ParseKnownMessageTypeFromFile()
-        {
-            var filePath = @"C:\Users\Duane\Desktop\ParseErrors\20160628_142635469_b94dde77-857a-4881-8915-6814809c5442.HL7";
-            var fileContents = File.ReadAllText(filePath);
-
-            var parser = new LegacyPipeParser();
-            var msg = parser.Parse(fileContents);
-
-            Assert.That(msg, Is.Not.Null, "Message should not be null");
-            var oruR01 = (ORU_R01)msg;
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(oruR01.MSH.MessageType.TriggerEvent.Value, Is.EqualTo("R01"));
-                Assert.That(oruR01.GetPATIENT_RESULT(0).PATIENT.PID.SetIDPID.Value, Is.EqualTo(null));
-            });
-            var knownDTM = oruR01.GetPATIENT_RESULT(0).GetORDER_OBSERVATION(0).GetOBSERVATION(0).OBX.ValueType.Value;
-            Assert.That(knownDTM, Is.EqualTo("DTM"));
-            var knownDTMValue = oruR01.GetPATIENT_RESULT(0).GetORDER_OBSERVATION(0).GetOBSERVATION(0).OBX.GetObservationValue(0).Data as DTM;
-            Assert.That(knownDTMValue.ToString(), Is.EqualTo("20160627041809+0000"));
         }
 
         /// <summary>
