@@ -71,12 +71,16 @@
             Assert.That(result.BodyName, Is.EqualTo("utf-8"));
         }
 
-        [Test]
-        public void CheckCharset_MessageIsUtf16BigEndianBytesWithBom_ReturnsEncodingFromMsh18()
+        [TestCase("utf-8", 65001)]
+        [TestCase("utf-16", 1200)]
+        [TestCase("utf-16BE", 1201)]
+        [TestCase("utf-32", 12000)]
+        [TestCase("utf-32BE", 12001)]
+        public void CheckCharset_MessageIsBytesWithBom_ReturnsEncodingFromBomRatherThanMsh18(string bomName, int codePage)
         {
             // Arrange
-            var messageBytes = GetBom("utf-16BE")
-                .Concat(Encoding.BigEndianUnicode.GetBytes(
+            var messageBytes = GetBom(bomName)
+                .Concat(Encoding.GetEncoding(codePage).GetBytes(
                     "MSH|^~\\&|XPress Arrival||||200610120839||ORU^R01|EBzH1711114101206|P|2.3|||AL|||8859/1\r"
                     + "PID|1||1711114||Appt^Test||19720501||||||||||||001020006\r"))
                 .ToArray();
@@ -85,7 +89,7 @@
             var result = CharSetUtility.CheckCharset(messageBytes);
 
             // Assert
-            Assert.That(result.BodyName, Is.EqualTo("iso-8859-1"));
+            Assert.That(result.CodePage, Is.EqualTo(codePage));
         }
 
         [Test]
