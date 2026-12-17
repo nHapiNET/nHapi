@@ -400,9 +400,8 @@
         public void Create_RulesWithAnotherDefaultTruncationCharacter_UsesThatDefault()
         {
             // Arrange
-            var rules = new VersionRules(Hl7Version.Parse("2.8-XL"))
-                .WithHonoursDeclaredTruncationCharacter(true)
-                .WithTruncationCharacterAlwaysInUse(true)
+            var rules = new VersionRulesRegistry().Resolve("2.8")
+                .WithVersion(Hl7Version.Parse("2.8-XL"))
                 .WithDefaultTruncationCharacter('$');
 
             // Act
