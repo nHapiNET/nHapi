@@ -86,12 +86,17 @@ namespace NHapi.Base
         /// <summary>
         /// Gets the registry nHapi uses.
         /// </summary>
+        /// <remarks>
+        /// It's shared by the whole process, so a registration affects every parser in it.
+        /// Configure it once at startup, before parsing any messages.
+        /// </remarks>
         public static VersionRulesRegistry Shared { get; } = new VersionRulesRegistry();
 
         /// <summary>
         /// Gets the rules used when no others apply. They hold the most conservative values (no
-        /// truncation character), and <see cref="VersionRules.IsFallback"/> is
-        /// <see langword="true"/>.
+        /// truncation character), <see cref="VersionRules.IsFallback"/> is
+        /// <see langword="true"/> and <see cref="VersionRules.Version"/> is
+        /// <see langword="null"/>.
         /// </summary>
         public static VersionRules Fallback => VersionRules.FallbackRules;
 
@@ -103,6 +108,10 @@ namespace NHapi.Base
         /// The resolved rules, or <see cref="Fallback"/> if <paramref name="version"/> is
         /// <see langword="null"/> or not a valid version string.
         /// </returns>
+        /// <remarks>
+        /// A bare <c>Resolve(null)</c> is ambiguous between the two overloads and doesn't
+        /// compile. Cast the argument to <see cref="string"/> or <see cref="Hl7Version"/>.
+        /// </remarks>
         public VersionRules Resolve(string version)
         {
             return Hl7Version.TryParse(version, out var parsed) ? Resolve(parsed) : Fallback;
@@ -114,6 +123,10 @@ namespace NHapi.Base
         /// </summary>
         /// <param name="version">The version.</param>
         /// <returns>The resolved rules, never <see langword="null"/>.</returns>
+        /// <remarks>
+        /// To create rules for a new version, copy the rules this returns for the version it
+        /// derives from with <see cref="VersionRules.WithVersion"/>, then register the copy.
+        /// </remarks>
         public VersionRules Resolve(Hl7Version version)
         {
             if (version is null || version.Major != 2)
@@ -128,6 +141,12 @@ namespace NHapi.Base
         /// Registers rules for their <see cref="VersionRules.Version"/>, replacing any rules
         /// registered for that version and overriding built-in rules.
         /// </summary>
+        /// <remarks>
+        /// Build the rules from existing ones, for example
+        /// <c>Register(Resolve("2.4").WithVersion(Hl7Version.Parse("2.4-AU")))</c>, so they keep
+        /// the parent's value for every rule. On <see cref="Shared"/>, register at startup,
+        /// before parsing, because the change affects every parser in the process.
+        /// </remarks>
         /// <param name="rules">The rules to register.</param>
         /// <exception cref="ArgumentNullException">If <paramref name="rules"/> is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentException">
@@ -135,7 +154,7 @@ namespace NHapi.Base
         /// version other than 2, have a default truncation character that isn't printable ASCII
         /// (0x21 to 0x7E) or is one of the standard delimiters (<c>|^~\&amp;</c>), or say a
         /// truncation character is always in use without a default or without honouring a
-        /// declared one.
+        /// declared one, or have a default truncation character without honouring a declared one.
         /// </exception>
         public void Register(VersionRules rules)
         {
@@ -226,6 +245,13 @@ namespace NHapi.Base
             {
                 throw new ArgumentException(
                     "A truncation character can only always be in use when a declared truncation character is honoured.",
+                    nameof(rules));
+            }
+
+            if (truncationCharacter.HasValue && !rules.HonoursDeclaredTruncationCharacter)
+            {
+                throw new ArgumentException(
+                    "A default truncation character needs a declared truncation character to be honoured.",
                     nameof(rules));
             }
         }
