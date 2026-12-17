@@ -57,6 +57,21 @@
         }
 
         [Test]
+        public void CheckCharset_Msh2HasTruncationCharacter_ReturnsEncodingFromMsh18()
+        {
+            // Arrange
+            var message =
+                "MSH|^~\\&#|XPress Arrival||||200610120839||ORU^R01|EBzH1711114101206|P|2.8|||AL|||UNICODE UTF-8\r"
+                + "PID|1||1711114||Appt^Test||19720501||||||||||||001020006\r";
+
+            // Act
+            var result = CharSetUtility.CheckCharset(message);
+
+            // Assert
+            Assert.That(result.BodyName, Is.EqualTo("utf-8"));
+        }
+
+        [Test]
         public void CheckCharset_MessageIsUtf16BigEndianBytesWithBom_ReturnsEncodingFromMsh18()
         {
             // Arrange
