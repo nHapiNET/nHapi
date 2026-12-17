@@ -99,6 +99,32 @@
                 Throws.ArgumentNullException);
         }
 
+        #region GetField
+        [Test]
+        public void GetField_FieldNumberZero_ThrowsHL7ExceptionWithFieldCount()
+        {
+            // Arrange
+            var expected = OutOfRangeMessage("field", 0);
+
+            // Act / Assert
+            Assert.That(
+                () => pid.GetField(0),
+                Throws.TypeOf<HL7Exception>().With.Message.EqualTo(expected));
+        }
+
+        [Test]
+        public void GetField_WithRep_FieldNumberZero_ThrowsHL7ExceptionWithFieldCount()
+        {
+            // Arrange
+            var expected = OutOfRangeMessage("field", 0);
+
+            // Act / Assert
+            Assert.That(
+                () => pid.GetField(0, 0),
+                Throws.TypeOf<HL7Exception>().With.Message.EqualTo(expected));
+        }
+        #endregion
+
         #region GetStructureName
         [Test]
         public void GetStructureName_ReturnsMsh()
@@ -155,7 +181,13 @@
         [Test]
         public void IsRequired_OutOfRange_ThrowsHL7Exception()
         {
-            Assert.That(() => pid.IsRequired(9999), Throws.TypeOf<HL7Exception>());
+            // Arrange
+            var expected = OutOfRangeMessage("optionality of field", 9999);
+
+            // Act / Assert
+            Assert.That(
+                () => pid.IsRequired(9999),
+                Throws.TypeOf<HL7Exception>().With.Message.EqualTo(expected));
         }
         #endregion
 
@@ -170,7 +202,13 @@
         [Test]
         public void GetLength_OutOfRange_ThrowsHL7Exception()
         {
-            Assert.That(() => pid.GetLength(9999), Throws.TypeOf<HL7Exception>());
+            // Arrange
+            var expected = OutOfRangeMessage("max length of field", 9999);
+
+            // Act / Assert
+            Assert.That(
+                () => pid.GetLength(9999),
+                Throws.TypeOf<HL7Exception>().With.Message.EqualTo(expected));
         }
         #endregion
 
@@ -192,7 +230,13 @@
         [Test]
         public void GetMaxCardinality_OutOfRange_ThrowsHL7Exception()
         {
-            Assert.That(() => pid.GetMaxCardinality(9999), Throws.TypeOf<HL7Exception>());
+            // Arrange
+            var expected = OutOfRangeMessage("cardinality of field", 9999);
+
+            // Act / Assert
+            Assert.That(
+                () => pid.GetMaxCardinality(9999),
+                Throws.TypeOf<HL7Exception>().With.Message.EqualTo(expected));
         }
         #endregion
 
@@ -222,6 +266,19 @@
             Assert.That(() => pid.RemoveRepetition(3, 5), Throws.TypeOf<HL7Exception>());
         }
 
+        [TestCase(0)]
+        [TestCase(9999)]
+        public void RemoveRepetition_ByIndex_FieldNumberOutOfRange_ThrowsHL7ExceptionWithFieldCount(int fieldNum)
+        {
+            // Arrange
+            var expected = OutOfRangeMessage("field", fieldNum);
+
+            // Act / Assert
+            Assert.That(
+                () => pid.RemoveRepetition(fieldNum, 0),
+                Throws.TypeOf<HL7Exception>().With.Message.EqualTo(expected));
+        }
+
         [Test]
         public void RemoveRepetition_ByItem_ReducesCount()
         {
@@ -249,6 +306,20 @@
 
             Assert.That(() => pid.RemoveRepetition(3, foreignType), Throws.TypeOf<HL7Exception>());
         }
+
+        [TestCase(0)]
+        [TestCase(9999)]
+        public void RemoveRepetition_ByItem_FieldNumberOutOfRange_ThrowsHL7ExceptionWithFieldCount(int fieldNum)
+        {
+            // Arrange
+            var item = pid.GetField(1, 0);
+            var expected = OutOfRangeMessage("field", fieldNum);
+
+            // Act / Assert
+            Assert.That(
+                () => pid.RemoveRepetition(fieldNum, item),
+                Throws.TypeOf<HL7Exception>().With.Message.EqualTo(expected));
+        }
         #endregion
 
         #region FindField
@@ -265,5 +336,10 @@
             Assert.That(pid.FindField("DoesNotExist"), Is.EqualTo(-1));
         }
         #endregion
+
+#pragma warning disable SA1201
+        private string OutOfRangeMessage(string what, int number) =>
+            $"Can't retrieve {what} {number} from segment {pid.GetType().FullName} - there are only {pid.NumFields()} fields.";
+#pragma warning restore SA1201
     }
 }
