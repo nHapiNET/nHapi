@@ -139,7 +139,7 @@
         [TestCase("ISO IR87")]
         [TestCase("ISO IR159")]
         [TestCase("CNS 11643-1992")]
-        public void CheckCharset_WhenEncodingNotSupportByPlatform_ThrowsArgumentException(string hl7CharSet)
+        public void CheckCharset_WhenEncodingNotSupportByPlatform_ReturnsDefaultEncoding(string hl7CharSet)
         {
             // Arrange
             var message =
@@ -149,10 +149,11 @@
                 + "OBR|1|||ehipack^eHippa Acknowlegment|||200610120839|||||||||00002^eProvider^Electronic|||||||||F\r"
                 + "OBX|1||||STValue||||||F\r";
 
-            // Act / Assert
-            Assert.That(
-                () => CharSetUtility.CheckCharset(message),
-                Throws.ArgumentException);
+            // Act
+            var result = CharSetUtility.CheckCharset(message, Encoding.UTF8);
+
+            // Assert
+            Assert.That(result, Is.EqualTo(Encoding.UTF8));
         }
 
         [TestCase("ASCII", "us-ascii")] // ASCII
