@@ -133,6 +133,19 @@ namespace NHapi.Base.NUnit.PreParser
             Assert.That(results, Is.EqualTo(new[] { "b", null, "A01", "a" }));
         }
 
+        [TestCase("ZZZ-1")]
+        [TestCase("NTE(2)-1")]
+        [TestCase("PID-3")]
+        [TestCase("NTE-3(3)")]
+        public void GetFields_XmlPathIsMissing_ReturnsNullForThatPath(string pathSpec)
+        {
+            // Arrange / Act
+            var results = PreParser.GetFields(XMLMESSAGE, pathSpec, "MSH-9-1");
+
+            // Assert
+            Assert.That(results, Is.EqualTo(new[] { null, "ADT" }));
+        }
+
         [Test]
         public void GetFields_XmlPathsRequestedOutOfMessageOrder_ReturnsValuesInRequestOrder()
         {

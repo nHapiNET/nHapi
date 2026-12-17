@@ -153,13 +153,13 @@ namespace NHapi.Base.PreParser
             var nameSpace = message.Root?.Name.Namespace;
             var search =
                 message.Root?.Descendants(nameSpace + segment)
-                    .ElementAt((int)datumPath.Get(1));
+                    .ElementAtOrDefault((int)datumPath.Get(1));
 
             if (search?.HasElements == true)
             {
                 search = search.Elements()
                     .Where(x => HasElementNumber(x, (int)datumPath.Get(2)))
-                    .ElementAt((int)datumPath.Get(3));
+                    .ElementAtOrDefault((int)datumPath.Get(3));
             }
 
             if (search?.HasElements == true)
