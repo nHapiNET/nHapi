@@ -108,6 +108,208 @@ namespace NHapi.Base.NUnit.Model.Primitive
                 Assert.That(tm.GetGMTOffsetAsTimeSpan(), Is.EqualTo(expected.GetGMTOffsetAsTimeSpan()));
             });
         }
+
+        [Test]
+        public void Value_SetToNull_ReturnsNull()
+        {
+            // Arrange
+            var sut = new CommonTM { Value = null };
+
+            // Act / Assert
+            Assert.That(sut.Value, Is.Null);
+        }
+
+        [Test]
+        public void Value_SetToEmptyString_ReturnsNull()
+        {
+            // Arrange
+            var sut = new CommonTM { Value = string.Empty };
+
+            // Act / Assert -- getter returns null when stored value is empty (getter skips empty values)
+            Assert.That(sut.Value, Is.Null);
+        }
+
+        [Test]
+        public void Value_SetToQuotedEmptyString_ReturnsQuotedEmpty()
+        {
+            // Arrange
+            var sut = new CommonTM { Value = "\"\"" };
+
+            // Act / Assert
+            Assert.That(sut.Value, Is.EqualTo("\"\""));
+        }
+
+        [Test]
+        public void Value_ValidHourOnly_ParsesHour()
+        {
+            // Arrange
+            var sut = new CommonTM { Value = "13" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Value, Is.EqualTo("13"));
+            });
+        }
+
+        [Test]
+        public void Value_ValidHourMinute_ParsesHourAndMinute()
+        {
+            // Arrange
+            var sut = new CommonTM { Value = "1345" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Minute, Is.EqualTo(45));
+                Assert.That(sut.Value, Is.EqualTo("1345"));
+            });
+        }
+
+        [Test]
+        public void Value_ValidHourMinuteSecond_ParsesAll()
+        {
+            // Arrange
+            var sut = new CommonTM { Value = "134530" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Minute, Is.EqualTo(45));
+                Assert.That(sut.Second, Is.EqualTo(30));
+                Assert.That(sut.Value, Is.EqualTo("134530"));
+            });
+        }
+
+        [Test]
+        public void Value_ValidWithFractionalSeconds_ParsesFractSecond()
+        {
+            // Arrange
+            var sut = new CommonTM { Value = "134530.5" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Second, Is.EqualTo(30));
+                Assert.That(sut.FractSecond, Is.EqualTo(0.5f).Within(0.0001f));
+            });
+        }
+
+        [Test]
+        public void Value_WithPositiveGMTOffset_ParsesOffset()
+        {
+            // Arrange
+            var sut = new CommonTM { Value = "134530+0500" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.GMTOffset, Is.EqualTo(500));
+                Assert.That(sut.Value, Does.Contain("+0500"));
+            });
+        }
+
+        [Test]
+        public void Value_WithNegativeGMTOffset_ParsesNegativeOffset()
+        {
+            // Arrange
+            var sut = new CommonTM { Value = "134530-0500" };
+
+            // Assert
+            Assert.That(sut.GMTOffset, Is.EqualTo(-500));
+        }
+
+        [Test]
+        public void Value_InvalidLength_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert
+            Assert.That(() => sut.Value = "1", Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void Value_InvalidHour_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert
+            Assert.That(() => sut.Value = "24", Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void Value_InvalidMinute_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert
+            Assert.That(() => sut.Value = "1360", Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void Value_InvalidSecond_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert
+            Assert.That(() => sut.Value = "136060", Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void Value_InvalidOffsetLength_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert -- offset should be 5 chars (sign + 4 digits), "+05" is invalid
+            Assert.That(() => sut.Value = "13+05", Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void Value_InvalidOffsetHour_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert -- offset hour 25 is invalid
+            Assert.That(() => sut.Value = "134530+2500", Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void Value_InvalidOffsetMinute_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert -- offset minute 60 is invalid
+            Assert.That(() => sut.Value = "134530+0060", Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void DefaultConstructor_InitialisesPartsToZeroAndGMTOffsetToNotSetValue()
+        {
+            // Arrange / Act
+            var sut = new CommonTM();
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Hour, Is.EqualTo(0));
+                Assert.That(sut.Minute, Is.EqualTo(0));
+                Assert.That(sut.Second, Is.EqualTo(0));
+                Assert.That(sut.FractSecond, Is.EqualTo(0f));
+                Assert.That(sut.GMTOffset, Is.EqualTo(CommonTM.GMTOffsetNotSetValue));
+                Assert.That(sut.Value, Is.Null);
+            });
+        }
         #endregion
 
         #region GMTOffset
@@ -147,6 +349,41 @@ namespace NHapi.Base.NUnit.Model.Primitive
                 Assert.That(tm.GetGMTOffsetAsTimeSpan(), Is.EqualTo(TimeSpan.FromHours(offsetHours)));
             });
         }
+
+        [TestCase(500)]
+        [TestCase(-300)]
+        [TestCase(0)]
+        public void Offset_ValidOffset_SetsGMTOffset(int offset)
+        {
+            // Arrange
+            var sut = new CommonTM { Value = "13" };
+
+            // Act
+            sut.Offset = offset;
+
+            // Assert
+            Assert.That(sut.GMTOffset, Is.EqualTo(offset));
+        }
+
+        [Test]
+        public void Offset_InvalidHourInOffset_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert -- 2500 means hour=25 which is invalid
+            Assert.That(() => sut.Offset = 2500, Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void Offset_InvalidMinuteInOffset_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert -- 0060 means minute=60 which is invalid
+            Assert.That(() => sut.Offset = 60, Throws.TypeOf<DataTypeException>());
+        }
         #endregion
 
         #region SetHourMinSecondPrecision
@@ -167,6 +404,35 @@ namespace NHapi.Base.NUnit.Model.Primitive
                 Assert.That(tm.Value, Is.EqualTo("123045.25"));
                 Assert.That(tm.GetValueAsTimeSpan(), Is.EqualTo(new TimeSpan(0, 12, 30, 45, 250)));
             });
+        }
+
+        [Test]
+        public void SetHourMinSecondPrecision_ValidInput_SetsAllFields()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act
+            sut.SetHourMinSecondPrecision(13, 45, 30.5f);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Minute, Is.EqualTo(45));
+                Assert.That(sut.Second, Is.EqualTo(30));
+                Assert.That(sut.FractSecond, Is.EqualTo(0.5f).Within(0.0001f));
+            });
+        }
+
+        [Test]
+        public void SetHourMinSecondPrecision_InvalidSecond_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert -- 60 seconds is invalid
+            Assert.That(() => sut.SetHourMinSecondPrecision(13, 45, 60f), Throws.TypeOf<DataTypeException>());
         }
         #endregion
 
@@ -207,6 +473,65 @@ namespace NHapi.Base.NUnit.Model.Primitive
 
             // Act / Assert
             Assert.That(tm.GetGMTOffsetAsTimeSpan(), Is.EqualTo(new TimeSpan(-5, -30, 0)));
+        }
+        #endregion
+
+        #region HourPrecision
+        [TestCase(0)]
+        [TestCase(12)]
+        [TestCase(23)]
+        public void HourPrecision_ValidHour_SetsValue(int hour)
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act
+            sut.HourPrecision = hour;
+
+            // Assert
+            Assert.That(sut.Hour, Is.EqualTo(hour));
+        }
+
+        [TestCase(-1)]
+        [TestCase(24)]
+        public void HourPrecision_InvalidHour_ThrowsDataTypeException(int hour)
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert
+            Assert.That(() => sut.HourPrecision = hour, Throws.TypeOf<DataTypeException>());
+        }
+        #endregion
+
+        #region SetHourMinutePrecision
+        [Test]
+        public void SetHourMinutePrecision_ValidInput_SetsHourAndMinute()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act
+            sut.SetHourMinutePrecision(13, 45);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Minute, Is.EqualTo(45));
+                Assert.That(sut.Value, Is.EqualTo("1345"));
+            });
+        }
+
+        [TestCase(-1)]
+        [TestCase(60)]
+        public void SetHourMinutePrecision_InvalidMinute_ThrowsDataTypeException(int min)
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act / Assert
+            Assert.That(() => sut.SetHourMinutePrecision(13, min), Throws.TypeOf<DataTypeException>());
         }
         #endregion
 

@@ -75,6 +75,195 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Act / Assert
             Assert.That(() => new CommonTS(value), Throws.TypeOf<DataTypeException>());
         }
+
+        [Test]
+        public void Value_SetToNull_ReturnsNull()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = null };
+
+            // Act / Assert
+            Assert.That(sut.Value, Is.Null);
+        }
+
+        [Test]
+        public void Value_SetToNull_YearIsZero()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = null };
+
+            // Act / Assert
+            Assert.That(sut.Year, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Value_SetToEmptyString_ValueGetterReturnsEmptyString()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = string.Empty };
+
+            // Act / Assert -- setter stores empty string in dt and tm; getter returns dt.Value which is string.Empty
+            Assert.That(sut.Value, Is.EqualTo(string.Empty));
+        }
+
+        [Test]
+        public void Value_SetToQuotedEmpty_ReturnsQuotedEmpty()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = "\"\"" };
+
+            // Act / Assert
+            Assert.That(sut.Value, Is.EqualTo("\"\""));
+        }
+
+        [Test]
+        public void Value_YearOnly_ParsesYear()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = "2006" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Month, Is.EqualTo(0));
+                Assert.That(sut.Day, Is.EqualTo(0));
+            });
+        }
+
+        [Test]
+        public void Value_YearMonth_ParsesYearAndMonth()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = "200607" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Month, Is.EqualTo(7));
+            });
+        }
+
+        [Test]
+        public void Value_YearMonthDay_ParsesDate()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = "20060704" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Month, Is.EqualTo(7));
+                Assert.That(sut.Day, Is.EqualTo(4));
+            });
+        }
+
+        [Test]
+        public void Value_DateAndHourMinute_ParsesAll()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = "200607041315" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Month, Is.EqualTo(7));
+                Assert.That(sut.Day, Is.EqualTo(4));
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Minute, Is.EqualTo(15));
+            });
+        }
+
+        [Test]
+        public void Value_DateTimeAndSeconds_ParsesFractSecond()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = "20060704131530" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Second, Is.EqualTo(30));
+                Assert.That(sut.FractSecond, Is.EqualTo(0f));
+            });
+        }
+
+        [Test]
+        public void Value_DateTimeWithPositiveOffset_ParsesGMTOffset()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = "200607041315+0500" };
+
+            // Assert
+            Assert.That(sut.GMTOffset, Is.EqualTo(500));
+        }
+
+        [Test]
+        public void Value_DateTimeWithNegativeOffset_ParsesNegativeGMTOffset()
+        {
+            // Arrange
+            var sut = new CommonTS { Value = "200607041315-0500" };
+
+            // Assert
+            Assert.That(sut.GMTOffset, Is.EqualTo(-500));
+        }
+
+        [Test]
+        public void Value_DateWithOffsetOnly_ParsesOffset()
+        {
+            // Arrange -- date + offset only, no time component
+            var sut = new CommonTS { Value = "20060704+0500" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.GMTOffset, Is.EqualTo(500));
+            });
+        }
+
+        [Test]
+        public void Value_TooShort_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTS();
+
+            // Act / Assert -- must be at least 4 chars
+            Assert.That(() => sut.Value = "200", Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void Value_TooLong_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTS();
+
+            // Act / Assert -- must not exceed 24 chars
+            Assert.That(() => sut.Value = "200607041315000000000000000", Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void Value_TimeComponentTooShort_ThrowsDataTypeException()
+        {
+            // Arrange -- 9 chars triggers time parse with only 1 time char, which is too short
+            var sut = new CommonTS();
+
+            // Act / Assert -- YYYYMMDD + 1 time char = 9 total, time component < 2 chars
+            Assert.That(() => sut.Value = "200607041", Throws.TypeOf<DataTypeException>());
+        }
+
+        [Test]
+        public void Value_InvalidOffsetLength_ThrowsDataTypeException()
+        {
+            // Arrange -- date + malformed offset (only 4 chars incl sign, needs 5)
+            var sut = new CommonTS();
+
+            // Act / Assert
+            Assert.That(() => sut.Value = "2006+050", Throws.TypeOf<DataTypeException>());
+        }
         #endregion
 
         #region SetDateSecondPrecision
@@ -95,6 +284,35 @@ namespace NHapi.Base.NUnit.Model.Primitive
                 Assert.That(ts.Value, Is.EqualTo("20100101123045.5"));
                 Assert.That(ts.GetValueAsDate(), Is.EqualTo(new DateTime(2010, 1, 1, 12, 30, 45, 500)));
             });
+        }
+
+        [Test]
+        public void SetDateSecondPrecision_ValidInput_SetsAllFields()
+        {
+            // Arrange
+            var sut = new CommonTS();
+
+            // Act
+            sut.SetDateSecondPrecision(2006, 7, 4, 13, 15, 30.5f);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Second, Is.EqualTo(30));
+                Assert.That(sut.FractSecond, Is.EqualTo(0.5f).Within(0.0001f));
+            });
+        }
+
+        [Test]
+        public void SetDateSecondPrecision_InvalidSecond_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTS();
+
+            // Act / Assert
+            Assert.That(() => sut.SetDateSecondPrecision(2006, 7, 4, 13, 15, 60f), Throws.TypeOf<DataTypeException>());
         }
         #endregion
 
@@ -356,6 +574,81 @@ namespace NHapi.Base.NUnit.Model.Primitive
 
             // Assert
             Assert.That(date?.Offset, Is.EqualTo(TimeSpan.FromHours(offsetHours)));
+        }
+        #endregion
+
+        #region Offset
+        [Test]
+        public void Offset_SetOnFreshInstance_StoresOffset()
+        {
+            // Arrange
+            var sut = new CommonTS();
+
+            // Act
+            sut.Offset = 100;
+
+            // Assert
+            Assert.That(sut.GMTOffset, Is.EqualTo(100));
+        }
+        #endregion
+
+        #region SetDatePrecision
+        [Test]
+        public void SetDatePrecision_ValidDate_SetsValue()
+        {
+            // Arrange
+            var sut = new CommonTS();
+
+            // Act
+            sut.SetDatePrecision(2006, 7, 4);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Month, Is.EqualTo(7));
+                Assert.That(sut.Day, Is.EqualTo(4));
+            });
+        }
+
+        [Test]
+        public void SetDatePrecision_InvalidMonth_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTS();
+
+            // Act / Assert
+            Assert.That(() => sut.SetDatePrecision(2006, 13, 1), Throws.TypeOf<DataTypeException>());
+        }
+        #endregion
+
+        #region SetDateMinutePrecision
+        [Test]
+        public void SetDateMinutePrecision_ValidInput_SetsDateAndTime()
+        {
+            // Arrange
+            var sut = new CommonTS();
+
+            // Act
+            sut.SetDateMinutePrecision(2006, 7, 4, 13, 15);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Minute, Is.EqualTo(15));
+            });
+        }
+
+        [Test]
+        public void SetDateMinutePrecision_InvalidMinute_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new CommonTS();
+
+            // Act / Assert
+            Assert.That(() => sut.SetDateMinutePrecision(2006, 7, 4, 13, 60), Throws.TypeOf<DataTypeException>());
         }
         #endregion
 

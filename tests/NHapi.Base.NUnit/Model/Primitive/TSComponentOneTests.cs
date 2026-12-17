@@ -763,6 +763,296 @@ namespace NHapi.Base.NUnit.Model.Primitive
         }
         #endregion
 
+        #region Value
+        [Test]
+        public void Value_SetToNull_ReturnsNull()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null) { Value = null };
+
+            // Act / Assert
+            Assert.That(sut.Value, Is.Null);
+        }
+
+        [Test]
+        public void Value_SetToEmptyString_ReturnsEmptyString()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null) { Value = string.Empty };
+
+            // Act / Assert
+            Assert.That(sut.Value, Is.EqualTo(string.Empty));
+        }
+
+        [Test]
+        public void Value_DateAndHourMinute_ParsesAllFields()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null) { Value = "200607041315" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Month, Is.EqualTo(7));
+                Assert.That(sut.Day, Is.EqualTo(4));
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Minute, Is.EqualTo(15));
+            });
+        }
+
+        [Test]
+        public void Value_DateTimeWithSeconds_ParsesSecondAndFractSecond()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null) { Value = "20060704131530.5" };
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Second, Is.EqualTo(30));
+                Assert.That(sut.FractSecond, Is.EqualTo(0.5f).Within(0.0001f));
+            });
+        }
+
+        [Test]
+        public void Value_WithPositiveGMTOffset_ParsesGMTOffset()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null) { Value = "200607041315+0500" };
+
+            // Assert
+            Assert.That(sut.GMTOffset, Is.EqualTo(500));
+        }
+
+        [Test]
+        public void Value_SetAfterDetailInitialised_UpdatesDetail()
+        {
+            // Arrange -- access Year to trigger lazy Detail creation
+            var sut = new TSComponentOne(null) { Value = "20060704" };
+            _ = sut.Year;
+
+            // Act -- update value after Detail already exists
+            sut.Value = "20100101";
+
+            // Assert
+            Assert.That(sut.Year, Is.EqualTo(2010));
+        }
+        #endregion
+
+        #region Offset
+        [Test]
+        public void Offset_ValidOffset_SetsGMTOffset()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+
+            // Act
+            sut.Offset = 500;
+
+            // Assert
+            Assert.That(sut.GMTOffset, Is.EqualTo(500));
+        }
+        #endregion
+
+        #region SetDatePrecision
+        [Test]
+        public void SetDatePrecision_ValidDate_SetsValue()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+
+            // Act
+            sut.SetDatePrecision(2006, 7, 4);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Month, Is.EqualTo(7));
+                Assert.That(sut.Day, Is.EqualTo(4));
+            });
+        }
+
+        [Test]
+        public void SetDatePrecision_InvalidMonth_ThrowsDataTypeException()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+
+            // Act / Assert
+            Assert.That(() => sut.SetDatePrecision(2006, 13, 1), Throws.TypeOf<DataTypeException>());
+        }
+        #endregion
+
+        #region SetDateMinutePrecision
+        [Test]
+        public void SetDateMinutePrecision_ValidInput_SetsDateAndTime()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+
+            // Act
+            sut.SetDateMinutePrecision(2006, 7, 4, 13, 15);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Minute, Is.EqualTo(15));
+            });
+        }
+        #endregion
+
+        #region SetDateSecondPrecision
+        [Test]
+        public void SetDateSecondPrecision_ValidInput_SetsAllFields()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+
+            // Act
+            sut.SetDateSecondPrecision(2006, 7, 4, 13, 15, 30.5f);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2006));
+                Assert.That(sut.Hour, Is.EqualTo(13));
+                Assert.That(sut.Second, Is.EqualTo(30));
+                Assert.That(sut.FractSecond, Is.EqualTo(0.5f).Within(0.0001f));
+            });
+        }
+        #endregion
+
+        #region SetShortDate
+        [Test]
+        public void SetShortDate_ValidDate_SetsValueInShortFormat()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+            var date = new DateTime(2006, 7, 4, 13, 15, 30);
+
+            // Act
+            sut.SetShortDate(date);
+
+            // Assert
+            Assert.That(sut.Value, Is.EqualTo("20060704"));
+        }
+        #endregion
+
+        #region SetLongDate
+        [Test]
+        public void SetLongDate_ValidDate_SetsValueInLongFormat()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+            var date = new DateTime(2006, 7, 4, 13, 15, 0);
+
+            // Act
+            sut.SetLongDate(date);
+
+            // Assert
+            Assert.That(sut.Value, Is.EqualTo("200607041315"));
+        }
+        #endregion
+
+        #region SetLongDateWithSecond
+        [Test]
+        public void SetLongDateWithSecond_ValidDate_SetsValueWithSecond()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+            var date = new DateTime(2006, 7, 4, 13, 15, 30);
+
+            // Act
+            sut.SetLongDateWithSecond(date);
+
+            // Assert
+            Assert.That(sut.Value, Is.EqualTo("20060704131530"));
+        }
+        #endregion
+
+        #region SetLongDateWithFractionOfSecond
+        [Test]
+        public void SetLongDateWithFractionOfSecond_ValidDate_SetsValueWithFraction()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+            var date = new DateTime(2006, 7, 4, 13, 15, 30, 500);
+
+            // Act
+            sut.SetLongDateWithFractionOfSecond(date);
+
+            // Assert
+            Assert.That(sut.Value, Does.StartWith("20060704131530"));
+        }
+        #endregion
+
+        #region Set
+        [Test]
+        public void Set_CustomFormat_SetsValueInThatFormat()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+            var date = new DateTime(2006, 7, 4);
+
+            // Act
+            sut.Set(date, "yyyyMMdd");
+
+            // Assert
+            Assert.That(sut.Value, Is.EqualTo("20060704"));
+        }
+        #endregion
+
+        #region Obsolete
+        [Test]
+        public void ObsoleteSetDatePrecision_DelegatesToNonObsolete()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+
+            // Act
+#pragma warning disable CS0618
+            sut.setDatePrecision(2006, 7, 4);
+#pragma warning restore CS0618
+
+            // Assert
+            Assert.That(sut.Day, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void ObsoleteSetDateMinutePrecision_DelegatesToNonObsolete()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+
+            // Act
+#pragma warning disable CS0618
+            sut.setDateMinutePrecision(2006, 7, 4, 13, 15);
+#pragma warning restore CS0618
+
+            // Assert
+            Assert.That(sut.Minute, Is.EqualTo(15));
+        }
+
+        [Test]
+        public void ObsoleteSetDateSecondPrecision_DelegatesToNonObsolete()
+        {
+            // Arrange
+            var sut = new TSComponentOne(null);
+
+            // Act
+#pragma warning disable CS0618
+            sut.setDateSecondPrecision(2006, 7, 4, 13, 15, 30f);
+#pragma warning restore CS0618
+
+            // Assert
+            Assert.That(sut.Second, Is.EqualTo(30));
+        }
+        #endregion
+
 #pragma warning disable SA1201
         private static TimeZoneInfo EasternZone { get; } = TimeZoneInfo.CreateCustomTimeZone(
             "Test Eastern",
