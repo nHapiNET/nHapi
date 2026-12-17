@@ -1,3 +1,8 @@
+/*
+  SPDX-FileCopyrightText: nHapi contributors
+  SPDX-License-Identifier: MPL-2.0
+*/
+
 namespace NHapi.Base.NUnit.Model.Primitive
 {
     using global::NUnit.Framework;
