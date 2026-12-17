@@ -88,6 +88,19 @@ namespace NHapi.Base.NUnit.PreParser
         }
 
         [Test]
+        public void GetFields_Er7Msh2HasTruncationCharacter_ReturnsFieldsAfterMsh2()
+        {
+            // Arrange
+            var message = "MSH|^~\\&#|A||||2006||ADT^A01|1|P|2.8|||AL|||UNICODE UTF-8\rPID|1";
+
+            // Act
+            var results = PreParser.GetFields(message, "MSH-2", "MSH-3", "MSH-9-2", "MSH-18", "PID-1");
+
+            // Assert
+            Assert.That(results, Is.EqualTo(new[] { "^~\\&#", "A", "A01", "UNICODE UTF-8", "1" }));
+        }
+
+        [Test]
         public void GetFields_Er7PathIsMissing_ReturnsNullForThatPath()
         {
             // Arrange / Act
