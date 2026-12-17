@@ -56,14 +56,26 @@ namespace NHapi.Base.Llp
         /// <summary>
         /// Attempt to determine the HL7 character set (<see cref="Encoding"/>) of the HL7 message.
         /// </summary>
+        /// <remarks>
+        /// A byte order mark (BOM) at the start of <paramref name="message"/> takes precedence over MSH-18, because
+        /// it describes how the bytes are actually encoded. The UTF-8, UTF-16LE, UTF-16BE, UTF-32LE and UTF-32BE
+        /// BOMs are recognised. Without a BOM, MSH-18 is read as with <see cref="CheckCharset(string, Encoding)"/>.
+        /// </remarks>
         /// <param name="message">HL7 message as <see cref="T:byte[]"/>.</param>
         /// <param name="encoding">HL7 Character to be used should one not be detected.</param>
-        /// <returns>The detected Hl7 character set, if none detected defaults to the one provided by the
-        /// <paramref name="encoding"/> parameter.
+        /// <returns>The encoding identified by the BOM, otherwise the detected Hl7 character set, if none detected
+        /// defaults to the one provided by the <paramref name="encoding"/> parameter.
         /// </returns>
         public static Encoding CheckCharset(byte[] message, Encoding encoding)
         {
             encoding ??= Encoding.ASCII;
+            var bom = Bom.GetBom(message);
+            if (bom.BomBytes.Length > 0)
+            {
+                Log.Trace($"Detected byte order mark so using encoding {bom.Encoding.EncodingName}");
+                return bom.Encoding;
+            }
+
             var messageFromBytes = Bom.SkipBom(message);
 
             return CheckCharset(messageFromBytes, encoding);
