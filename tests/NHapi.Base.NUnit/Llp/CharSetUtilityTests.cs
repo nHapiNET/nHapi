@@ -93,6 +93,35 @@
         }
 
         [Test]
+        public void CheckCharset_MessageIsNullBytes_ReturnsDefaultEncoding()
+        {
+            // Arrange / Act
+            var result = CharSetUtility.CheckCharset((byte[])null, Encoding.UTF8);
+
+            // Assert
+            Assert.That(result, Is.EqualTo(Encoding.UTF8));
+        }
+
+        [Test]
+        public void CheckCharset_MessageIsNullString_ReturnsDefaultEncoding()
+        {
+            // Arrange / Act
+            var result = CharSetUtility.CheckCharset((string)null, Encoding.UTF8);
+
+            // Assert
+            Assert.That(result, Is.EqualTo(Encoding.UTF8));
+        }
+
+        [Test]
+        public void WithoutBom_MessageIsNull_ThrowsArgumentNullException()
+        {
+            // Arrange / Act / Assert
+            Assert.That(
+                () => CharSetUtility.WithoutBom(null),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("messageBytes"));
+        }
+
+        [Test]
         public void WithoutBom_MessageHasUtf16BigEndianBom_RemovesTwoByteBom()
         {
             // Arrange

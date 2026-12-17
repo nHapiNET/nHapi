@@ -25,6 +25,7 @@
 
 namespace NHapi.Base.Llp
 {
+    using System;
     using System.Collections.Generic;
     using System.Linq;
     using System.Text;
@@ -37,8 +38,19 @@ namespace NHapi.Base.Llp
     {
         private static readonly IHapiLog Log = HapiLogFactory.GetHapiLog(typeof(CharSetUtility));
 
+        /// <summary>
+        /// Removes a byte order mark (BOM), if there is one, from the start of the message.
+        /// </summary>
+        /// <param name="messageBytes">HL7 message as <see cref="T:byte[]"/>.</param>
+        /// <returns>The message without its BOM.</returns>
+        /// <exception cref="ArgumentNullException">If <paramref name="messageBytes"/> is null.</exception>
         public static byte[] WithoutBom(byte[] messageBytes)
         {
+            if (messageBytes is null)
+            {
+                throw new ArgumentNullException(nameof(messageBytes));
+            }
+
             var bom = Bom.GetBom(messageBytes);
             return messageBytes.Skip(bom.BomBytes.Length).ToArray();
         }
@@ -47,7 +59,10 @@ namespace NHapi.Base.Llp
         /// Attempt to determine the HL7 character set (<see cref="Encoding"/>) of the HL7 message.
         /// </summary>
         /// <param name="message">HL7 message as bytes.</param>
-        /// <returns>The detected Hl7 character set, if none detected defaults to ASCII (us-ascii).</returns>
+        /// <returns>
+        /// The detected Hl7 character set, if none detected, or <paramref name="message"/> is null, defaults to
+        /// ASCII (us-ascii).
+        /// </returns>
         public static Encoding CheckCharset(byte[] message)
         {
             return CheckCharset(message, Encoding.ASCII);
@@ -63,12 +78,19 @@ namespace NHapi.Base.Llp
         /// </remarks>
         /// <param name="message">HL7 message as <see cref="T:byte[]"/>.</param>
         /// <param name="encoding">HL7 Character to be used should one not be detected.</param>
-        /// <returns>The encoding identified by the BOM, otherwise the detected Hl7 character set, if none detected
-        /// defaults to the one provided by the <paramref name="encoding"/> parameter.
+        /// <returns>The encoding identified by the BOM, otherwise the detected Hl7 character set, if none detected,
+        /// or <paramref name="message"/> is null, defaults to the one provided by the <paramref name="encoding"/>
+        /// parameter, as with a null <see cref="string"/> message.
         /// </returns>
         public static Encoding CheckCharset(byte[] message, Encoding encoding)
         {
             encoding ??= Encoding.ASCII;
+            if (message is null)
+            {
+                Log.Warn($"Message is null. Defaulting to {encoding.EncodingName}");
+                return encoding;
+            }
+
             var bom = Bom.GetBom(message);
             if (bom.BomBytes.Length > 0)
             {
@@ -180,7 +202,7 @@ namespace NHapi.Base.Llp
             {
                 if (messageBytes == null)
                 {
-                    return KnownBoms[0];
+                    return DefaultBom;
                 }
 
                 foreach (var bom in KnownBoms)
