@@ -211,7 +211,8 @@ namespace NHapi.Base.NUnit.Validation
             public ValidationException[] test(IMessage msg) => Test(msg);
 #pragma warning restore CS0618
 
-            public ValidationException[] Test(IMessage msg) => Array.Empty<ValidationException>();
+            public ValidationException[] Test(IMessage msg) =>
+                msg is null ? throw new ArgumentNullException(nameof(msg)) : Array.Empty<ValidationException>();
         }
 
         private sealed class AlwaysPassEncodingRule : IEncodingRule
@@ -224,7 +225,8 @@ namespace NHapi.Base.NUnit.Validation
             public ValidationException[] test(string msg) => Test(msg);
 #pragma warning restore CS0618
 
-            public ValidationException[] Test(string msg) => Array.Empty<ValidationException>();
+            public ValidationException[] Test(string msg) =>
+                msg is null ? throw new ArgumentNullException(nameof(msg)) : Array.Empty<ValidationException>();
         }
 #pragma warning restore SA1201
     }
