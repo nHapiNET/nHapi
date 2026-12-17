@@ -126,10 +126,17 @@ namespace NHapi.Base.PreParser
 
                 foreach (var datumPath in messageMasks)
                 {
+                    // Paths such as MSH-9 and MSH-9-1 have the same key, so each key is only searched for once.
+                    var key = datumPath.ToString();
+                    if (results.ContainsKey(key))
+                    {
+                        continue;
+                    }
+
                     var result = SearchForDatum(document, datumPath);
                     if (result is not null)
                     {
-                        results.Add(datumPath.ToString(), result);
+                        results.Add(key, result);
                     }
                 }
             }
