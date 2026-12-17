@@ -2,6 +2,8 @@ namespace NHapi.NUnit.Parser
 {
     using System;
     using System.IO;
+    using System.Linq;
+    using System.Text.RegularExpressions;
 
     using global::NUnit.Framework;
 
@@ -625,6 +627,156 @@ namespace NHapi.NUnit.Parser
             var parser = new PipeParser();
 
             Assert.That(() => parser.Parse(message), Throws.Nothing);
+        }
+
+        // https://github.com/nHapiNET/nHapi/issues/16
+        [Test]
+        public void Parse_RepeatingStructuresAbsentFromMessage_RepetitionsUsedIsZero()
+        {
+            // Arrange
+            var parser = new PipeParser();
+
+            // Act
+            var oru = (ORU_R01)parser.Parse(GetMessage());
+
+            // Assert
+            var patientResult = oru.GetPATIENT_RESULT(0);
+            Assert.Multiple(() =>
+            {
+                Assert.That(patientResult.PATIENT.NK1RepetitionsUsed, Is.EqualTo(0));
+                Assert.That(patientResult.PATIENT.NTERepetitionsUsed, Is.EqualTo(0));
+                Assert.That(patientResult.GetORDER_OBSERVATION(0).NTERepetitionsUsed, Is.EqualTo(0));
+                Assert.That(patientResult.GetORDER_OBSERVATION(0).OBSERVATIONRepetitionsUsed, Is.EqualTo(1));
+            });
+        }
+
+        // https://github.com/nHapiNET/nHapi/issues/31
+        // Reconstructed from the CreateOBX snippet in the issue, with placeholder values
+        // standing in for the redacted order number and base64 chunks.
+        [Test]
+        public void Encode_Obx5ComponentsSetWithTerser_EachValueIsWrittenOnce()
+        {
+            // Arrange
+            var chunks = new[] { "JVBERi0xLjMKJeLjz9MK", "MSAwIG9iago8PCAvVHlw" };
+
+            var oru = new ORU_R01();
+            oru.MSH.FieldSeparator.Value = "|";
+            oru.MSH.EncodingCharacters.Value = @"^~\&";
+            oru.MSH.MessageType.MessageType.Value = "ORU";
+            oru.MSH.MessageType.TriggerEvent.Value = "R01";
+            oru.MSH.MessageControlID.Value = "1";
+            oru.MSH.ProcessingID.ProcessingID.Value = "P";
+            oru.MSH.VersionID.VersionID.Value = "2.3.1";
+
+            var orderObservation = oru.GetPATIENT_RESULT(0).GetORDER_OBSERVATION(0);
+            var obr = orderObservation.OBR;
+            obr.SetIDOBR.Value = "1";
+            obr.PlacerOrderNumber.UniversalID.Value = "ORDER-UID";
+            obr.UniversalServiceID.Text.Value = "Document";
+            obr.ObservationEndDateTime.TimeOfAnEvent.SetLongDate(new DateTime(2015, 6, 1, 12, 30, 0));
+            obr.ResultStatus.Value = "F";
+            obr.PlacerOrderNumber.EntityIdentifier.Value = "ORDER-1";
+
+            for (var i = 0; i < chunks.Length; i++)
+            {
+                var idx = i + 1;
+                var obx = orderObservation.GetOBSERVATION(i).OBX;
+
+                obx.SetIDOBX.Value = idx.ToString();
+                obx.ValueType.Value = "ED";
+                obx.ObservationIdentifier.Identifier.Value = "PDFReport";
+                obx.ObservationIdentifier.Text.Value = "PDFReport";
+                obx.ObservationSubID.Value = idx.ToString();
+                Terser.Set(obx, 5, 0, 1, 1, string.Empty);
+                Terser.Set(obx, 5, 0, 2, 1, "PDF");
+                Terser.Set(obx, 5, 0, 3, 1, "PDF");
+                Terser.Set(obx, 5, 0, 4, 1, "Base64");
+                Terser.Set(obx, 5, 0, 5, 1, chunks[i]);
+            }
+
+            var parser = new PipeParser();
+
+            // Act
+            var encoded = parser.Encode(oru);
+
+            // Assert
+            var obxSegments = encoded.Split('\r').Where(s => s.StartsWith("OBX|")).ToArray();
+            var obx5Values = obxSegments.Select(s => s.Split('|')[5]).ToArray();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(obxSegments, Has.Length.EqualTo(2));
+                Assert.That(
+                    obx5Values,
+                    Is.EqualTo(new[] { $"^PDF^PDF^Base64^{chunks[0]}", $"^PDF^PDF^Base64^{chunks[1]}" }));
+                Assert.That(Regex.Matches(encoded, Regex.Escape("^PDF^PDF^Base64^")), Has.Count.EqualTo(2));
+                Assert.That(Regex.Matches(encoded, chunks[0]), Has.Count.EqualTo(1));
+                Assert.That(Regex.Matches(encoded, chunks[1]), Has.Count.EqualTo(1));
+            });
+        }
+
+        // https://github.com/nHapiNET/nHapi/issues/69
+        // RDT only defines RDT-1 in the model. Asking for a higher field number adds Varies fields on demand.
+        [Test]
+        public void Encode_RdtFieldsBeyondModelDefinitionSetWithTerser_RoundTripThroughParse()
+        {
+            // Arrange
+            var rows = new[]
+            {
+                new[] { "555444222111", "Adam", string.Empty, "19600614", "M" },
+                new[] { "555444222112", "Adam2", string.Empty, "19600615", "F" },
+                new[] { "555444222113", "Adam3", string.Empty, "19600616", "M" },
+            };
+
+            var tbr = new TBR_R08();
+            tbr.MSH.FieldSeparator.Value = "|";
+            tbr.MSH.EncodingCharacters.Value = @"^~\&";
+            tbr.MSH.MessageType.MessageType.Value = "TBR";
+            tbr.MSH.MessageType.TriggerEvent.Value = "R08";
+            tbr.MSH.MessageControlID.Value = "1";
+            tbr.MSH.ProcessingID.ProcessingID.Value = "P";
+            tbr.MSH.VersionID.VersionID.Value = "2.3.1";
+            tbr.MSA.AcknowledgementCode.Value = "AA";
+            tbr.MSA.MessageControlID.Value = "1";
+            tbr.QAK.QueryTag.Value = "1";
+            tbr.QAK.QueryResponseStatus.Value = "OK";
+            tbr.RDF.NumberOfColumnsPerRow.Value = "5";
+
+            foreach (var row in rows)
+            {
+                var rdt = tbr.AddRDT();
+                for (var column = 0; column < row.Length; column++)
+                {
+                    Terser.Set(rdt, column + 1, 0, 1, 1, row[column]);
+                }
+            }
+
+            var parser = new PipeParser();
+
+            // Act
+            var encoded = parser.Encode(tbr);
+            var parsed = (TBR_R08)parser.Parse(encoded);
+            var reEncoded = parser.Encode(parsed);
+
+            // Assert
+            var rdtSegments = encoded.Split('\r').Where(s => s.StartsWith("RDT|")).ToArray();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    rdtSegments,
+                    Is.EqualTo(new[]
+                    {
+                        "RDT|555444222111|Adam||19600614|M",
+                        "RDT|555444222112|Adam2||19600615|F",
+                        "RDT|555444222113|Adam3||19600616|M",
+                    }));
+                Assert.That(parsed.RDTRepetitionsUsed, Is.EqualTo(3));
+                Assert.That(Terser.Get(parsed.GetRDT(0), 2, 0, 1, 1), Is.EqualTo("Adam"));
+                Assert.That(Terser.Get(parsed.GetRDT(1), 4, 0, 1, 1), Is.EqualTo("19600615"));
+                Assert.That(Terser.Get(parsed.GetRDT(2), 5, 0, 1, 1), Is.EqualTo("M"));
+                Assert.That(reEncoded, Is.EqualTo(encoded));
+            });
         }
     }
 }
