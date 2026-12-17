@@ -113,7 +113,13 @@ namespace NHapi.Base
         /// without leading zeros and the suffix is kept as written.
         /// </summary>
         /// <remarks>
+        /// <para>
         /// Equivalent to HAPI's <c>Version.getVersion()</c>.
+        /// </para>
+        /// <para>
+        /// The suffix keeps the caller's spelling, but equality and ordering ignore its case. So
+        /// "2.4-au" and "2.4-AU" are equal even though their values differ.
+        /// </para>
         /// </remarks>
         public string Value { get; }
 
@@ -149,10 +155,16 @@ namespace NHapi.Base
         /// <c>PackageManager</c> builds it.
         /// </summary>
         /// <remarks>
+        /// <para>
         /// Equivalent to HAPI's <c>Version.getPackageVersion()</c>, which returns a lower case
         /// "v251" to match Java package names.
+        /// </para>
+        /// <para>
+        /// Internal because the mapping isn't unique: "2.1.0" and "2.10" both give "V210", and
+        /// "2.5.1" and "2.51" both give "V251". In 4.0 the source generator owns model naming.
+        /// </para>
         /// </remarks>
-        public string PackageVersion => "V" + Value.Replace(".", string.Empty);
+        internal string PackageVersion => "V" + Value.Replace(".", string.Empty);
 
         /// <summary>
         /// Gets the conventional namespace of nHapi's model package for this version, for example
@@ -169,8 +181,11 @@ namespace NHapi.Base
         /// needn't follow it: "2.2.CustomZ" is served by <c>NHapi.Model.V22_ZSegments</c>, not
         /// "NHapi.Model.V22CustomZ".
         /// </para>
+        /// <para>
+        /// Internal for the same reason as <see cref="PackageVersion"/>.
+        /// </para>
         /// </remarks>
-        public string ModelNamespace
+        internal string ModelNamespace
         {
             get
             {

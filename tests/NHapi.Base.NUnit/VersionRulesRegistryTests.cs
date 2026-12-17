@@ -157,7 +157,7 @@ namespace NHapi.Base.NUnit
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            registry.Register(new VersionRules(Hl7Version.Parse("2.4-XL")));
+            registry.Register(registry.Resolve("2.4").WithVersion(Hl7Version.Parse("2.4-XL")));
 
             // Act
             var rules = registry.Resolve(version);
@@ -171,8 +171,8 @@ namespace NHapi.Base.NUnit
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            registry.Register(new VersionRules(Hl7Version.Parse("2.4-XL")));
-            registry.Register(new VersionRules(Hl7Version.Parse("2.4-XL.Site1")));
+            registry.Register(registry.Resolve("2.4").WithVersion(Hl7Version.Parse("2.4-XL")));
+            registry.Register(registry.Resolve("2.4").WithVersion(Hl7Version.Parse("2.4-XL.Site1")));
 
             // Act / Assert
             Assert.Multiple(() =>
@@ -331,7 +331,7 @@ namespace NHapi.Base.NUnit
 
             // Act / Assert
             Assert.That(
-                () => registry.Register(new VersionRules(Hl7Version.Parse(version))),
+                () => registry.Register(registry.Resolve("2.5").WithVersion(Hl7Version.Parse(version))),
                 Throws.ArgumentException);
         }
 
@@ -356,7 +356,9 @@ namespace NHapi.Base.NUnit
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            var rules = new VersionRules(Hl7Version.Parse("2.9")).WithDefaultTruncationCharacter(truncationCharacter);
+            var rules = registry.Resolve("2.7")
+                .WithVersion(Hl7Version.Parse("2.9"))
+                .WithDefaultTruncationCharacter(truncationCharacter);
 
             // Act / Assert
             Assert.That(
@@ -373,10 +375,9 @@ namespace NHapi.Base.NUnit
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            var rules = new VersionRules(Hl7Version.Parse("2.9"))
-                .WithHonoursDeclaredTruncationCharacter(true)
-                .WithDefaultTruncationCharacter(truncationCharacter)
-                .WithTruncationCharacterAlwaysInUse(true);
+            var rules = registry.Resolve("2.8")
+                .WithVersion(Hl7Version.Parse("2.9"))
+                .WithDefaultTruncationCharacter(truncationCharacter);
 
             // Act
             registry.Register(rules);
@@ -390,9 +391,9 @@ namespace NHapi.Base.NUnit
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            var rules = new VersionRules(Hl7Version.Parse("2.9"))
-                .WithHonoursDeclaredTruncationCharacter(true)
-                .WithTruncationCharacterAlwaysInUse(true);
+            var rules = registry.Resolve("2.8")
+                .WithVersion(Hl7Version.Parse("2.9"))
+                .WithDefaultTruncationCharacter(null);
 
             // Act / Assert
             Assert.That(
@@ -405,14 +406,51 @@ namespace NHapi.Base.NUnit
         {
             // Arrange
             var registry = new VersionRulesRegistry();
-            var rules = new VersionRules(Hl7Version.Parse("2.9"))
-                .WithDefaultTruncationCharacter('#')
-                .WithTruncationCharacterAlwaysInUse(true);
+            var rules = registry.Resolve("2.8")
+                .WithVersion(Hl7Version.Parse("2.9"))
+                .WithHonoursDeclaredTruncationCharacter(false);
 
             // Act / Assert
             Assert.That(
                 () => registry.Register(rules),
                 Throws.ArgumentException.With.Message.Contains("when a declared truncation character is honoured"));
+        }
+
+        [Test]
+        public void Register_DefaultWithoutHonouringDeclared_ThrowsArgumentException()
+        {
+            // Arrange
+            var registry = new VersionRulesRegistry();
+            var rules = registry.Resolve("2.7")
+                .WithVersion(Hl7Version.Parse("2.9"))
+                .WithHonoursDeclaredTruncationCharacter(false);
+
+            // Act / Assert
+            Assert.That(
+                () => registry.Register(rules),
+                Throws.ArgumentException.With.Message.Contains("needs a declared truncation character to be honoured"));
+        }
+
+        [TestCase("2.1")]
+        [TestCase("2.2")]
+        [TestCase("2.3")]
+        [TestCase("2.3.1")]
+        [TestCase("2.4")]
+        [TestCase("2.5")]
+        [TestCase("2.5.1")]
+        [TestCase("2.6")]
+        [TestCase("2.7")]
+        [TestCase("2.7.1")]
+        [TestCase("2.8")]
+        [TestCase("2.8.1")]
+        public void Register_CopyOfBuiltInRules_PassesValidation(string version)
+        {
+            // Arrange
+            var registry = new VersionRulesRegistry();
+            var copy = registry.Resolve(version).WithVersion(Hl7Version.Parse(version + "-Copy"));
+
+            // Act / Assert
+            Assert.That(() => registry.Register(copy), Throws.Nothing);
         }
 
         [Test]
@@ -562,7 +600,7 @@ namespace NHapi.Base.NUnit
             {
                 Assert.That(() => new VersionRules(null), Throws.TypeOf<ArgumentNullException>());
                 Assert.That(
-                    () => new VersionRules(Hl7Version.V25).WithVersion(null),
+                    () => new VersionRulesRegistry().Resolve("2.5").WithVersion(null),
                     Throws.TypeOf<ArgumentNullException>());
             });
         }
@@ -571,7 +609,7 @@ namespace NHapi.Base.NUnit
         public void VersionRules_WithMethods_ReturnChangedCopiesAndLeaveTheOriginal()
         {
             // Arrange
-            var original = new VersionRules(Hl7Version.V25);
+            var original = new VersionRulesRegistry().Resolve("2.5");
 
             // Act
             var changed = original
