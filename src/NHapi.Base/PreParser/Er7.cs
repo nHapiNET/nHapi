@@ -272,6 +272,10 @@ namespace NHapi.Base.PreParser
                     valDatumPath.Add(i == 1 ? valNodeKey[i] : valNodeKey[i] + 1);
                 }
 
+                // MSH-1 and MSH-2 are stored with a shorter node key than other fields. Fill in the defaults, as
+                // ToString does for the key, so a full path such as MSH[0]-1[0]-1-1 still matches them.
+                valDatumPath.ReSize(6);
+
                 if (this.MessageMasks.Any(m => valDatumPath.StartsWith(m)))
                 {
                     props.Add(valDatumPath.ToString(), value);

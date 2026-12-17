@@ -68,6 +68,26 @@ namespace NHapi.Base.NUnit.PreParser
         }
 
         [Test]
+        public void GetFields_Er7Msh1AndMsh2_ReturnsFieldSeparatorAndEncodingCharacters()
+        {
+            // Arrange / Act
+            var results = PreParser.GetFields(ER7MESSAGE, "MSH-1", "MSH-2", "MSH-9-1");
+
+            // Assert
+            Assert.That(results, Is.EqualTo(new[] { "|", "^~\\&", "ADT" }));
+        }
+
+        [Test]
+        public void GetFields_XmlMsh1AndMsh2_ReturnsFieldSeparatorAndEncodingCharacters()
+        {
+            // Arrange / Act
+            var results = PreParser.GetFields(XMLMESSAGE, "MSH-1", "MSH-2", "MSH-9-1");
+
+            // Assert
+            Assert.That(results, Is.EqualTo(new[] { "|", "^~\\&", "ADT" }));
+        }
+
+        [Test]
         public void GetFields_Er7PathIsMissing_ReturnsNullForThatPath()
         {
             // Arrange / Act
