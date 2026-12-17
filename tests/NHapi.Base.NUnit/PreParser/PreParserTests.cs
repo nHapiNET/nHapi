@@ -147,6 +147,26 @@ namespace NHapi.Base.NUnit.PreParser
         }
 
         [Test]
+        public void GetFields_XmlPathsAreEquivalent_ReturnsValueForEachPath()
+        {
+            // Arrange / Act
+            var results = PreParser.GetFields(XMLMESSAGE, "MSH-9", "MSH-9-1", "MSH-9-2", "MSH-9");
+
+            // Assert
+            Assert.That(results, Is.EqualTo(new[] { "ADT", "ADT", "A01", "ADT" }));
+        }
+
+        [Test]
+        public void GetFields_Er7PathsAreEquivalent_ReturnsValueForEachPath()
+        {
+            // Arrange / Act
+            var results = PreParser.GetFields(ER7MESSAGE, "MSH-9", "MSH-9-1", "MSH-9-2", "MSH-9");
+
+            // Assert
+            Assert.That(results, Is.EqualTo(new[] { "ADT", "ADT", "A01", "ADT" }));
+        }
+
+        [Test]
         public void GetFields_XmlPathsRequestedOutOfMessageOrder_ReturnsValuesInRequestOrder()
         {
             // Arrange / Act
