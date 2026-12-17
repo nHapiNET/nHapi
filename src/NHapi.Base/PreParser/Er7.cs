@@ -125,18 +125,19 @@ namespace NHapi.Base.PreParser
                     MessageMasks = messageMask ?? new List<DatumPath> { new () },
                 };
 
-                var nodeKey = new List<int> { 0 };
-                handler.PutDatum(nodeKey, encodingCharacters.FieldSeparator.ToString());
-                nodeKey.Insert(0, 1);
-                handler.PutDatum(nodeKey, encodingCharacters.ToString());
-
-                if (segment[8] == encodingCharacters.FieldSeparator)
+                var msh2Length = GetMsh2Length(segment, encodingCharacters.FieldSeparator);
+                if (msh2Length > 0)
                 {
                     result = true;
 
+                    var nodeKey = new List<int> { 0 };
+                    handler.PutDatum(nodeKey, encodingCharacters.FieldSeparator.ToString());
+                    nodeKey.Insert(0, 1);
+                    handler.PutDatum(nodeKey, segment.Substring(4, msh2Length));
+
                     nodeKey.Clear();
                     nodeKey.Add(2);
-                    ParseSegmentGuts(handler, segment.Substring(9), nodeKey);
+                    ParseSegmentGuts(handler, segment.Substring(5 + msh2Length), nodeKey);
                 }
             }
             catch (IndexOutOfRangeException)
@@ -149,6 +150,32 @@ namespace NHapi.Base.PreParser
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Gets the length of MSH-2, which is 4, or 5 when it also holds a truncation character.
+        /// </summary>
+        /// <remarks>
+        /// From v2.7 MSH-2 can hold a truncation character after the four delimiters (v2.7 ch02.md:390, v2.8
+        /// ch02.md:358). Like <see cref="PipeParser"/>, only the first four characters are used as delimiters, and
+        /// a fifth character is accepted whatever the version, because the pre-parser doesn't read MSH-12 first.
+        /// </remarks>
+        /// <param name="segment">The MSH segment.</param>
+        /// <param name="fieldSeparator">The field separator, from MSH-1.</param>
+        /// <returns>4 or 5, or 0 if MSH-2 isn't followed by the field separator after 4 or 5 characters.</returns>
+        private static int GetMsh2Length(string segment, char fieldSeparator)
+        {
+            if (segment.Length > 8 && segment[8] == fieldSeparator)
+            {
+                return 4;
+            }
+
+            if (segment.Length > 9 && segment[9] == fieldSeparator)
+            {
+                return 5;
+            }
+
+            return 0;
         }
 
         private static void ParseSegmentGuts(Er7SegmentHandler handler, string guts, IList<int> nodeKey)
