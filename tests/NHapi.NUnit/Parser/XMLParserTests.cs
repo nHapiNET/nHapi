@@ -434,6 +434,44 @@
             Assert.That(encodedMessage, Is.EqualTo(expectedEncodedMessage));
         }
 
+        // https://github.com/nHapiNET/nHapi/issues/478
+        // By design, empty fields and components are omitted, matching HAPI's XMLParser
+        // (hapi-base/src/main/java/ca/uhn/hl7v2/parser/XMLParser.java, hasValue/hasData) and the v2.xml
+        // encoding rules, where a missing element is treated the same as an empty one.
+        [Test]
+        public void Encode_FieldsAndComponentsWithoutData_AreOmittedByDesign()
+        {
+            // Arrange
+            var er7Message =
+                "MSH|^~\\&|FDHL7|TEST LABS||P1055|201007231634||ORU^R01|P1055-0000047907|P|2.3|1||NE|NE\r"
+                + "PID|1|PAT0001|100000001||DOE^JOHN||19480110|M|||^******^^||||||||\r"
+                + "NTE|1|P|****************************************************************************\r"
+                + "ADD|NON FASTING";
+
+            var pipeParser = new PipeParser();
+            var xmlParser = new DefaultXMLParser();
+            var message = pipeParser.Parse(er7Message);
+
+            // Act
+            var xml = xmlParser.Encode(message);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(xml, Does.Contain("<MSH.4>"));
+                Assert.That(xml, Does.Contain("<MSH.6>"));
+                Assert.That(xml, Does.Contain("<MSH.13>1</MSH.13>"));
+                Assert.That(xml, Does.Contain("<XAD.2>******</XAD.2>"));
+
+                Assert.That(xml, Does.Not.Contain("<MSH.5"));
+                Assert.That(xml, Does.Not.Contain("<MSH.8"));
+                Assert.That(xml, Does.Not.Contain("<MSH.14"));
+                Assert.That(xml, Does.Not.Contain("<PID.4"));
+                Assert.That(xml, Does.Not.Contain("<XAD.1"));
+                Assert.That(xml, Does.Not.Contain("<XAD.3"));
+            });
+        }
+
         private static void SetMessageHeader(IMessage msg, string messageCode, string messageTriggerEvent, string processingId)
         {
             var msh = (ISegment)msg.GetStructure("MSH");
