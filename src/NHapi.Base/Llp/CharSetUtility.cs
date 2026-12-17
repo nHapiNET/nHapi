@@ -116,10 +116,15 @@ namespace NHapi.Base.Llp
         /// <summary>
         /// Attempt to determine the HL7 character set (<see cref="Encoding"/>) of the HL7 message.
         /// </summary>
+        /// <remarks>
+        /// If MSH-18 names a character set that the platform can't provide, the default is returned and a warning
+        /// is logged. On .NET Core and .NET 5 or later, character sets such as 8859/2, BIG-5 and GB 18030-2000 need
+        /// the application to register <c>CodePagesEncodingProvider</c> with <c>Encoding.RegisterProvider</c>.
+        /// </remarks>
         /// <param name="message">HL7 message as a <see cref="string"/>.</param>
         /// <param name="encoding">HL7 Character to be used should one not be detected.</param>
-        /// <returns>The detected Hl7 character set, if none detected defaults to the one provided by the
-        /// <paramref name="encoding"/> parameter.
+        /// <returns>The detected Hl7 character set, if none detected, or it isn't available on this platform,
+        /// defaults to the one provided by the <paramref name="encoding"/> parameter.
         /// </returns>
         public static Encoding CheckCharset(string message, Encoding encoding)
         {
@@ -143,6 +148,12 @@ namespace NHapi.Base.Llp
             catch (HL7Exception ex)
             {
                 Log.Warn($"Failed to parse MSH segment. Defaulting to {encoding.EncodingName}", ex);
+            }
+            catch (ArgumentException ex)
+            {
+                // Encoding.GetEncoding throws this for a name the platform doesn't know, such as ISO IR87, or one
+                // which needs an encoding provider the application hasn't registered.
+                Log.Warn($"Encoding in MSH-18 is not available on this platform. Defaulting to {encoding.EncodingName}", ex);
             }
 
             return encoding;
