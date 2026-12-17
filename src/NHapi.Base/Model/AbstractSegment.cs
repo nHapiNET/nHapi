@@ -102,7 +102,7 @@ namespace NHapi.Base.Model
             if (number < 1 || number > items.Count)
             {
                 throw new HL7Exception(
-                    $"Can't retrieve field {number} from segment {GetType().FullName} - there are only {items[number - 1].Fields.Count} fields.",
+                    $"Can't retrieve field {number} from segment {GetType().FullName} - there are only {items.Count} fields.",
                     ErrorCode.APPLICATION_INTERNAL_ERROR);
             }
 
@@ -153,7 +153,7 @@ namespace NHapi.Base.Model
             if (number < 1 || number > items.Count)
             {
                 throw new HL7Exception(
-                    $"Can't retrieve field {number} from segment {GetType().FullName} - there are only {items[number - 1].Fields.Count} fields.",
+                    $"Can't retrieve field {number} from segment {GetType().FullName} - there are only {items.Count} fields.",
                     ErrorCode.APPLICATION_INTERNAL_ERROR);
             }
 
@@ -270,7 +270,7 @@ namespace NHapi.Base.Model
             if (fieldNum < 1 || fieldNum > items.Count)
             {
                 throw new HL7Exception(
-                    $"Can't retrieve field {fieldNum} from segment {GetType().FullName} - there are only {items[fieldNum - 1].Fields.Count} fields.",
+                    $"Can't retrieve field {fieldNum} from segment {GetType().FullName} - there are only {items.Count} fields.",
                     ErrorCode.APPLICATION_INTERNAL_ERROR);
             }
 
@@ -306,7 +306,7 @@ namespace NHapi.Base.Model
             if (fieldNum < 1 || fieldNum > items.Count)
             {
                 throw new HL7Exception(
-                    $"Can't retrieve field {fieldNum} from segment {GetType().FullName} - there are only {items[fieldNum - 1].Fields.Count} fields.",
+                    $"Can't retrieve field {fieldNum} from segment {GetType().FullName} - there are only {items.Count} fields.",
                     ErrorCode.APPLICATION_INTERNAL_ERROR);
             }
 
