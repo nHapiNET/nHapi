@@ -7,6 +7,10 @@
     /// <inheritdoc />
     public class StructureDefinition : IStructureDefinition
     {
+        private const int FinalChildOfParent = 1;
+
+        private const int NotFinalChildOfParent = 2;
+
         // TODO: Replace locks with Lazy{T} when support for net35 is dropped.
         // https://github.com/nHapiNET/nHapi/issues/253
         private readonly object allChildrenNamesLock = new object();
@@ -23,15 +27,22 @@
         // https://github.com/nHapiNET/nHapi/issues/253
         private readonly object nextSiblingLock = new object();
 
+        // TODO: Replace locks with Lazy{T} when support for net35 is dropped.
+        // https://github.com/nHapiNET/nHapi/issues/253
+        private readonly object firstSiblingLock = new object();
+
         private volatile HashSet<string> allChildrenNames;
 
         private volatile HashSet<string> allFirstLeafNames;
 
+        // Written before firstSiblingIsSet; the volatile write of the flag publishes it.
         private IStructureDefinition firstSibling;
 
-        private bool firstSiblingIsSet;
+        private volatile bool firstSiblingIsSet;
 
-        private bool? isFinalChildOfParent;
+        // 0 = not yet computed, otherwise FinalChildOfParent or NotFinalChildOfParent.
+        // A single volatile int is read and written atomically, unlike a bool?.
+        private volatile int isFinalChildOfParent;
 
         private volatile HashSet<string> namesOfAllPossibleFollowingLeaves;
 
@@ -53,14 +64,21 @@
         {
             get
             {
-                if (isFinalChildOfParent.HasValue)
+                var cached = isFinalChildOfParent;
+                if (cached == NotFinalChildOfParent)
                 {
-                    return isFinalChildOfParent.Value;
+                    return false;
                 }
 
-                isFinalChildOfParent = Parent == null || Position == (Parent.Children.Count - 1);
+                if (cached == FinalChildOfParent)
+                {
+                    return true;
+                }
 
-                return isFinalChildOfParent.Value;
+                var isFinal = Parent == null || Position == (Parent.Children.Count - 1);
+                isFinalChildOfParent = isFinal ? FinalChildOfParent : NotFinalChildOfParent;
+
+                return isFinal;
             }
         }
 
@@ -79,18 +97,23 @@
                     return firstSibling;
                 }
 
-                if (Parent == null || this.Equals(Parent.FirstChild))
+                // Double-Checked Locking
+                lock (firstSiblingLock)
                 {
-                    firstSibling = null;
-                }
-                else
-                {
-                    firstSibling = Parent.FirstChild;
-                }
+                    if (firstSiblingIsSet)
+                    {
+                        return firstSibling;
+                    }
 
-                firstSiblingIsSet = true;
+                    var newFirstSibling = Parent == null || this.Equals(Parent.FirstChild)
+                        ? null
+                        : Parent.FirstChild;
 
-                return firstSibling;
+                    firstSibling = newFirstSibling;
+                    firstSiblingIsSet = true;
+
+                    return newFirstSibling;
+                }
             }
         }
 
