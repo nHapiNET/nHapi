@@ -27,10 +27,10 @@
 namespace NHapi.Base.Parser
 {
     using System;
-    using System.Collections;
 #if !NET35
     using System.Collections.Concurrent;
 #endif
+    using System.Collections.Generic;
     using System.Linq;
     using System.Text;
 
@@ -49,6 +49,8 @@ namespace NHapi.Base.Parser
         public static readonly string SegmentDelimiter = "\r"; // see section 2.8 of spec
 
         private static readonly IHapiLog Log;
+
+        private static readonly string[] NoComponents = new string[0];
 
         private readonly object structureDefinitionLock = new object();
 
@@ -88,51 +90,32 @@ namespace NHapi.Base.Parser
         /// Splits the given composite string into an array of components using
         /// the given delimiter.
         /// </summary>
+        /// <remarks>
+        /// An empty component is returned as <see langword="null"/>, and a single empty component after
+        /// the last delimiter is dropped. For example <c>"a||b|"</c> split on <c>"|"</c> gives
+        /// <c>["a", null, "b"]</c>, and an empty or <see langword="null"/> composite gives an empty array.
+        /// </remarks>
         /// <param name="composite">Encoded composite string.</param>
         /// <param name="delimiter">Delimiter to split upon.</param>
         public static string[] Split(string composite, string delimiter)
         {
-            var components = new ArrayList();
-
             // defend against evil nulls
             if (composite == null)
             {
                 composite = string.Empty;
             }
 
-            if (delimiter == null)
+            if (string.IsNullOrEmpty(delimiter))
             {
-                delimiter = string.Empty;
+                return composite.Length == 0 ? NoComponents : new[] { composite };
             }
 
-            var tok = new SupportClass.Tokenizer(composite, delimiter, true);
-            var previousTokenWasDelim = true;
-            while (tok.HasMoreTokens())
+            if (delimiter.Length == 1)
             {
-                var thisTok = tok.NextToken();
-                if (thisTok.Equals(delimiter))
-                {
-                    if (previousTokenWasDelim)
-                    {
-                        components.Add(null);
-                    }
-
-                    previousTokenWasDelim = true;
-                }
-                else
-                {
-                    components.Add(thisTok);
-                    previousTokenWasDelim = false;
-                }
+                return Split(composite, delimiter[0]);
             }
 
-            var ret = new string[components.Count];
-            for (var i = 0; i < components.Count; i++)
-            {
-                ret[i] = (string)components[i];
-            }
-
-            return ret;
+            return SplitOnEachDelimiterCharacter(composite, delimiter);
         }
 
         /// <summary>
@@ -458,11 +441,11 @@ namespace NHapi.Base.Parser
                 Terser.Set(destination, 1, 0, 1, 1, Convert.ToString(encodingChars.FieldSeparator));
             }
 
-            var fields = Split(segment, Convert.ToString(encodingChars.FieldSeparator));
+            var fields = Split(segment, encodingChars.FieldSeparator);
 
             for (var i = 1; i < fields.Length; i++)
             {
-                var reps = Split(fields[i], Convert.ToString(encodingChars.RepetitionSeparator));
+                var reps = Split(fields[i], encodingChars.RepetitionSeparator);
                 if (Log.DebugEnabled)
                 {
                     Log.Debug(reps.Length + "reps delimited by: " + encodingChars.RepetitionSeparator);
@@ -628,7 +611,7 @@ namespace NHapi.Base.Parser
             var fieldSep = mshString[3];
 
             // get field array
-            var fields = Split(mshString, Convert.ToString(fieldSep));
+            var fields = Split(mshString, fieldSep);
 
             ISegment msh;
             try
@@ -637,7 +620,7 @@ namespace NHapi.Base.Parser
                 var encChars = fields[1];
                 var compSeparator = encChars[0];
                 var messageControlId = fields[9];
-                var processingIdComps = Split(fields[10], Convert.ToString(compSeparator));
+                var processingIdComps = Split(fields[10], compSeparator);
 
                 // fill MSH segment
                 var version = "2.4"; // default
@@ -769,6 +752,49 @@ namespace NHapi.Base.Parser
             return comp[0];
         }
 
+        /// <summary>
+        /// Splits the given composite string into an array of components using the given delimiter
+        /// character, with the same results as <see cref="Split(string, string)"/>.
+        /// </summary>
+        /// <param name="composite">Encoded composite string.</param>
+        /// <param name="delimiter">Delimiter character to split upon.</param>
+        /// <returns>The components, with <see langword="null"/> for each empty component.</returns>
+        internal static string[] Split(string composite, char delimiter)
+        {
+            if (string.IsNullOrEmpty(composite))
+            {
+                return NoComponents;
+            }
+
+            // count the delimiters first, so the result array is the only collection allocated
+            var delimiterCount = 0;
+            var index = composite.IndexOf(delimiter);
+            while (index != -1)
+            {
+                delimiterCount++;
+                index = composite.IndexOf(delimiter, index + 1);
+            }
+
+            // the component after the last delimiter is only kept when it is not empty
+            var lastIsEmpty = composite[composite.Length - 1] == delimiter;
+            var result = new string[lastIsEmpty ? delimiterCount : delimiterCount + 1];
+
+            var start = 0;
+            for (var i = 0; i < result.Length; i++)
+            {
+                var end = composite.IndexOf(delimiter, start);
+                if (end == -1)
+                {
+                    end = composite.Length;
+                }
+
+                result[i] = end == start ? null : composite.Substring(start, end - start);
+                start = end + 1;
+            }
+
+            return result;
+        }
+
         /// <inheritdoc />
         protected internal override string DoEncode(IMessage source, string encoding, ParserOptions parserOptions)
         {
@@ -841,6 +867,40 @@ namespace NHapi.Base.Parser
             Parse(m, message, parserOptions);
 
             return m;
+        }
+
+        /// <summary>
+        /// Splits on a delimiter of more than one character, keeping the behaviour of the original
+        /// Tokenizer-based split: each character of <paramref name="delimiters"/> is a delimiter on
+        /// its own, and is returned as a component in its own right, along with each run of other characters.
+        /// </summary>
+        /// <param name="composite">Encoded composite string, not <see langword="null"/>.</param>
+        /// <param name="delimiters">Two or more delimiter characters.</param>
+        /// <returns>The components, none of them empty or <see langword="null"/>.</returns>
+        private static string[] SplitOnEachDelimiterCharacter(string composite, string delimiters)
+        {
+            var delimiterChars = delimiters.ToCharArray();
+            var components = new List<string>();
+            var start = 0;
+            while (start < composite.Length)
+            {
+                var end = composite.IndexOfAny(delimiterChars, start);
+                if (end == -1)
+                {
+                    components.Add(composite.Substring(start));
+                    break;
+                }
+
+                if (end > start)
+                {
+                    components.Add(composite.Substring(start, end - start));
+                }
+
+                components.Add(composite.Substring(end, 1));
+                start = end + 1;
+            }
+
+            return components.ToArray();
         }
 
         /// <summary>
@@ -931,10 +991,10 @@ namespace NHapi.Base.Parser
         /// </param>
         private static void Parse(IType destinationField, string data, EncodingCharacters encodingCharacters)
         {
-            var components = Split(data, Convert.ToString(encodingCharacters.ComponentSeparator));
+            var components = Split(data, encodingCharacters.ComponentSeparator);
             for (var i = 0; i < components.Length; i++)
             {
-                var subcomponents = Split(components[i], Convert.ToString(encodingCharacters.SubcomponentSeparator));
+                var subcomponents = Split(components[i], encodingCharacters.SubcomponentSeparator);
                 for (var j = 0; j < subcomponents.Length; j++)
                 {
                     var val = subcomponents[j];
@@ -998,12 +1058,12 @@ namespace NHapi.Base.Parser
             {
                 var fields = Split(
                     message.Substring(0, Math.Max(message.IndexOf(SegmentDelimiter, StringComparison.Ordinal), message.Length) - 0),
-                    Convert.ToString(encodingCharacters.FieldSeparator));
+                    encodingCharacters.FieldSeparator);
                 wholeFieldNine = fields[8];
 
                 // message structure is component 3 but we'll accept a composite of 1 and 2 if there is no component 3 ...
                 // if component 1 is ACK, then the structure is ACK regardless of component 2
-                var comps = Split(wholeFieldNine, Convert.ToString(encodingCharacters.ComponentSeparator));
+                var comps = Split(wholeFieldNine, encodingCharacters.ComponentSeparator);
                 if (comps.Length >= 3)
                 {
                     messageStructure = comps[2];
