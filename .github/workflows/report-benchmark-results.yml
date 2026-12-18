@@ -30,4 +30,8 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
 
       - name: 'Report benchmark result'
-        run: cat "$RUNNER_TEMP/artifacts/NHapi.Benchmarks.LargeEmbeddedFileTest-report-github.md" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          for report in "$RUNNER_TEMP"/artifacts/*-report-github.md; do
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+          done
