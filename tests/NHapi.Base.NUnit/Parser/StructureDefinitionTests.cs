@@ -125,6 +125,131 @@ namespace NHapi.Base.NUnit.Parser
         }
         #endregion
 
+        #region FirstSibling
+        [Test]
+        public void FirstSibling_NoParent_ReturnsNull()
+        {
+            // Arrange
+            var segment = CreateSegment("MSH");
+
+            // Act
+            var result = segment.FirstSibling;
+
+            // Assert
+            Assert.That(result, Is.Null);
+        }
+
+        [Test]
+        public void FirstSibling_FirstChild_ReturnsNull()
+        {
+            // Arrange
+            var first = CreateSegment("MSH");
+            CreateGroup("GROUP", first, CreateSegment("PID"));
+
+            // Act
+            var result = first.FirstSibling;
+
+            // Assert
+            Assert.That(result, Is.Null);
+        }
+
+        [Test]
+        public void FirstSibling_LaterChild_ReturnsParentsFirstChild()
+        {
+            // Arrange
+            var first = CreateSegment("MSH");
+            var last = CreateSegment("PV1");
+            CreateGroup("GROUP", first, CreateSegment("PID"), last);
+
+            // Act
+            var result = last.FirstSibling;
+
+            // Assert
+            Assert.That(result, Is.SameAs(first));
+        }
+
+        [Test]
+        public void FirstSibling_CalledTwice_ReturnsCachedValue()
+        {
+            // Arrange
+            var first = CreateSegment("MSH");
+            var second = CreateSegment("PID");
+            CreateGroup("GROUP", first, second);
+            var initial = second.FirstSibling;
+
+            // Act
+            second.Parent = null;
+            var result = second.FirstSibling;
+
+            // Assert
+            Assert.That(result, Is.SameAs(initial).And.SameAs(first));
+        }
+        #endregion
+
+        #region IsFinalChildOfParent
+        [Test]
+        public void IsFinalChildOfParent_NoParent_ReturnsTrue()
+        {
+            // Arrange
+            var segment = CreateSegment("MSH");
+
+            // Act
+            var result = segment.IsFinalChildOfParent;
+
+            // Assert
+            Assert.That(result, Is.True);
+        }
+
+        [Test]
+        public void IsFinalChildOfParent_LastChild_ReturnsTrue()
+        {
+            // Arrange
+            var last = CreateSegment("PID");
+            CreateGroup("GROUP", CreateSegment("MSH"), last);
+
+            // Act
+            var result = last.IsFinalChildOfParent;
+
+            // Assert
+            Assert.That(result, Is.True);
+        }
+
+        [Test]
+        public void IsFinalChildOfParent_NotLastChild_ReturnsFalse()
+        {
+            // Arrange
+            var first = CreateSegment("MSH");
+            CreateGroup("GROUP", first, CreateSegment("PID"));
+
+            // Act
+            var result = first.IsFinalChildOfParent;
+
+            // Assert
+            Assert.That(result, Is.False);
+        }
+
+        [TestCase(0, false)]
+        [TestCase(1, true)]
+        public void IsFinalChildOfParent_CalledTwice_ReturnsCachedValue(int position, bool expected)
+        {
+            // Arrange
+            var children = new[] { CreateSegment("MSH"), CreateSegment("PID") };
+            var group = CreateGroup("GROUP", children);
+            var initial = children[position].IsFinalChildOfParent;
+
+            // Act
+            group.Children.Add(CreateSegment("PV1"));
+            var result = children[position].IsFinalChildOfParent;
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(initial, Is.EqualTo(expected));
+                Assert.That(result, Is.EqualTo(expected));
+            });
+        }
+        #endregion
+
 #pragma warning disable SA1201
         private static StructureDefinition CreateSegment(
             string name, bool required = false, bool repeating = false, bool choice = false)
