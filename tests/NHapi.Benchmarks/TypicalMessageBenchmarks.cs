@@ -6,6 +6,7 @@
 namespace NHapi.Benchmarks;
 
 using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Jobs;
 using NHapi.Base.Model;
 using NHapi.Base.Parser;
 
@@ -15,9 +16,11 @@ using NHapi.Base.Parser;
 [MemoryDiagnoser]
 [JsonExporterAttribute.FullCompressed]
 [MarkdownExporterAttribute.GitHub]
+[SimpleJob(RuntimeMoniker.Net462, baseline: true)]
+[SimpleJob]
 public class TypicalMessageBenchmarks
 {
-    private readonly PipeParser parser = new ();
+    private readonly PipeParser parser = new();
 
     private IMessage adtA01;
 
