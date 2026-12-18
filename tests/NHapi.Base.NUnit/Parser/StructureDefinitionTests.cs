@@ -558,9 +558,9 @@ namespace NHapi.Base.NUnit.Parser
                 {
                     var thread = new Thread(() =>
                     {
-                        barrier.SignalAndWait();
                         try
                         {
+                            barrier.SignalAndWait();
                             results.AddValue(action());
                         }
                         catch (Exception ex)

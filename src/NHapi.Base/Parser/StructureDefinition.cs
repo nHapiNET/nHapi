@@ -16,9 +16,9 @@
         // read. The slow path computes the value and publishes it with Interlocked.CompareExchange,
         // returning whichever value won. Unlike Lazy{T}, or LazyInitializer with a lambda that
         // captures this, it adds no allocations, and it works on net35. Racing threads may each
-        // compute the value, which is harmless because the computations are pure and the structure
-        // doesn't change once the parser has built it. NotComputed marks firstSibling as not yet
-        // computed, so that a null first sibling is cached too.
+        // compute the value, which is harmless because the computations are pure and the parser
+        // never mutates the tree after publishing it to its cache. NotComputed marks firstSibling
+        // as not yet computed, so that a null first sibling is cached too.
         private static readonly object NotComputed = new object();
 
         private volatile HashSet<string> allChildrenNames;
