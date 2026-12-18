@@ -3,6 +3,7 @@
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
 
     /// <inheritdoc />
     public class StructureDefinition : IStructureDefinition
@@ -11,34 +12,21 @@
 
         private const int NotFinalChildOfParent = 2;
 
-        // TODO: Replace locks with Lazy{T} when support for net35 is dropped.
-        // https://github.com/nHapiNET/nHapi/issues/253
-        private readonly object allChildrenNamesLock = new object();
-
-        // TODO: Replace locks with Lazy{T} when support for net35 is dropped.
-        // https://github.com/nHapiNET/nHapi/issues/253
-        private readonly object allPossibleFollowingLeavesLock = new object();
-
-        // TODO: Replace locks with Lazy{T} when support for net35 is dropped.
-        // https://github.com/nHapiNET/nHapi/issues/253
-        private readonly object allPossibleFirstChildrenLock = new object();
-
-        // TODO: Replace locks with Lazy{T} when support for net35 is dropped.
-        // https://github.com/nHapiNET/nHapi/issues/253
-        private readonly object nextSiblingLock = new object();
-
-        // TODO: Replace locks with Lazy{T} when support for net35 is dropped.
-        // https://github.com/nHapiNET/nHapi/issues/253
-        private readonly object firstSiblingLock = new object();
+        // The lazily computed members below are published lock-free. The fast path is one volatile
+        // read. The slow path computes the value and publishes it with Interlocked.CompareExchange,
+        // returning whichever value won. Unlike Lazy{T}, or LazyInitializer with a lambda that
+        // captures this, it adds no allocations, and it works on net35. Racing threads may each
+        // compute the value, which is harmless because the computations are pure and the structure
+        // doesn't change once the parser has built it. NotComputed marks firstSibling as not yet
+        // computed, so that a null first sibling is cached too.
+        private static readonly object NotComputed = new object();
 
         private volatile HashSet<string> allChildrenNames;
 
         private volatile HashSet<string> allFirstLeafNames;
 
-        // Written before firstSiblingIsSet; the volatile write of the flag publishes it.
-        private IStructureDefinition firstSibling;
-
-        private volatile bool firstSiblingIsSet;
+        // NotComputed until computed, otherwise the first sibling, which may be null.
+        private volatile object firstSibling = NotComputed;
 
         // 0 = not yet computed, otherwise FinalChildOfParent or NotFinalChildOfParent.
         // A single volatile int is read and written atomically, unlike a bool?.
@@ -92,28 +80,19 @@
         {
             get
             {
-                if (firstSiblingIsSet)
+                var cached = firstSibling;
+                if (!ReferenceEquals(cached, NotComputed))
                 {
-                    return firstSibling;
+                    return (IStructureDefinition)cached;
                 }
 
-                // Double-Checked Locking
-                lock (firstSiblingLock)
-                {
-                    if (firstSiblingIsSet)
-                    {
-                        return firstSibling;
-                    }
+                var computed = Parent == null || this.Equals(Parent.FirstChild)
+                    ? null
+                    : Parent.FirstChild;
 
-                    var newFirstSibling = Parent == null || this.Equals(Parent.FirstChild)
-                        ? null
-                        : Parent.FirstChild;
+                cached = Interlocked.CompareExchange(ref firstSibling, computed, NotComputed);
 
-                    firstSibling = newFirstSibling;
-                    firstSiblingIsSet = true;
-
-                    return newFirstSibling;
-                }
+                return ReferenceEquals(cached, NotComputed) ? computed : (IStructureDefinition)cached;
             }
         }
 
@@ -127,139 +106,102 @@
         {
             get
             {
-                if (nextSibling != null)
+                var cached = nextSibling;
+                if (cached != null)
                 {
-                    return nextSibling;
+                    return cached;
                 }
 
-                lock (nextSiblingLock)
+                if (IsFinalChildOfParent)
                 {
-                    if (nextSibling != null)
-                    {
-                        return nextSibling;
-                    }
-
-                    if (IsFinalChildOfParent)
-                    {
-                        throw new InvalidOperationException("Final child");
-                    }
-
-                    nextSibling = Parent.Children[Position + 1];
+                    throw new InvalidOperationException("Final child");
                 }
 
-                return nextSibling;
+                var computed = Parent.Children[Position + 1];
+
+                return Interlocked.CompareExchange(ref nextSibling, computed, null) ?? computed;
             }
         }
 
         public HashSet<string> GetNamesOfAllPossibleFollowingLeaves()
         {
-            if (namesOfAllPossibleFollowingLeaves != null)
+            var cached = namesOfAllPossibleFollowingLeaves;
+            if (cached != null)
             {
-                return namesOfAllPossibleFollowingLeaves;
+                return cached;
             }
 
-            // Double-Checked Locking
-            lock (allPossibleFollowingLeavesLock)
+            var computed = new HashSet<string>();
+
+            var nextLeaf = NextLeaf;
+            if (nextLeaf != null)
             {
-                if (namesOfAllPossibleFollowingLeaves != null)
-                {
-                    return namesOfAllPossibleFollowingLeaves;
-                }
-
-                var newNamesOfAllPossibleFollowingLeaves = new HashSet<string>();
-
-                var nextLeaf = NextLeaf;
-                if (nextLeaf != null)
-                {
-                    newNamesOfAllPossibleFollowingLeaves.Add(nextLeaf.Name);
-                    newNamesOfAllPossibleFollowingLeaves.UnionWith(nextLeaf.GetNamesOfAllPossibleFollowingLeaves());
-                }
-
-                var parent = Parent;
-                while (parent != null)
-                {
-                    if (parent.IsRepeating)
-                    {
-                        newNamesOfAllPossibleFollowingLeaves.UnionWith(parent.GetAllPossibleFirstChildren());
-                    }
-
-                    parent = parent.Parent;
-                }
-
-                namesOfAllPossibleFollowingLeaves = newNamesOfAllPossibleFollowingLeaves;
+                computed.Add(nextLeaf.Name);
+                computed.UnionWith(nextLeaf.GetNamesOfAllPossibleFollowingLeaves());
             }
 
-            return namesOfAllPossibleFollowingLeaves;
+            var parent = Parent;
+            while (parent != null)
+            {
+                if (parent.IsRepeating)
+                {
+                    computed.UnionWith(parent.GetAllPossibleFirstChildren());
+                }
+
+                parent = parent.Parent;
+            }
+
+            return Interlocked.CompareExchange(ref namesOfAllPossibleFollowingLeaves, computed, null) ?? computed;
         }
 
         public HashSet<string> GetAllPossibleFirstChildren()
         {
-            if (allFirstLeafNames != null)
+            var cached = allFirstLeafNames;
+            if (cached != null)
             {
-                return allFirstLeafNames;
+                return cached;
             }
 
-            // Double-Checked Locking
-            lock (allPossibleFirstChildrenLock)
+            var computed = new HashSet<string>();
+
+            var hasChoice = false;
+            foreach (var next in Children)
             {
-                if (allFirstLeafNames != null)
+                computed.UnionWith(next.GetAllPossibleFirstChildren());
+
+                if (next.IsChoiceElement)
                 {
-                    return allFirstLeafNames;
+                    hasChoice = true;
+                    continue;
                 }
 
-                var newAllFirstLeafNames = new HashSet<string>();
-
-                var hasChoice = false;
-                foreach (var next in Children)
+                if (hasChoice || next.IsRequired)
                 {
-                    newAllFirstLeafNames.UnionWith(next.GetAllPossibleFirstChildren());
-
-                    if (next.IsChoiceElement)
-                    {
-                        hasChoice = true;
-                        continue;
-                    }
-
-                    if (hasChoice || next.IsRequired)
-                    {
-                        break;
-                    }
+                    break;
                 }
-
-                newAllFirstLeafNames.Add(Name);
-
-                allFirstLeafNames = newAllFirstLeafNames;
             }
 
-            return allFirstLeafNames;
+            computed.Add(Name);
+
+            return Interlocked.CompareExchange(ref allFirstLeafNames, computed, null) ?? computed;
         }
 
         public HashSet<string> GetAllChildNames()
         {
-            if (allChildrenNames != null)
+            var cached = allChildrenNames;
+            if (cached != null)
             {
-                return allChildrenNames;
+                return cached;
             }
 
-            // Double-Checked Locking
-            lock (allChildrenNamesLock)
+            var computed = new HashSet<string>();
+            foreach (var next in Children)
             {
-                if (allChildrenNames != null)
-                {
-                    return allChildrenNames;
-                }
-
-                var newAllChildrenNames = new HashSet<string>();
-                foreach (var next in Children)
-                {
-                    newAllChildrenNames.Add(next.Name);
-                    newAllChildrenNames.UnionWith(next.GetAllChildNames());
-                }
-
-                allChildrenNames = newAllChildrenNames;
+                computed.Add(next.Name);
+                computed.UnionWith(next.GetAllChildNames());
             }
 
-            return allChildrenNames;
+            return Interlocked.CompareExchange(ref allChildrenNames, computed, null) ?? computed;
         }
 
         public override bool Equals(object obj)
