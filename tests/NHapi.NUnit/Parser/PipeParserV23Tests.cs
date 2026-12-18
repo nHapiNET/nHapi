@@ -561,9 +561,11 @@
             });
         }
 
-        // https://github.com/nHapiNET/nHapi/issues/410
-        // V23 models STF-10 as TN, but v2.3 defines it as XTN. The parser keeps the components after
-        // the first as extra components, so they can still be read with the Terser.
+        /// <summary>
+        /// https://github.com/nHapiNET/nHapi/issues/410.
+        /// V23 models STF-10 as TN, but v2.3 defines it as XTN. The parser keeps the components after
+        /// the first as extra components, so they can still be read with the Terser.
+        /// </summary>
         [Test]
         public void ParseMfnM02_StfPhoneSentAsXtn_ComponentsReadableWithTerser()
         {
@@ -584,9 +586,11 @@
             // Assert
             Assert.Multiple(() =>
             {
-                Assert.That(stf.GetPhone(0).Value, Is.EqualTo("(555)555-1234"));
+                Assert.That(Terser.Get(stf, 10, 0, 1, 1), Is.EqualTo("(555)555-1234"));
                 Assert.That(Terser.Get(stf, 10, 0, 2, 1), Is.EqualTo("WPN"));
                 Assert.That(Terser.Get(stf, 10, 0, 3, 1), Is.EqualTo("PH"));
+                Assert.That(Terser.Get(stf, 10, 1, 1, 1), Is.EqualTo("(555)555-9876"));
+                Assert.That(Terser.Get(stf, 10, 1, 2, 1), Is.EqualTo("PRN"));
                 Assert.That(Terser.Get(stf, 10, 1, 3, 1), Is.EqualTo("FX"));
                 Assert.That(terser.Get("/.STF-10(1)-3"), Is.EqualTo("FX"));
             });
