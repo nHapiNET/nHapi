@@ -7,7 +7,6 @@ namespace NHapi.Base.Parser
     using System;
     using System.Collections;
     using System.Collections.Generic;
-    using System.Threading;
 
     using NHapi.Base.Log;
     using NHapi.Base.Model;
@@ -23,8 +22,10 @@ namespace NHapi.Base.Parser
     {
         private static readonly object LockObject = new object();
         private static readonly IHapiLog Log = HapiLogFactory.GetHapiLog(typeof(DefaultModelClassFactory));
-        private static Hashtable packages = null;
-        private static bool isLoadingPackages = false;
+
+        // Built in full before it is assigned, so readers never see a partly loaded table.
+        // The volatile write publishes the completed table to other threads.
+        private static volatile Hashtable packages;
 
         /// <summary>
         /// <para>Lists all the packages (user-definable) where classes for standard and custom
@@ -74,41 +75,14 @@ namespace NHapi.Base.Parser
         /// </summary>
         public static List<string> PackageList(string version)
         {
-            // load package lists if necessary ...
-            if (packages == null)
-            {
-                lock (LockObject)
-                {
-                    if (packages == null)
-                    {
-                        isLoadingPackages = true;
-                        var packageList = PackageManager.Instance.GetAllPackages();
+            var loadedPackages = packages ?? LoadPackages();
 
-                        packages = new Hashtable(packageList.Count);
-                        foreach (var package in packageList)
-                        {
-                            AddPackage(packages, package);
-                        }
-
-                        isLoadingPackages = false;
-                    }
-                }
-            }
-
-            // There is a bug when you start loading the hash table, another thread
-            // can start to access the table before it finishes loading.
-            // TODO: Consider using Lazy<T> instead.
-            if (isLoadingPackages)
-            {
-                Thread.Sleep(100);
-            }
-
-            if (packages[version] == null)
+            if (loadedPackages[version] is not List<string> versionPackages)
             {
                 throw new Exception(string.Format("Package '{0}' could not be found", version));
             }
 
-            return (List<string>)packages[version];
+            return versionPackages;
         }
 
         /// <summary>
@@ -193,6 +167,29 @@ namespace NHapi.Base.Parser
         public virtual Type GetTypeClass(string theName, string theVersion)
         {
             return FindClass(theName, theVersion, ClassType.Datatype);
+        }
+
+        private static Hashtable LoadPackages()
+        {
+            lock (LockObject)
+            {
+                var loadedPackages = packages;
+                if (loadedPackages != null)
+                {
+                    return loadedPackages;
+                }
+
+                var packageList = PackageManager.Instance.GetAllPackages();
+
+                loadedPackages = new Hashtable(packageList.Count);
+                foreach (var package in packageList)
+                {
+                    AddPackage(loadedPackages, package);
+                }
+
+                packages = loadedPackages;
+                return loadedPackages;
+            }
         }
 
         private static void AddPackage(Hashtable packages, Hl7Package package)
