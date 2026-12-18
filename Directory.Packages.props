@@ -29,9 +29,9 @@
     <PackageVersion Include="NUnit" Version="5.0.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
     <!--
-      Overrides the System.Text.Json 10.0.10 that Microsoft.Testing.Extensions.CodeCoverage 18.12.0
-      brings in (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89). Remove once CodeCoverage depends on 10.0.16+.
-      NHapi.Base.NUnit and NHapi.NUnit reference it directly, so the pin reaches only those test projects.
+      Version for the direct System.Text.Json references in NHapi.Base.NUnit and NHapi.NUnit, which
+      override the 10.0.10 that Microsoft.Testing.Extensions.CodeCoverage 18.12.0 brings in
+      (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89). Remove once CodeCoverage depends on 10.0.16+.
     -->
     <PackageVersion Include="System.Text.Json" Version="10.0.16" />
     <PackageVersion Include="TimeZoneConverter" Version="8.0.1" />
