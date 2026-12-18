@@ -105,6 +105,30 @@ namespace NHapi.Base.NUnit.Parser
                 }
             });
         }
+
+        [TestCase('|')]
+        [TestCase('^')]
+        [TestCase('~')]
+        [TestCase('&')]
+        [TestCase('\r')]
+        public void Split_CharDelimiter_GivesSameResultAsStringDelimiter(char delimiter)
+        {
+            // Arrange
+            var composites = AllComposites(Alphabet, MaxCompositeLength);
+            composites.Add(null);
+
+            // Act & Assert
+            Assert.Multiple(() =>
+            {
+                foreach (var composite in composites)
+                {
+                    Assert.That(
+                        PipeParser.Split(composite, delimiter),
+                        Is.EqualTo(PipeParser.Split(composite, delimiter.ToString())),
+                        $"Composite \"{Escape(composite)}\" split on '{Escape(delimiter.ToString())}'");
+                }
+            });
+        }
         #endregion
 
         #region Parse
