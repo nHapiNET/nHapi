@@ -21,7 +21,8 @@ updates:
           - "*"
 
   - package-ecosystem: "nuget"
-    # "/" picks up .config/dotnet-tools.json
+    # "/" picks up Directory.Packages.props, which holds every NuGet version, and
+    # .config/dotnet-tools.json
     directories:
       - "/"
       - "/src/*"
