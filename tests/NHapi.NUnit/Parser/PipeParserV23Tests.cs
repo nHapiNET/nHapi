@@ -7,6 +7,7 @@
 
     using NHapi.Base.Model;
     using NHapi.Base.Parser;
+    using NHapi.Base.Util;
     using NHapi.Model.V23.Datatype;
     using NHapi.Model.V23.Message;
     using NHapi.Model.V23.Segment;
@@ -557,6 +558,37 @@
                 Assert.That(obx2.Value, Is.EqualTo("ST"));
                 Assert.That(actualObservationValueType, Is.AssignableFrom(expectedObservationValueType));
                 Assert.That(((ST)actualObservationValueType).Value, Is.EqualTo("STValue"));
+            });
+        }
+
+        // https://github.com/nHapiNET/nHapi/issues/410
+        // V23 models STF-10 as TN, but v2.3 defines it as XTN. The parser keeps the components after
+        // the first as extra components, so they can still be read with the Terser.
+        [Test]
+        public void ParseMfnM02_StfPhoneSentAsXtn_ComponentsReadableWithTerser()
+        {
+            // Arrange
+            var message =
+                "MSH|^~\\&|SENDER|FACILITY|RECEIVER|FACILITY|20060228155525||MFN^M02|1|P|2.3\r"
+              + "MFI|STF||UPD|||NE\r"
+              + "MFE|MAD|||STAFF-1\r"
+              + "STF|STAFF-1||DOE^JANE|||||||(555)555-1234^WPN^PH~(555)555-9876^PRN^FX";
+
+            var parser = new PipeParser();
+
+            // Act
+            var mfnM02 = (MFN_M02)parser.Parse(message);
+            var stf = mfnM02.GetMF_STAFF().STF;
+            var terser = new Terser(mfnM02);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(stf.GetPhone(0).Value, Is.EqualTo("(555)555-1234"));
+                Assert.That(Terser.Get(stf, 10, 0, 2, 1), Is.EqualTo("WPN"));
+                Assert.That(Terser.Get(stf, 10, 0, 3, 1), Is.EqualTo("PH"));
+                Assert.That(Terser.Get(stf, 10, 1, 3, 1), Is.EqualTo("FX"));
+                Assert.That(terser.Get("/.STF-10(1)-3"), Is.EqualTo("FX"));
             });
         }
 
