@@ -22,6 +22,8 @@ namespace NHapi.Base.NUnit.Parser
 
         private const int CallsPerThread = 50;
 
+        private static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(30);
+
         #region PackageList
         [Test]
         public void PackageList_KnownVersion_ReturnsStandardPackage()
@@ -125,13 +127,17 @@ namespace NHapi.Base.NUnit.Parser
                         }
                     });
 
+                    thread.IsBackground = true;
                     threads.Add(thread);
                     thread.Start();
                 }
 
                 foreach (var thread in threads)
                 {
-                    thread.Join();
+                    if (!thread.Join(JoinTimeout))
+                    {
+                        results.AddFailure(new TimeoutException("A worker thread did not finish in time."));
+                    }
                 }
             }
 
