@@ -1,0 +1,184 @@
+/*
+  SPDX-FileCopyrightText: nHapi contributors
+  SPDX-License-Identifier: MPL-2.0
+*/
+
+namespace NHapi.Base.NUnit.Model
+{
+    using System;
+    using System.Collections.Concurrent;
+    using System.Collections.Generic;
+    using System.Threading;
+
+    using global::NUnit.Framework;
+
+    using NHapi.Base.Model;
+    using NHapi.Model.V26.Datatype;
+    using NHapi.Model.V26.Message;
+
+    [TestFixture]
+    public class AbstractTypeTests
+    {
+        #region TypeName
+        [Test]
+        public void TypeName_GeneratedPrimitive_ReturnsClassNameWithoutNamespace()
+        {
+            // Arrange
+            var sut = new ST(new ADT_A01());
+
+            // Act & Assert
+            Assert.That(sut.TypeName, Is.EqualTo("ST"));
+        }
+
+        [Test]
+        public void TypeName_NestedType_ReturnsNameAfterTheLastDot()
+        {
+            // Arrange
+            var sut = new NestedType(new ADT_A01());
+
+            // Act & Assert
+            Assert.That(sut.TypeName, Is.EqualTo("AbstractTypeTests+NestedType"));
+        }
+
+        [Test]
+        public void TypeName_RepeatedCalls_ReturnTheSameName()
+        {
+            // Arrange
+            var message = new ADT_A01();
+            var first = new NM(message).TypeName;
+
+            // Act
+            var second = new NM(message).TypeName;
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(first, Is.EqualTo("NM"));
+                Assert.That(second, Is.EqualTo(first));
+            });
+        }
+
+        [Test]
+        public void TypeName_SubclassOverride_IsUsed()
+        {
+            // Arrange
+            var sut = new OverriddenNameType(new ADT_A01());
+
+            // Act & Assert
+            Assert.That(sut.TypeName, Is.EqualTo("CUSTOM"));
+        }
+
+        [Test]
+        public void TypeName_ConcurrentFirstUse_EveryThreadGetsTheName()
+        {
+            // Arrange
+            // These types are used nowhere else, so the threads race to look up uncached names.
+            var message = new ADT_A01();
+            var factories = new Func<AbstractType>[]
+            {
+                () => new FirstConcurrentType(message),
+                () => new SecondConcurrentType(message),
+                () => new ThirdConcurrentType(message),
+                () => new FourthConcurrentType(message),
+            };
+            const int threadCount = 16;
+            var failures = new ConcurrentQueue<string>();
+            var threads = new List<Thread>();
+
+            using (var start = new ManualResetEvent(false))
+            {
+                for (var t = 0; t < threadCount; t++)
+                {
+                    var offset = t;
+                    var thread = new Thread(() =>
+                    {
+                        start.WaitOne();
+                        try
+                        {
+                            for (var i = 0; i < factories.Length * 50; i++)
+                            {
+                                var type = factories[(i + offset) % factories.Length]();
+                                var fullName = type.GetType().FullName;
+                                var expected = fullName.Substring(fullName.LastIndexOf('.') + 1);
+                                var actual = type.TypeName;
+                                if (actual != expected)
+                                {
+                                    failures.Enqueue($"{expected} returned {actual}");
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            failures.Enqueue(ex.ToString());
+                        }
+                    });
+                    threads.Add(thread);
+                    thread.Start();
+                }
+
+                // Act
+                start.Set();
+                foreach (var thread in threads)
+                {
+                    thread.Join();
+                }
+            }
+
+            // Assert
+            Assert.That(failures, Is.Empty);
+        }
+        #endregion
+
+#pragma warning disable SA1201
+        private sealed class NestedType : AbstractType
+        {
+            public NestedType(IMessage message)
+                : base(message)
+            {
+            }
+        }
+
+        private sealed class OverriddenNameType : AbstractType
+        {
+            public OverriddenNameType(IMessage message)
+                : base(message)
+            {
+            }
+
+            public override string TypeName => "CUSTOM";
+        }
+
+        private sealed class FirstConcurrentType : AbstractType
+        {
+            public FirstConcurrentType(IMessage message)
+                : base(message)
+            {
+            }
+        }
+
+        private sealed class SecondConcurrentType : AbstractType
+        {
+            public SecondConcurrentType(IMessage message)
+                : base(message)
+            {
+            }
+        }
+
+        private sealed class ThirdConcurrentType : AbstractType
+        {
+            public ThirdConcurrentType(IMessage message)
+                : base(message)
+            {
+            }
+        }
+
+        private sealed class FourthConcurrentType : AbstractType
+        {
+            public FourthConcurrentType(IMessage message)
+                : base(message)
+            {
+            }
+        }
+#pragma warning restore SA1201
+    }
+}
