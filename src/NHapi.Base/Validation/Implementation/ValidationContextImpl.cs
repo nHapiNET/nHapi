@@ -28,6 +28,7 @@ namespace NHapi.Base.Validation.Implementation
 {
     using System;
     using System.Collections;
+    using System.Collections.Generic;
 
     using NHapi.Base.Model;
 
@@ -40,6 +41,10 @@ namespace NHapi.Base.Validation.Implementation
     /// </version>
     public class ValidationContextImpl : IValidationContext
     {
+        // Returned when no primitive rule applies. An empty array has no elements to overwrite,
+        // so sharing it can't leak changes between callers.
+        private static readonly IPrimitiveTypeRule[] NoPrimitiveRules = new IPrimitiveTypeRule[0];
+
         public ValidationContextImpl()
         {
             PrimitiveRuleBindings = new ArrayList(30);
@@ -68,7 +73,14 @@ namespace NHapi.Base.Validation.Implementation
         /// <inheritdoc />
         public virtual IPrimitiveTypeRule[] GetPrimitiveRules(string theVersion, string theTypeName, IPrimitive theType)
         {
-            IList active = new ArrayList(PrimitiveRuleBindings.Count);
+            // This runs on every primitive value set, so it holds the first two matches in locals
+            // and only allocates the result array, or nothing when no rule applies. The bindings
+            // are evaluated afresh on every call because they can change at any time.
+            IRule first = null;
+            IRule second = null;
+            List<IRule> others = null;
+            var count = 0;
+
             for (var i = 0; i < PrimitiveRuleBindings.Count; i++)
             {
                 var o = PrimitiveRuleBindings[i];
@@ -80,11 +92,43 @@ namespace NHapi.Base.Validation.Implementation
                 var binding = (RuleBinding)o;
                 if (binding.Active && binding.AppliesToVersion(theVersion) && binding.AppliesToScope(theTypeName))
                 {
-                    active.Add(binding.Rule);
+                    var rule = binding.Rule;
+                    if (count == 0)
+                    {
+                        first = rule;
+                    }
+                    else if (count == 1)
+                    {
+                        second = rule;
+                    }
+                    else
+                    {
+                        others = others ?? new List<IRule>();
+                        others.Add(rule);
+                    }
+
+                    count++;
                 }
             }
 
-            return (IPrimitiveTypeRule[])SupportClass.ICollectionSupport.ToArray(active, new IPrimitiveTypeRule[0]);
+            if (count == 0)
+            {
+                return NoPrimitiveRules;
+            }
+
+            var result = new IPrimitiveTypeRule[count];
+            result[0] = AsPrimitiveRule(first);
+            if (count > 1)
+            {
+                result[1] = AsPrimitiveRule(second);
+            }
+
+            for (var i = 2; i < count; i++)
+            {
+                result[i] = AsPrimitiveRule(others[i - 2]);
+            }
+
+            return result;
         }
 
         /// <inheritdoc />
@@ -142,6 +186,22 @@ namespace NHapi.Base.Validation.Implementation
             }
 
             return (IEncodingRule[])SupportClass.ICollectionSupport.ToArray(active, new IEncodingRule[0]);
+        }
+
+        /// <summary>
+        /// Casts a bound rule for the primitive rule array. A rule that isn't an
+        /// <see cref="IPrimitiveTypeRule"/> throws the <see cref="ArrayTypeMismatchException"/> that
+        /// storing it in the array threw before, after every binding has been checked.
+        /// </summary>
+        private static IPrimitiveTypeRule AsPrimitiveRule(IRule rule)
+        {
+            var primitiveRule = rule as IPrimitiveTypeRule;
+            if (primitiveRule == null && rule != null)
+            {
+                throw new ArrayTypeMismatchException();
+            }
+
+            return primitiveRule;
         }
     }
 }

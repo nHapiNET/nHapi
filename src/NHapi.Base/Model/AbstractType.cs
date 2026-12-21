@@ -27,6 +27,8 @@
 
 namespace NHapi.Base.Model
 {
+    using System.Collections;
+
     /// <summary> An abstract Type that provides a default implementation of getName().
     ///
     /// </summary>
@@ -34,6 +36,13 @@ namespace NHapi.Base.Model
     /// </author>
     public class AbstractType : IType
     {
+        // Short type names by runtime type, so TypeName doesn't take a Substring on every call.
+        // Hashtable is safe for any number of concurrent readers with one writer at a time, on
+        // every target framework, so reads take no lock and writers serialise on TypeNamesLock.
+        private static readonly Hashtable TypeNames = new Hashtable();
+
+        private static readonly object TypeNamesLock = new object();
+
         /// <summary> Creates a new instance of AbstractType.</summary>
         /// <param name="message">message to which this type belongs.
         /// </param>
@@ -60,8 +69,19 @@ namespace NHapi.Base.Model
         {
             get
             {
-                var longClassName = GetType().FullName;
-                return longClassName.Substring(longClassName.LastIndexOf('.') + 1);
+                var type = GetType();
+                var name = (string)TypeNames[type];
+                if (name == null)
+                {
+                    var longClassName = type.FullName;
+                    name = longClassName.Substring(longClassName.LastIndexOf('.') + 1);
+                    lock (TypeNamesLock)
+                    {
+                        TypeNames[type] = name;
+                    }
+                }
+
+                return name;
             }
         }
 
