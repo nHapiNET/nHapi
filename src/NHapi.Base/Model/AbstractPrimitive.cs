@@ -79,6 +79,9 @@ namespace NHapi.Base.Model
 
                     if (context != null)
                     {
+                        // These call the lowercase members on purpose. The built-in contexts and
+                        // rules expose them as virtual without [Obsolete], so a subclass may
+                        // override only those, and calling the PascalCase members would skip it.
                         var rules = context.getPrimitiveRules(version, TypeName, this);
 
                         foreach (var rule in rules)
