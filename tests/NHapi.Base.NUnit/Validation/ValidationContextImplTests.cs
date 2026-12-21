@@ -6,6 +6,9 @@
 namespace NHapi.Base.NUnit.Validation
 {
     using System;
+    using System.Collections.Concurrent;
+    using System.Collections.Generic;
+    using System.Threading;
 
     using global::NUnit.Framework;
 
@@ -73,6 +76,260 @@ namespace NHapi.Base.NUnit.Validation
 
             // Assert
             Assert.That(rules, Is.Empty);
+        }
+
+        [Test]
+        public void GetPrimitiveRules_SeveralMatchingBindings_ReturnsRulesInBindingOrder()
+        {
+            // Arrange
+            var sut = new ValidationContextImpl();
+            var first = new SizeRule(1);
+            var second = new SizeRule(2);
+            var third = new SizeRule(3);
+            var fourth = new SizeRule(4);
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", first));
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "NM", new SizeRule(5)));
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("2.5", "*", second));
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("2.4", "ST", new SizeRule(6)));
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", new SizeRule(7)) { Active = false });
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "*", third));
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("2.5", "ST", fourth));
+
+            // Act
+            var rules = sut.GetPrimitiveRules("2.5", "ST", null);
+
+            // Assert
+            Assert.That(rules, Is.EqualTo(new IPrimitiveTypeRule[] { first, second, third, fourth }));
+        }
+
+        [TestCase("FT", new[] { "Leading whitespace removed", "Maximum size <= 65536 characters" })]
+        [TestCase("ST", new[] { "Leading whitespace removed" })]
+        [TestCase("TX", new[] { "Leading whitespace removed" })]
+        [TestCase("ID", new[] { "Maximum size <= 200 characters" })]
+        [TestCase("IS", new[] { "Maximum size <= 200 characters" })]
+        [TestCase("NM", new string[0])]
+        [TestCase("DT", new string[0])]
+        public void GetPrimitiveRules_DefaultValidation_ReturnsTheBoundRules(string typeName, string[] expected)
+        {
+            // Arrange
+            var sut = new DefaultValidation();
+
+            // Act
+            var rules = sut.GetPrimitiveRules("2.5", typeName, null);
+
+            // Assert
+            Assert.That(Array.ConvertAll(rules, r => r.Description), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void GetPrimitiveRules_CallerOverwritesResult_LaterCallsAreUnaffected()
+        {
+            // Arrange
+            var sut = new ValidationContextImpl();
+            var rule = new TrimLeadingWhitespace();
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", rule));
+            var firstResult = sut.GetPrimitiveRules("2.5", "ST", null);
+
+            // Act
+            firstResult[0] = new SizeRule(1);
+            var secondResult = sut.GetPrimitiveRules("2.5", "ST", null);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(secondResult, Is.Not.SameAs(firstResult));
+                Assert.That(secondResult, Has.Length.EqualTo(1));
+                Assert.That(secondResult[0], Is.SameAs(rule));
+            });
+        }
+
+        [Test]
+        public void GetPrimitiveRules_NoMatch_ReturnsAnEmptyArrayEveryTime()
+        {
+            // Arrange
+            var sut = new DefaultValidation();
+
+            // Act
+            var first = sut.GetPrimitiveRules("2.5", "NM", null);
+            var second = new ValidationContextImpl().GetPrimitiveRules("2.5", "ST", null);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(first, Is.Not.Null.And.Empty);
+                Assert.That(second, Is.Not.Null.And.Empty);
+            });
+        }
+
+        [Test]
+        public void GetPrimitiveRules_BindingAddedAfterFirstUse_IsReturned()
+        {
+            // Arrange
+            var sut = new ValidationContextImpl();
+            var rule = new TrimLeadingWhitespace();
+            var before = sut.GetPrimitiveRules("2.5", "ST", null);
+
+            // Act
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", rule));
+            var after = sut.GetPrimitiveRules("2.5", "ST", null);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(before, Is.Empty);
+                Assert.That(after, Is.EqualTo(new IPrimitiveTypeRule[] { rule }));
+            });
+        }
+
+        [Test]
+        public void GetPrimitiveRules_BindingDeactivatedAfterFirstUse_IsExcluded()
+        {
+            // Arrange
+            var sut = new ValidationContextImpl();
+            var binding = new RuleBinding("*", "ST", new TrimLeadingWhitespace());
+            sut.PrimitiveRuleBindings.Add(binding);
+            var before = sut.GetPrimitiveRules("2.5", "ST", null);
+
+            // Act
+            binding.Active = false;
+            var after = sut.GetPrimitiveRules("2.5", "ST", null);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(before, Has.Length.EqualTo(1));
+                Assert.That(after, Is.Empty);
+            });
+        }
+
+        [Test]
+        public void GetPrimitiveRules_CustomRuleBinding_UsesItsScopeMatching()
+        {
+            // Arrange
+            var sut = new ValidationContextImpl();
+            var rule = new SizeRule(10);
+            sut.PrimitiveRuleBindings.Add(new PrefixScopeBinding("S", rule));
+
+            // Act
+            var st = sut.GetPrimitiveRules("2.5", "ST", null);
+            var nm = sut.GetPrimitiveRules("2.5", "NM", null);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(st, Is.EqualTo(new IPrimitiveTypeRule[] { rule }));
+                Assert.That(nm, Is.Empty);
+            });
+        }
+
+        [Test]
+        public void GetPrimitiveRules_NullRule_IsReturnedAsNull()
+        {
+            // Arrange
+            var sut = new ValidationContextImpl();
+            var rule = new SizeRule(10);
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", null));
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", rule));
+
+            // Act
+            var rules = sut.GetPrimitiveRules("2.5", "ST", null);
+
+            // Assert
+            Assert.That(rules, Is.EqualTo(new IPrimitiveTypeRule[] { null, rule }));
+        }
+
+        [Test]
+        public void GetPrimitiveRules_ItemIsNotARuleBinding_ThrowsInvalidCastException()
+        {
+            // Arrange
+            var sut = new ValidationContextImpl();
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", new SizeRule(10)));
+            sut.PrimitiveRuleBindings.Add("not a binding");
+
+            // Act & Assert
+            Assert.That(
+                () => sut.GetPrimitiveRules("2.5", "ST", null),
+                Throws.TypeOf<InvalidCastException>()
+                    .With.Message.EqualTo("Item in rule binding list is not a RuleBinding"));
+        }
+
+        [Test]
+        public void GetPrimitiveRules_BoundRuleIsNotAPrimitiveRule_ThrowsArrayTypeMismatchException()
+        {
+            // Arrange
+            var sut = new ValidationContextImpl();
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", new SizeRule(10)));
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", new SizeRule(20)));
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", new AlwaysPassMessageRule()));
+
+            // Act & Assert
+            Assert.That(
+                () => sut.GetPrimitiveRules("2.5", "ST", null),
+                Throws.TypeOf<ArrayTypeMismatchException>());
+        }
+
+        [Test]
+        public void GetPrimitiveRules_WrongRuleTypeBeforeAnItemThatIsNotABinding_ThrowsInvalidCastException()
+        {
+            // Arrange
+            var sut = new ValidationContextImpl();
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", new AlwaysPassMessageRule()));
+            sut.PrimitiveRuleBindings.Add("not a binding");
+
+            // Act & Assert
+            Assert.That(
+                () => sut.GetPrimitiveRules("2.5", "ST", null),
+                Throws.TypeOf<InvalidCastException>());
+        }
+
+        [Test]
+        public void GetPrimitiveRules_ConcurrentCallsWhileReading_ReturnTheSameRules()
+        {
+            // Arrange
+            var sut = new DefaultValidation();
+            const int threadCount = 16;
+            var failures = new ConcurrentQueue<string>();
+            var threads = new List<Thread>();
+
+            using (var start = new ManualResetEvent(false))
+            {
+                for (var t = 0; t < threadCount; t++)
+                {
+                    var thread = new Thread(() =>
+                    {
+                        start.WaitOne();
+                        try
+                        {
+                            for (var i = 0; i < 500; i++)
+                            {
+                                var ft = sut.GetPrimitiveRules("2.5", "FT", null);
+                                var nm = sut.GetPrimitiveRules("2.5", "NM", null);
+                                if (ft.Length != 2 || !(ft[0] is TrimLeadingWhitespace) || !(ft[1] is SizeRule)
+                                    || nm.Length != 0)
+                                {
+                                    failures.Enqueue($"FT returned {ft.Length} rules and NM {nm.Length}");
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            failures.Enqueue(ex.ToString());
+                        }
+                    });
+                    threads.Add(thread);
+                    thread.Start();
+                }
+
+                // Act
+                start.Set();
+                foreach (var thread in threads)
+                {
+                    thread.Join();
+                }
+            }
+
+            // Assert
+            Assert.That(failures, Is.Empty);
         }
         #endregion
 
@@ -206,6 +463,20 @@ namespace NHapi.Base.NUnit.Validation
         #endregion
 
 #pragma warning disable SA1201
+        private sealed class PrefixScopeBinding : RuleBinding
+        {
+            private readonly string prefix;
+
+            public PrefixScopeBinding(string prefix, IRule rule)
+                : base("*", prefix, rule)
+            {
+                this.prefix = prefix;
+            }
+
+            public override bool AppliesToScope(string theType) =>
+                theType.StartsWith(prefix, StringComparison.Ordinal);
+        }
+
         private sealed class AlwaysPassMessageRule : IMessageRule
         {
             public string Description => "always pass";
