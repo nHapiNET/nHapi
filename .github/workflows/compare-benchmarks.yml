@@ -1,0 +1,129 @@
+name: Compare Benchmarks
+
+# Measures a pull request against its merge base on one runner. It only runs for pull requests that
+# carry the "benchmark" label: when the label is added, and on each later push.
+#
+# This runs the pull request's own code, so it must stay on "pull_request" with a read-only token and
+# no secrets.
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  compare-benchmarks:
+    name: Compare Benchmarks
+    # Adding an unrelated label to a labelled pull request must not start another run.
+    if: >-
+      ${{ contains(github.event.pull_request.labels.*.name, 'benchmark') &&
+      ( github.event.action != 'labeled' || github.event.label.name == 'benchmark' ) }}
+    # The .NET Framework benchmarks need Windows. The steps use bash so that they read the same as on Linux.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 90
+    # Set on the job, not the workflow, so that a skipped run never cancels one in progress.
+    concurrency:
+      group: compare-benchmarks-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      RESULTS: ${{ github.workspace }}/BenchmarkDotNet.Artifacts
+    steps:
+      # The pull request's merge commit, with history so that the merge base can be found.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A broken script should fail now, not after half an hour of benchmarks.
+      - name: Test the comparison script
+        run: node --test scripts/compare-benchmarks.test.mjs
+
+      - name: Setup .NET Core
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Check out both sides
+        run: |
+          # The parents of the merge commit are the base branch and the pull request's head.
+          head=$(git rev-parse 'HEAD^2')
+          base=$(git merge-base 'HEAD^1' "$head")
+          git worktree add --detach ../base "$base"
+          git worktree add --detach ../head "$head"
+          echo "BASE_SHA=$base" >> "$GITHUB_ENV"
+          echo "HEAD_SHA=$head" >> "$GITHUB_ENV"
+
+      - name: Build head
+        working-directory: ../head
+        run: dotnet build tests/NHapi.Benchmarks -c Release -p:RunAnalyzers=false -clp:ErrorsOnly
+
+      # Running the head's benchmarks against the base library gives new and changed benchmarks a
+      # "before". That build fails when, for example, they use an API the pull request adds, so fall
+      # back to the base's own benchmarks.
+      - name: Build base
+        working-directory: ../base
+        run: |
+          # A failed first attempt is expected, so don't annotate the run with its errors.
+          echo '::remove-matcher owner=csc::'
+
+          git restore --source "$HEAD_SHA" --staged --worktree tests/NHapi.Benchmarks
+          if dotnet build tests/NHapi.Benchmarks -c Release -p:RunAnalyzers=false -clp:ErrorsOnly; then
+            echo "NOTE=Both sides ran the PR's benchmarks." >> "$GITHUB_ENV"
+          else
+            git reset --hard --quiet
+            git clean -fdxq tests/NHapi.Benchmarks
+            dotnet build tests/NHapi.Benchmarks -c Release -p:RunAnalyzers=false -clp:ErrorsOnly
+            echo "NOTE=The PR's benchmarks couldn't be built against the merge base, so each side ran its own." >> "$GITHUB_ENV"
+          fi
+
+      # Mixing the order stops a drift in the runner's speed from favouring one side. Three runs a
+      # side let the median ignore one slow run. Shorter, capped iterations keep that affordable.
+      # The extra warm-up gives .NET 10 more time to optimise the code before measuring starts.
+      - name: Run benchmarks
+        run: |
+          for run in base-1 head-1 head-2 base-2 base-3 head-3; do
+            (
+              cd "../${run%-*}"
+              dotnet run -c Release --project tests/NHapi.Benchmarks -f net10.0 --no-build -- \
+                --filter '*' --iterationTime 250 --minWarmupCount 15 --maxIterationCount 20 \
+                --artifacts "$RESULTS/$run"
+            )
+          done
+
+      # The script comes from the pull request, like everything else this job runs.
+      - name: Compare results
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { writeFileSync } = require('node:fs');
+            const { join } = require('node:path');
+            const { pathToFileURL } = require('node:url');
+            const { BASE_SHA, GITHUB_WORKSPACE, HEAD_SHA, NOTE, RESULTS } = process.env;
+
+            // A Windows path such as D:\a isn't a valid import specifier, but its file URL is.
+            const script = pathToFileURL(join(GITHUB_WORKSPACE, 'scripts', 'compare-benchmarks.mjs'));
+            const { compareFolders } = await import(script.href);
+
+            const folders = (side) => [1, 2, 3].map((run) => join(RESULTS, `${side}-${run}`));
+            const markdown = compareFolders(folders('base'), folders('head'), {
+              beforeSha: BASE_SHA,
+              afterSha: HEAD_SHA,
+              note: NOTE,
+            });
+
+            core.info(markdown);
+            writeFileSync(join(RESULTS, 'comparison.md'), markdown);
+            await core.summary.addRaw(markdown).write();
+
+      - name: Upload Benchmark Comparison
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-comparison
+          path: |
+            BenchmarkDotNet.Artifacts/comparison.md
+            BenchmarkDotNet.Artifacts/*/results
