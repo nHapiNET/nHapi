@@ -27,7 +27,13 @@
 
 namespace NHapi.Base.Model
 {
+    using System;
     using System.Collections;
+#if NET35
+    using System.Reflection.Emit;
+#else
+    using System.Reflection;
+#endif
 
     /// <summary> An abstract Type that provides a default implementation of getName().
     ///
@@ -37,11 +43,19 @@ namespace NHapi.Base.Model
     public class AbstractType : IType
     {
         // Short type names by runtime type, so TypeName doesn't take a Substring on every call.
-        // Hashtable is safe for any number of concurrent readers with one writer at a time, on
-        // every target framework, so reads take no lock and writers serialise on TypeNamesLock.
+        // The cache holds one entry per distinct AbstractType subclass for the lifetime of the
+        // process. Types from dynamic or collectible assemblies aren't cached, so the cache doesn't
+        // stop an assembly unloading. Hashtable is safe for any number of concurrent readers with
+        // one writer at a time, on every target framework, so reads take no lock and writers
+        // serialise on TypeNamesLock.
         private static readonly Hashtable TypeNames = new Hashtable();
 
         private static readonly object TypeNamesLock = new object();
+
+#if !NET35
+        // Assembly.IsCollectible exists from .NET Core 3.0, which netstandard2.0 can't reference.
+        private static readonly PropertyInfo IsCollectibleProperty = typeof(Assembly).GetProperty("IsCollectible");
+#endif
 
         /// <summary> Creates a new instance of AbstractType.</summary>
         /// <param name="message">message to which this type belongs.
@@ -75,9 +89,12 @@ namespace NHapi.Base.Model
                 {
                     var longClassName = type.FullName;
                     name = longClassName.Substring(longClassName.LastIndexOf('.') + 1);
-                    lock (TypeNamesLock)
+                    if (CanCacheName(type))
                     {
-                        TypeNames[type] = name;
+                        lock (TypeNamesLock)
+                        {
+                            TypeNames[type] = name;
+                        }
                     }
                 }
 
@@ -98,5 +115,19 @@ namespace NHapi.Base.Model
         /// Return the description of the type.
         /// </summary>
         public virtual string Description { get; }
+
+        /// <summary>
+        /// Whether the name of a type may be cached without stopping its assembly unloading.
+        /// </summary>
+        private static bool CanCacheName(Type type)
+        {
+            var assembly = type.Assembly;
+#if NET35
+            return !(assembly is AssemblyBuilder);
+#else
+            return !assembly.IsDynamic
+                && (IsCollectibleProperty == null || !(bool)IsCollectibleProperty.GetValue(assembly, null));
+#endif
+        }
     }
 }

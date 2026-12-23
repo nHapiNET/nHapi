@@ -144,20 +144,22 @@ namespace NHapi.Base.NUnit.Validation
         }
 
         [Test]
-        public void GetPrimitiveRules_NoMatch_ReturnsAnEmptyArrayEveryTime()
+        public void GetPrimitiveRules_NoMatch_ReturnsTheSameEmptyArrayEveryTime()
         {
             // Arrange
             var sut = new DefaultValidation();
 
             // Act
             var first = sut.GetPrimitiveRules("2.5", "NM", null);
-            var second = new ValidationContextImpl().GetPrimitiveRules("2.5", "ST", null);
+            var second = sut.GetPrimitiveRules("2.5", "NM", null);
+            var otherContext = new ValidationContextImpl().GetPrimitiveRules("2.5", "ST", null);
 
             // Assert
             Assert.Multiple(() =>
             {
                 Assert.That(first, Is.Not.Null.And.Empty);
-                Assert.That(second, Is.Not.Null.And.Empty);
+                Assert.That(second, Is.SameAs(first));
+                Assert.That(otherContext, Is.SameAs(first));
             });
         }
 
@@ -290,6 +292,7 @@ namespace NHapi.Base.NUnit.Validation
             const int threadCount = 16;
             var failures = new ConcurrentQueue<string>();
             var threads = new List<Thread>();
+            var allJoined = true;
 
             using (var start = new ManualResetEvent(false))
             {
@@ -316,6 +319,7 @@ namespace NHapi.Base.NUnit.Validation
                             failures.Enqueue(ex.ToString());
                         }
                     });
+                    thread.IsBackground = true;
                     threads.Add(thread);
                     thread.Start();
                 }
@@ -324,12 +328,16 @@ namespace NHapi.Base.NUnit.Validation
                 start.Set();
                 foreach (var thread in threads)
                 {
-                    thread.Join();
+                    allJoined &= thread.Join(TimeSpan.FromSeconds(30));
                 }
             }
 
             // Assert
-            Assert.That(failures, Is.Empty);
+            Assert.Multiple(() =>
+            {
+                Assert.That(allJoined, Is.True, "A worker thread did not finish in time.");
+                Assert.That(failures, Is.Empty);
+            });
         }
         #endregion
 
