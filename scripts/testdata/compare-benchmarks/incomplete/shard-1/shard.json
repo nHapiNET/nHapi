@@ -11,5 +11,14 @@
   "benchmarks": [
     "NHapi.Benchmarks.LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile",
     "NHapi.Benchmarks.Example.Parse"
-  ]
+  ],
+  "selected": {
+    "base": [
+      "NHapi.Benchmarks.LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile"
+    ],
+    "head": [
+      "NHapi.Benchmarks.LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile"
+    ]
+  },
+  "removed": []
 }
