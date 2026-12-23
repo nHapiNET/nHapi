@@ -607,7 +607,7 @@ namespace NHapi.Base.Parser
         /// <exception cref="EncodingNotSupportedException">Thrown if the requested encoding is not supported by this parser.</exception>
         protected internal override string DoEncode(IMessage source, string encoding, ParserOptions parserOptions)
         {
-            if (!SupportsEncoding("XML"))
+            if (!SupportsEncoding(encoding))
             {
                 throw new EncodingNotSupportedException("XMLParser supports only XML encoding");
             }

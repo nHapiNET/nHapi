@@ -472,6 +472,38 @@
             });
         }
 
+        [Test]
+        public void Encode_EncodingIsNotXml_ThrowsEncodingNotSupportedException()
+        {
+            // Arrange
+            var er7Message = File.ReadAllText($"{TestDataDir}/adt_a03.txt");
+            var xmlParser = new DefaultXMLParser();
+            var pipeParser = new PipeParser();
+            var message = pipeParser.Parse(er7Message);
+
+            // Act / Assert
+            Assert.That(
+                () => xmlParser.Encode(message, "VB"),
+                Throws.TypeOf<EncodingNotSupportedException>());
+        }
+
+        [Test]
+        public void Encode_EncodingIsXml_ReturnsSameResultAsDefaultEncoding()
+        {
+            // Arrange
+            var er7Message = File.ReadAllText($"{TestDataDir}/adt_a03.txt");
+            var xmlParser = new DefaultXMLParser();
+            var pipeParser = new PipeParser();
+            var message = pipeParser.Parse(er7Message);
+            var expected = xmlParser.Encode(message);
+
+            // Act
+            var actual = xmlParser.Encode(message, "XML");
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
         private static void SetMessageHeader(IMessage msg, string messageCode, string messageTriggerEvent, string processingId)
         {
             var msh = (ISegment)msg.GetStructure("MSH");
