@@ -472,8 +472,10 @@
             });
         }
 
-        [Test]
-        public void Encode_EncodingIsNotXml_ThrowsEncodingNotSupportedException()
+        [TestCase("VB")]
+        [TestCase("ER7")]
+        [TestCase(null)]
+        public void Encode_EncodingIsNotXml_ThrowsEncodingNotSupportedException(string encoding)
         {
             // Arrange
             var er7Message = File.ReadAllText($"{TestDataDir}/adt_a03.txt");
@@ -483,7 +485,7 @@
 
             // Act / Assert
             Assert.That(
-                () => xmlParser.Encode(message, "VB"),
+                () => xmlParser.Encode(message, encoding),
                 Throws.TypeOf<EncodingNotSupportedException>());
         }
 
