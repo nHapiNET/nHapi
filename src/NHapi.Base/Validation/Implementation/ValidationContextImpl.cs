@@ -83,13 +83,9 @@ namespace NHapi.Base.Validation.Implementation
 
             for (var i = 0; i < PrimitiveRuleBindings.Count; i++)
             {
-                var o = PrimitiveRuleBindings[i];
-                if (!(o is RuleBinding))
-                {
-                    throw new InvalidCastException("Item in rule binding list is not a RuleBinding");
-                }
+                var binding = PrimitiveRuleBindings[i] as RuleBinding
+                    ?? throw new InvalidCastException("Item in rule binding list is not a RuleBinding");
 
-                var binding = (RuleBinding)o;
                 if (binding.Active && binding.AppliesToVersion(theVersion) && binding.AppliesToScope(theTypeName))
                 {
                     var rule = binding.Rule;
