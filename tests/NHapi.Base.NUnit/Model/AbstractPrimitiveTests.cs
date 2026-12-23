@@ -178,7 +178,7 @@ namespace NHapi.Base.NUnit.Model
             sut.Value = "v";
 
             // Assert
-            Assert.That(sut.Value, Is.EqualTo("v-ST-2.6"));
+            Assert.That(sut.Value, Is.EqualTo("v-ST-2.6-ST"));
         }
 
         [Test]
@@ -264,7 +264,7 @@ namespace NHapi.Base.NUnit.Model
 
             public string Correct(string originalValue) => originalValue + suffix;
 
-            public bool Test(string testValu) => true;
+            public bool Test(string testValu) => testValu != null;
         }
 
         private sealed class LowercaseOverrideContext : ValidationContextImpl
@@ -272,7 +272,11 @@ namespace NHapi.Base.NUnit.Model
             public override IPrimitiveTypeRule[] getPrimitiveRules(
                 string theVersion, string theTypeName, IPrimitive theType)
             {
-                return new IPrimitiveTypeRule[] { new AppendRule("!") };
+                var rules = new List<IPrimitiveTypeRule>(GetPrimitiveRules(theVersion, theTypeName, theType))
+                {
+                    new AppendRule("!"),
+                };
+                return rules.ToArray();
             }
         }
 
@@ -283,7 +287,7 @@ namespace NHapi.Base.NUnit.Model
             {
             }
 
-            public override bool test(string value) => false;
+            public override bool test(string value) => value == null;
         }
 
         private sealed class CustomContext : IValidationContext
@@ -300,13 +304,13 @@ namespace NHapi.Base.NUnit.Model
 #pragma warning restore CS0618
 
             public IPrimitiveTypeRule[] GetPrimitiveRules(string theVersion, string theTypeName, IPrimitive theType) =>
-                new IPrimitiveTypeRule[] { new AppendRule("-" + theTypeName + "-" + theVersion) };
+                new IPrimitiveTypeRule[] { new AppendRule("-" + theTypeName + "-" + theVersion + "-" + theType.TypeName) };
 
             public IMessageRule[] GetMessageRules(string theVersion, string theMessageType, string theTriggerEvent) =>
-                new IMessageRule[0];
+                throw new NotSupportedException($"No message rules for {theMessageType}^{theTriggerEvent} in {theVersion}");
 
             public IEncodingRule[] GetEncodingRules(string theVersion, string theEncoding) =>
-                new IEncodingRule[0];
+                throw new NotSupportedException($"No encoding rules for {theEncoding} in {theVersion}");
         }
 #pragma warning restore SA1201
     }
