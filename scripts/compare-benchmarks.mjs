@@ -196,7 +196,8 @@ function formatRow({ name, runtime, shard, old, current, change }, flagged) {
   const show = (entry, format) => (entry?.complete ? format(entry) : "-");
   const spread = (entry) => (Number.isFinite(entry.spread) ? `${entry.spread.toFixed(1)}%` : "n/a");
   const cells = [
-    name.replaceAll("|", String.raw`\|`),
+    // GitHub would hide the type arguments of a generic class as an unknown HTML tag.
+    name.replaceAll("|", String.raw`\|`).replaceAll("<", "&lt;"),
     runtime,
     flagged.includes(shard) ? `${shard} (unreliable)` : shard,
     show(old, (entry) => formatTime(entry.mean)),

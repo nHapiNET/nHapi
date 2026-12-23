@@ -89,13 +89,13 @@ jobs:
           echo '::remove-matcher owner=csc::'
 
           # When the pull request changes the benchmarks, list the base's own first, to see which are removed.
-          if ! git diff --quiet "$HEAD_SHA" -- tests/NHapi.Benchmarks; then
-            if ! dotnet build tests/NHapi.Benchmarks -c Release -p:RunAnalyzers=false -clp:ErrorsOnly ||
+          if ! git diff --quiet "$HEAD_SHA" -- tests/NHapi.Benchmarks && {
+            ! dotnet build tests/NHapi.Benchmarks -c Release -p:RunAnalyzers=false -clp:ErrorsOnly ||
               ! dotnet run -c Release --project tests/NHapi.Benchmarks -f net10.0 --no-build -- --list flat \
-                > "$RUNNER_TEMP/original.txt"; then
-              echo "The base's own benchmarks can't be listed, so any removed ones won't be named."
-              rm -f "$RUNNER_TEMP/original.txt"
-            fi
+                > "$RUNNER_TEMP/original.txt"
+          }; then
+            echo "The base's own benchmarks can't be listed, so any removed ones won't be named."
+            rm -f "$RUNNER_TEMP/original.txt"
           fi
 
           git restore --source "$HEAD_SHA" --staged --worktree tests/NHapi.Benchmarks

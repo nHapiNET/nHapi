@@ -154,7 +154,10 @@ test("does not expect a benchmark on a side that does not have it", () => {
 
 test("finds the results of nested and generic classes", () => {
   const results = run(control(), benchmark("Outer+Inner.Parse(Text: \"a+b\")", 100), benchmark("Pair<Int32, String>.Parse", 100));
-  assert.equal(comparePlan(["Outer.Inner.Parse", "Pair<Int32, String>.Parse"], [results], [results]).isComplete, true);
+  const { markdown, isComplete } = comparePlan(["Outer.Inner.Parse", "Pair<Int32, String>.Parse"], [results], [results]);
+
+  assert.equal(isComplete, true);
+  assert.ok(markdown.includes("| Pair&lt;Int32, String>.Parse | .NET 10.0 |"));
 });
 
 test("names the benchmarks that the pull request removes", () => {
