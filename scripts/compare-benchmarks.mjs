@@ -69,6 +69,11 @@ function getName({ FullName, Namespace }) {
   return FullName.startsWith(prefix) ? FullName.slice(prefix.length) : FullName;
 }
 
+/** Names a benchmark as "--list flat" does, which has a dot and not a plus before a nested class. */
+function getId({ FullName }) {
+  return FullName.replaceAll("+", ".");
+}
+
 /** Returns NaN when the change can't be expressed as a percentage. */
 function percentChange(from, to) {
   if (from === to) {
@@ -87,7 +92,7 @@ function addResult(side, seen, benchmark, runtime) {
 
   const key = `${id}|${count}`;
   const entry = side.get(key)
-    ?? { name, runtime: count > 1 ? `${runtime} #${count}` : runtime, means: [], allocations: [] };
+    ?? { id: getId(benchmark), name, runtime: count > 1 ? `${runtime} #${count}` : runtime, means: [], allocations: [] };
   side.set(key, entry);
 
   // A benchmark that failed has no statistics, and one without a memory diagnoser has no memory.
@@ -256,17 +261,33 @@ function describeControls({ unusable, moved, steady }) {
   ];
 }
 
-/** Finds the planned benchmarks that no shard reported, whatever the reason. */
+/** Lists the benchmarks that a shard planned for one side, but that don't have a result in every run. */
+function findUnmeasured(planned, runs) {
+  const entries = [...combineRuns(runs).values()];
+  return planned.filter((name) => {
+    const cases = entries.filter(({ id }) => id === name || id.startsWith(`${name}(`));
+    return cases.length === 0 || cases.some((entry) => !entry.complete);
+  });
+}
+
 function findMissing(shards, complete) {
-  const reported = complete.flatMap(({ before, after }) => [...before, ...after].flat())
-    .flatMap((report) => report.Benchmarks.map(({ FullName }) => FullName));
-  const wasReported = (name) => reported.some((full) => full === name || full.startsWith(`${name}(`));
+  const selected = new Set(complete.flatMap((shard) => [...shard.selected.base, ...shard.selected.head]));
 
   return {
     shards: Array.from({ length: shards[0].shards }, (_, index) => index + 1)
       .filter((shard) => !complete.some((other) => other.shard === shard)),
-    benchmarks: [...new Set(shards.flatMap(({ benchmarks }) => benchmarks))].filter((name) => !wasReported(name)),
+    benchmarks: [...new Set([
+      ...shards.flatMap(({ benchmarks }) => benchmarks).filter((name) => !selected.has(name)),
+      ...complete.flatMap(({ selected: { base, head }, before, after }) => [
+        ...findUnmeasured(base, before),
+        ...findUnmeasured(head, after),
+      ]),
+    ])],
   };
+}
+
+function listNames(names) {
+  return `\`${names.join("`, `")}\``;
 }
 
 function describeMissing({ shards, benchmarks }) {
@@ -278,7 +299,7 @@ function describeMissing({ shards, benchmarks }) {
     "> [!CAUTION]",
     "> This comparison is incomplete.",
     ...(shards.length > 0 ? [`> There are no complete results from ${listShards(shards)}.`] : []),
-    ...(benchmarks.length > 0 ? [`> Not measured: \`${benchmarks.join("`, `")}\`.`] : []),
+    ...(benchmarks.length > 0 ? [`> Missing or failed in at least one run: ${listNames(benchmarks)}.`] : []),
     "",
   ];
 }
@@ -290,6 +311,12 @@ function describeNotes(shards) {
     : notes.map((note) => `- On ${listShards(shards.filter((shard) => shard.note === note).map(({ shard }) => shard))}: ${note}`);
 }
 
+/** Names the benchmarks that the pull request deletes, which can't run when both sides use its set. */
+function describeRemoved(shards) {
+  const removed = [...new Set(shards.flatMap((shard) => shard.removed))];
+  return removed.length > 0 ? ["", `The PR removes these benchmarks, so they weren't measured: ${listNames(removed)}.`] : [];
+}
+
 function sortRows(rows) {
   const collator = new Intl.Collator("en", { numeric: true });
   const isOther = (row) => Number(row.name !== CONTROL);
@@ -297,10 +324,6 @@ function sortRows(rows) {
 }
 
 function checkPlans(shards) {
-  if (shards.length === 0) {
-    throw new Error("No shard has any results.");
-  }
-
   const describe = ({ shards: count, beforeSha, afterSha }) => `${count} ${beforeSha} ${afterSha}`;
   if (shards.some((shard) => describe(shard) !== describe(shards[0]))) {
     throw new Error("The shards measured different commits.");
@@ -315,16 +338,22 @@ const READING_NOTES = [
   "Allocations are the steadier figure.",
 ].join(" ");
 
+const NOTHING_TO_COMPARE = `## Benchmark comparison
+
+> [!CAUTION]
+> There is nothing to compare, because no shard has results for both sides. The logs of the shards say why.
+`;
+
 /**
  * Compares the two sides of every shard from readShards. Returns the Markdown, and whether every
- * planned benchmark is in it.
+ * planned benchmark has a result in every run.
  */
 export function compareShards(shards) {
   checkPlans(shards);
   const complete = shards.filter(isComplete);
   const rows = sortRows(complete.flatMap(compareShard));
   if (!rows.some((row) => row.old?.complete && row.current?.complete)) {
-    throw new Error("No benchmark has results on both sides.");
+    return { markdown: NOTHING_TO_COMPARE, isComplete: false };
   }
 
   const missing = findMissing(shards, complete);
@@ -338,6 +367,7 @@ export function compareShards(shards) {
     `Each mean is the median of the run means, from ${before.length} before and ${after.length} after on the same runner.`,
     "",
     ...describeNotes(complete),
+    ...describeRemoved(complete),
     "",
     ...describeMissing(missing),
     ...describeControls(controls),
