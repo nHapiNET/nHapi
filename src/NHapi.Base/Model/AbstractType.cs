@@ -47,9 +47,9 @@ namespace NHapi.Base.Model
 
         private static readonly object TypeNamesLock = new object();
 
-        // Read by reflection because the net35 and netstandard2.0 builds can't reference them.
-        // Assembly.IsDynamic exists from CLR 4, where the net35 build may also run, and
-        // Assembly.IsCollectible from .NET Core 3.0. A missing property reads as false.
+        // Read by reflection because the builds can't reference them on every target. The net35
+        // build has no Assembly.IsDynamic, but may run on CLR 4, which does. Neither build has
+        // Assembly.IsCollectible, which exists from .NET Core 3.0. A missing property reads as false.
         private static readonly PropertyInfo IsDynamicProperty = typeof(Assembly).GetProperty("IsDynamic");
 
         private static readonly PropertyInfo IsCollectibleProperty = typeof(Assembly).GetProperty("IsCollectible");
