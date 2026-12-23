@@ -48,11 +48,7 @@ namespace NHapi.Base.Validation.Implementation
     /// </version>
     public class DefaultValidation : ValidationContextImpl
     {
-        // The versions which derive FT from ST, which is left justified, rather than from TX.
-        private static readonly string[] VersionsWithFtDerivedFromString =
-        {
-            "2.2", "2.3", "2.3.1", "2.4", "2.5", "2.5.1",
-        };
+        private readonly FtTrimBinding ftTrim;
 
         private readonly TextWhitespaceRule textWhitespace = new TextWhitespaceRule();
 
@@ -89,18 +85,13 @@ namespace NHapi.Base.Validation.Implementation
             }
 
             IRule trim = new TrimLeadingWhitespace();
-            PrimitiveRuleBindings.Add(new RuleBinding("*", "FT", textWhitespace));
+            ftTrim = new FtTrimBinding(trim);
+            PrimitiveRuleBindings.Add(ftTrim);
             PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", trim));
             PrimitiveRuleBindings.Add(new RuleBinding("*", "TX", textWhitespace));
 
-            // These come before the FT size rule, so the size is checked on the trimmed value.
-            foreach (var version in VersionsWithFtDerivedFromString)
-            {
-                PrimitiveRuleBindings.Add(new RuleBinding(version, "FT", trim));
-            }
-
             IRule size200 = new SizeRule(200);
-            IRule sizeFt = new SizeRule(maxFtLength);
+            IRule sizeFt = new FtSizeRule(maxFtLength);
             PrimitiveRuleBindings.Add(new RuleBinding("*", "FT", sizeFt));
             PrimitiveRuleBindings.Add(new RuleBinding("*", "ID", size200));
             PrimitiveRuleBindings.Add(new RuleBinding("*", "IS", size200));
@@ -128,7 +119,7 @@ namespace NHapi.Base.Validation.Implementation
         /// </para>
         /// <para>
         /// The setting acts through the TX and FT bindings this class adds, so it has no effect on a type
-        /// whose binding has been removed. Set it before the context is used to parse messages.
+        /// whose whitespace binding has been removed. Set it before the context is used to parse messages.
         /// </para>
         /// </remarks>
         /// <example>
@@ -141,8 +132,67 @@ namespace NHapi.Base.Validation.Implementation
         /// </example>
         public bool UseLegacyTextTrimming
         {
-            get => textWhitespace.Trim;
-            set => textWhitespace.Trim = value;
+            get
+            {
+                return textWhitespace.Trim;
+            }
+
+            set
+            {
+                textWhitespace.Trim = value;
+                ftTrim.AllVersions = value;
+            }
+        }
+
+        /// <summary>
+        /// Trims FT values in the versions which derive FT from ST, which is left justified, rather than
+        /// from TX. Set <see cref="AllVersions"/> to trim them in every version.
+        /// </summary>
+        /// <remarks>
+        /// This is one binding rather than one per version because every binding is checked each time a
+        /// primitive value of any type is set.
+        /// </remarks>
+        private sealed class FtTrimBinding : RuleBinding
+        {
+            public FtTrimBinding(IRule rule)
+                : base("*", "FT", rule)
+            {
+            }
+
+            public bool AllVersions { get; set; }
+
+            public override bool AppliesToVersion(string theVersion)
+            {
+                switch (theVersion)
+                {
+                    case "2.2":
+                    case "2.3":
+                    case "2.3.1":
+                    case "2.4":
+                    case "2.5":
+                    case "2.5.1":
+                        return true;
+                    default:
+                        return AllVersions;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Limits the size of FT values. An empty value becomes <see langword="null"/>, as it does with
+        /// <see cref="TrimLeadingWhitespace"/>, so this holds in the versions where FT isn't trimmed.
+        /// </summary>
+        private sealed class FtSizeRule : SizeRule
+        {
+            public FtSizeRule(int maxChars)
+                : base(maxChars)
+            {
+            }
+
+            public override string Correct(string originalValue)
+            {
+                return string.IsNullOrEmpty(originalValue) ? null : originalValue;
+            }
         }
 
         /// <summary>

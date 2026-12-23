@@ -5,6 +5,8 @@
 
 namespace NHapi.Base.NUnit.Validation
 {
+    using System.Linq;
+
     using global::NUnit.Framework;
 
     using NHapi.Base.Validation.Implementation;
@@ -53,6 +55,38 @@ namespace NHapi.Base.NUnit.Validation
 
             // Assert
             Assert.That(rules, Is.Empty);
+        }
+
+        [Test]
+        public void Constructor_BindsRulesInAFixedOrder()
+        {
+            // Arrange
+            var sut = new DefaultValidation();
+
+            // Act
+            var scopes = sut.PrimitiveRuleBindings.Cast<RuleBinding>().Select(b => b.Scope);
+
+            // Assert
+            Assert.That(scopes, Is.EqualTo(new[] { "FT", "ST", "TX", "FT", "ID", "IS" }));
+        }
+
+        [TestCase("2.1", false, new[] { "Maximum size <= 65536 characters" })]
+        [TestCase("2.5.1", false, new[] { "Leading whitespace removed", "Maximum size <= 65536 characters" })]
+        [TestCase("2.6", false, new[] { "Maximum size <= 65536 characters" })]
+        [TestCase("2.6", true, new[] { "Leading whitespace removed", "Maximum size <= 65536 characters" })]
+        public void GetPrimitiveRules_Ft_TrimsOnlyWhereTheVersionOrSettingSaysSo(
+            string version,
+            bool useLegacyTextTrimming,
+            string[] expected)
+        {
+            // Arrange
+            var sut = new DefaultValidation { UseLegacyTextTrimming = useLegacyTextTrimming };
+
+            // Act
+            var rules = sut.GetPrimitiveRules(version, "FT", null);
+
+            // Assert
+            Assert.That(rules.Select(r => r.Description), Is.EqualTo(expected));
         }
         #endregion
 
