@@ -16,7 +16,7 @@ namespace NHapi.Base.NUnit.Validation
         [TestCase("FT")]
         [TestCase("ST")]
         [TestCase("TX")]
-        public void Constructor_RegistersTrimRuleForType(string typeName)
+        public void Constructor_RegistersWhitespaceRuleForType(string typeName)
         {
             // Arrange
             var sut = new DefaultValidation();

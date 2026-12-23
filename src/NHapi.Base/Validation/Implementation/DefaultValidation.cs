@@ -30,12 +30,32 @@ namespace NHapi.Base.Validation.Implementation
     /// This can be used as-is for a reasonable level of primitive type validation.
     ///
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Leading whitespace is removed from ST values, which HL7 defines as left justified, and from FT
+    /// values in v2.2 to v2.5.1, where FT is derived from the string type.
+    /// </para>
+    /// <para>
+    /// Leading whitespace is kept in TX values, where HL7 treats it as part of the text (for example
+    /// v2.5.1 section 2.A.78), and in FT values in every other version, where FT is defined in terms of
+    /// the text type (v2.1 section 2.3.3.3, v2.6 and later section 2.A.31). Set
+    /// <see cref="UseLegacyTextTrimming"/> to remove it as earlier releases did.
+    /// </para>
+    /// </remarks>
     /// <author>  <a href="mailto:bryan.tripp@uhn.on.ca">Bryan Tripp</a>
     /// </author>
     /// <version>  $Revision: 1.1 $ updated on $Date: 2005/06/14 20:13:16 $ by $Author: bryan_tripp $.
     /// </version>
     public class DefaultValidation : ValidationContextImpl
     {
+        // The versions which derive FT from ST, which is left justified, rather than from TX.
+        private static readonly string[] VersionsWithFtDerivedFromString =
+        {
+            "2.2", "2.3", "2.3.1", "2.4", "2.5", "2.5.1",
+        };
+
+        private readonly TextWhitespaceRule textWhitespace = new TextWhitespaceRule();
+
         /// <summary>
         /// Initializes a new instance of the <see cref="DefaultValidation"/> class, which limits
         /// FT (formatted text) values to <see cref="DefaultMaxFtLength"/> characters.
@@ -69,9 +89,15 @@ namespace NHapi.Base.Validation.Implementation
             }
 
             IRule trim = new TrimLeadingWhitespace();
-            PrimitiveRuleBindings.Add(new RuleBinding("*", "FT", trim));
+            PrimitiveRuleBindings.Add(new RuleBinding("*", "FT", textWhitespace));
             PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", trim));
-            PrimitiveRuleBindings.Add(new RuleBinding("*", "TX", trim));
+            PrimitiveRuleBindings.Add(new RuleBinding("*", "TX", textWhitespace));
+
+            // These come before the FT size rule, so the size is checked on the trimmed value.
+            foreach (var version in VersionsWithFtDerivedFromString)
+            {
+                PrimitiveRuleBindings.Add(new RuleBinding(version, "FT", trim));
+            }
 
             IRule size200 = new SizeRule(200);
             IRule sizeFt = new SizeRule(maxFtLength);
@@ -84,5 +110,60 @@ namespace NHapi.Base.Validation.Implementation
         /// Gets the default maximum number of characters allowed in an FT (formatted text) value.
         /// </summary>
         public static int DefaultMaxFtLength { get; } = 65536;
+
+        /// <summary>
+        /// Gets or sets a value indicating whether leading whitespace is removed from TX and FT values
+        /// in every HL7 version, as it was before leading whitespace in text was preserved.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The default value is <see langword="false"/>. When set to <see langword="true"/>, a TX or FT
+        /// value which is only whitespace becomes <see langword="null"/>, also as before.
+        /// </para>
+        /// <para>
+        /// This is a temporary compatibility setting and will be removed in nHapi 4.0. To keep trimming
+        /// after that, add a <see cref="TrimLeadingWhitespace"/> binding for the type to
+        /// <see cref="ValidationContextImpl.PrimitiveRuleBindings"/>.
+        /// </para>
+        /// <para>
+        /// The setting acts through the TX and FT bindings this class adds, so it has no effect on a type
+        /// whose binding has been removed. Set it before the context is used to parse messages.
+        /// </para>
+        /// </remarks>
+        /// <example>
+        /// <code>
+        /// var parser = new PipeParser
+        /// {
+        ///     ValidationContext = new DefaultValidation { UseLegacyTextTrimming = true },
+        /// };
+        /// </code>
+        /// </example>
+        public bool UseLegacyTextTrimming
+        {
+            get => textWhitespace.Trim;
+            set => textWhitespace.Trim = value;
+        }
+
+        /// <summary>
+        /// Keeps leading whitespace unless <see cref="Trim"/> is set. An empty value becomes
+        /// <see langword="null"/> either way, as it does with <see cref="TrimLeadingWhitespace"/>.
+        /// </summary>
+        private sealed class TextWhitespaceRule : TrimLeadingWhitespace
+        {
+            public bool Trim { get; set; }
+
+            public override string Description =>
+                Trim ? base.Description : "Leading whitespace kept";
+
+            public override string Correct(string originalValue)
+            {
+                if (Trim)
+                {
+                    return base.Correct(originalValue);
+                }
+
+                return string.IsNullOrEmpty(originalValue) ? null : originalValue;
+            }
+        }
     }
 }

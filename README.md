@@ -48,9 +48,27 @@ For more options please read the [Getting Started](https://github.com/nHapiNET/n
 
 ## Customising Validation
 
-> `DefaultValidation(int maxFtLength)` and `NoValidation` are new in the next release and aren't in 3.2.4. For equivalents that work on 3.2.4, see [Customising Validation](https://github.com/nHapiNET/nHapi/wiki/Customising-Validation) on the wiki.
+> `DefaultValidation(int maxFtLength)`, `UseLegacyTextTrimming` and `NoValidation` are new in the next release and aren't in 3.2.4. For equivalents that work on 3.2.4, see [Customising Validation](https://github.com/nHapiNET/nHapi/wiki/Customising-Validation) on the wiki.
 
-Parsers apply `DefaultValidation` unless you set another `ValidationContext`. It trims leading whitespace from FT, ST and TX values and limits value lengths: 65,536 characters for FT (formatted text) and 200 for ID and IS.
+Parsers apply `DefaultValidation` unless you set another `ValidationContext`. It limits value lengths to 65,536 characters for FT (formatted text) and 200 for ID and IS. It also trims leading whitespace from ST values, and from FT values in v2.2 to v2.5.1.
+
+Leading whitespace in TX values, and in FT values in the other versions, is part of the text and is kept from the next release. Up to 3.2.4 it was trimmed. To bring the old trimming back while you update your code, set `UseLegacyTextTrimming`. The setting is temporary and will be removed in 4.0:
+
+```csharp
+var parser = new PipeParser
+{
+    ValidationContext = new DefaultValidation { UseLegacyTextTrimming = true },
+};
+```
+
+To keep trimming for good, add your own rule instead of using the setting:
+
+```csharp
+var validation = new DefaultValidation();
+validation.PrimitiveRuleBindings.Add(new RuleBinding("*", "TX", new TrimLeadingWhitespace()));
+```
+
+The XML parsers also normalise whitespace themselves unless `ParserOptions.DisableWhitespaceTrimmingOnAllXmlNodes` or `ParserOptions.XmlNodeNamesToDisableWhitespaceTrimming` is set.
 
 Some localisations allow longer FT values, for example large report text in OBX-5. You can raise the FT limit and keep the other default rules:
 
