@@ -250,18 +250,39 @@ namespace NHapi.NUnit
 
         #region PrimitiveRuleBindings
         [Test]
-        public void PrimitiveRuleBindings_TrimBindingAdded_TrimsTxWithoutTheSetting()
+        public void PrimitiveRuleBindings_TrimBindingInsertedFirst_MatchesUseLegacyTextTrimming(
+            [ValueSource(nameof(AllVersions))] string version,
+            [Values("TX", "FT")] string typeName,
+            [Values("  12345", "   ")] string value)
         {
             // Arrange
-            var context = new DefaultValidation();
-            context.PrimitiveRuleBindings.Add(new RuleBinding("*", "TX", new TrimLeadingWhitespace()));
-            var sut = CreatePrimitive("2.5", "TX", context);
+            var context = new DefaultValidation(5);
+            context.PrimitiveRuleBindings.Insert(0, new RuleBinding("*", typeName, new TrimLeadingWhitespace()));
+            var sut = CreatePrimitive(version, typeName, context);
+            var legacy = CreatePrimitive(version, typeName, new DefaultValidation(5) { UseLegacyTextTrimming = true });
 
             // Act
-            sut.Value = "  indented";
+            sut.Value = value;
+            legacy.Value = value;
 
             // Assert
-            Assert.That(sut.Value, Is.EqualTo("indented"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Value, Is.EqualTo(value.Length == 7 ? "12345" : null));
+                Assert.That(sut.Value, Is.EqualTo(legacy.Value));
+            });
+        }
+
+        [Test]
+        public void PrimitiveRuleBindings_FtTrimBindingAddedLast_ChecksLengthBeforeTrimming()
+        {
+            // Arrange
+            var context = new DefaultValidation(5);
+            context.PrimitiveRuleBindings.Add(new RuleBinding("*", "FT", new TrimLeadingWhitespace()));
+            var sut = CreatePrimitive("2.8.1", "FT", context);
+
+            // Act & Assert
+            Assert.That(() => sut.Value = "  12345", Throws.TypeOf<DataTypeException>());
         }
         #endregion
 
@@ -280,6 +301,40 @@ namespace NHapi.NUnit
             {
                 Assert.That(new Terser(message).Get(Obx5Path), Is.EqualTo("  indented"));
                 Assert.That(parser.Encode(message), Does.Contain("|  indented|"));
+            });
+        }
+
+        [TestCaseSource(nameof(VersionsWhereFtIsText))]
+        public void Parse_Er7FtDerivedFromText_RoundTrips(string version)
+        {
+            // Arrange
+            var parser = new PipeParser();
+
+            // Act
+            var message = parser.Parse(CreateOru(version, "  indented", "FT"));
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(new Terser(message).Get(Obx5Path), Is.EqualTo("  indented"));
+                Assert.That(parser.Encode(message), Does.Contain("OBX|1|FT|REPORT||  indented|"));
+            });
+        }
+
+        [TestCaseSource(nameof(VersionsWhereFtIsString))]
+        public void Parse_Er7FtDerivedFromString_TrimsSpaces(string version)
+        {
+            // Arrange
+            var parser = new PipeParser();
+
+            // Act
+            var message = parser.Parse(CreateOru(version, "  indented", "FT"));
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(new Terser(message).Get(Obx5Path), Is.EqualTo("indented"));
+                Assert.That(parser.Encode(message), Does.Contain("OBX|1|FT|REPORT||indented|"));
             });
         }
 
@@ -339,12 +394,12 @@ namespace NHapi.NUnit
         #endregion
 
 #pragma warning disable SA1201
-        private static string CreateOru(string version, string observationValue)
+        private static string CreateOru(string version, string observationValue, string valueType = "TX")
         {
             return $"MSH|^~\\&|LAB|FACILITY|||200610120839||ORU^R01|MSG00001|P|{version}\r"
                  + "PID|1||1711114||Appt^Test\r"
                  + "OBR|1|||REPORT\r"
-                 + $"OBX|1|TX|REPORT||{observationValue}||||||F\r";
+                 + $"OBX|1|{valueType}|REPORT||{observationValue}||||||F\r";
         }
 
         private static IPrimitive CreatePrimitive(string version, string typeName, IValidationContext context)
