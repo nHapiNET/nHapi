@@ -1,0 +1,12 @@
+﻿{
+  "HostEnvironmentInfo": { "RuntimeVersion": ".NET 10.0.16 (10.0.16, 10.0.1626.57010)" },
+  "Benchmarks": [
+    {
+      "DisplayInfo": "LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile: DefaultJob",
+      "Namespace": "NHapi.Benchmarks",
+      "FullName": "NHapi.Benchmarks.LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile",
+      "Statistics": { "Mean": 10000000 },
+      "Memory": { "BytesAllocatedPerOperation": 2048 }
+    }
+  ]
+}
