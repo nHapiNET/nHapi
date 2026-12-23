@@ -33,8 +33,10 @@ function run(...benchmarks) {
 
 const control = (mean = 1e7) => benchmark(CONTROL, mean);
 
+const NO_PLAN = { benchmarks: [], selected: { base: [], head: [] }, removed: [] };
+
 function shard(number, before, after, plan = {}) {
-  return { shard: number, shards: 1, beforeSha: "aaa", afterSha: "bbb", note: "A note.", benchmarks: [], before, after, ...plan };
+  return { shard: number, shards: 1, beforeSha: "aaa", afterSha: "bbb", note: "A note.", before, after, ...NO_PLAN, ...plan };
 }
 
 const compareRuns = (before, after) => compareShards([shard(1, before, after)]).markdown;
@@ -104,25 +106,62 @@ test("checks the control of each shard and marks only the rows of an unreliable 
   ]);
 });
 
+const names = (...benchmarks) => benchmarks.map((name) => `NHapi.Benchmarks.${name}`);
+
+/** Compares one shard that planned the same benchmarks for both sides. */
+function comparePlan(planned, before, after, plan = {}) {
+  const selected = names(CONTROL, ...planned);
+  return compareShards([shard(1, before, after, { benchmarks: selected, selected: { base: selected, head: selected }, ...plan })]);
+}
+
 test("says which shards and benchmarks are missing", () => {
-  const benchmarks = [`NHapi.Benchmarks.${CONTROL}`, "NHapi.Benchmarks.A.Parse", "NHapi.Benchmarks.A.ParseAll", "NHapi.Benchmarks.B.Parse"];
+  const benchmarks = names(CONTROL, "A.Parse", "A.ParseAll", "B.Parse");
   const results = run(control(), benchmark("A.ParseAll", 100), benchmark("B.Parse(Size: 1)", 100));
-  const { markdown, isComplete } = compareShards([
-    shard(1, [results], [results], { shards: 3, benchmarks }),
-    shard(2, [run(benchmark("A.Parse", 100))], [[]], { shards: 3, benchmarks }),
-  ]);
+  const { markdown, isComplete } = comparePlan(["A.ParseAll", "B.Parse"], [results], [results], { shards: 3, benchmarks });
 
   assert.equal(isComplete, false);
-  assert.match(markdown, /\[!CAUTION\]\n> This comparison is incomplete\.\n> There are no complete results from shards 2, 3\.\n> Not measured: `NHapi\.Benchmarks\.A\.Parse`\.\n/);
+  assert.match(markdown, /\[!CAUTION\]\n> This comparison is incomplete\.\n> There are no complete results from shards 2, 3\.\n> Missing or failed in at least one run: `NHapi\.Benchmarks\.A\.Parse`\.\n/);
   assert.ok(markdown.includes("| B.Parse(Size: 1) | .NET 10.0 | 1 | 100.00 ns |"));
 });
 
-test("reports a planned benchmark that no shard ran", () => {
-  const plan = { benchmarks: [`NHapi.Benchmarks.${CONTROL}`, "NHapi.Benchmarks.A.Parse"] };
-  const { markdown, isComplete } = compareShards([shard(1, [run(control())], [run(control())], plan)]);
+test("is incomplete when a benchmark is missing or failed in any run", () => {
+  const good = run(control(), benchmark("A.Parse", 100));
+  const missing = run(control());
+  const failed = run(control(), benchmark("A.Parse", null));
 
-  assert.equal(isComplete, false);
-  assert.match(markdown, /incomplete\.\n> Not measured: `NHapi\.Benchmarks\.A\.Parse`\./);
+  assert.equal(comparePlan(["A.Parse"], [good, good], [good, good]).isComplete, true);
+  for (const [before, after] of [
+    [[good, good], [good, missing]],
+    [[missing, good], [good, good]],
+    [[missing, missing], [good, good]],
+    [[missing, missing], [missing, missing]],
+    [[good, failed], [good, good]],
+    [[failed, failed], [failed, failed]],
+  ]) {
+    const { markdown, isComplete } = comparePlan(["A.Parse"], before, after);
+    assert.equal(isComplete, false);
+    assert.match(markdown, /Missing or failed in at least one run: `NHapi\.Benchmarks\.A\.Parse`\./);
+  }
+});
+
+test("does not expect a benchmark on a side that does not have it", () => {
+  const selected = { base: names(CONTROL), head: names(CONTROL, "A.New") };
+  const { markdown, isComplete } = comparePlan(["A.New"], [run(control())], [run(control(), benchmark("A.New", 100))], { selected });
+
+  assert.equal(isComplete, true);
+  assert.match(markdown, /\| A\.New \|.* new \|/);
+});
+
+test("finds the results of nested and generic classes", () => {
+  const results = run(control(), benchmark("Outer+Inner.Parse(Text: \"a+b\")", 100), benchmark("Pair<Int32, String>.Parse", 100));
+  assert.equal(comparePlan(["Outer.Inner.Parse", "Pair<Int32, String>.Parse"], [results], [results]).isComplete, true);
+});
+
+test("names the benchmarks that the pull request removes", () => {
+  const { markdown, isComplete } = comparePlan([], [run(control())], [run(control())], { removed: names("A.Old") });
+
+  assert.equal(isComplete, true);
+  assert.match(markdown, /^The PR removes these benchmarks, so they weren't measured: `NHapi\.Benchmarks\.A\.Old`\.$/m);
 });
 
 test("shows which shards a note applies to when they differ", () => {
@@ -180,15 +219,20 @@ test("keeps two jobs on the same runtime apart", () => {
   assert.doesNotMatch(markdown, /failed/);
 });
 
-test("fails when nothing can be compared", () => {
-  assert.throws(() => compareRuns([run(benchmark("A.Old", 1))], [run(benchmark("A.New", 1))]), /No benchmark has results on both sides/);
+test("says so when nothing can be compared", () => {
+  const results = [run(control())];
+  for (const shards of [[], [shard(1, results, [[]])], [shard(1, [run(benchmark("A.Old", 1))], [run(benchmark("A.New", 1))])]]) {
+    const { markdown, isComplete } = compareShards(shards);
+    assert.equal(isComplete, false);
+    assert.match(markdown, /^## Benchmark comparison\n\n> \[!CAUTION\]\n> There is nothing to compare/);
+  }
 });
 
 test("reads the results of every shard", () => {
   assert.equal(compareShards(readShards(folder("complete"))).isComplete, true);
   assert.match(compareShards(readShards(folder("complete"))).markdown, /10\.000 ms \| 10\.000 ms \| 0\.0%/);
-  assert.match(compareShards(readShards(folder("incomplete"))).markdown, /from shard 2\.\n> Not measured: `NHapi\.Benchmarks\.Example\.Parse`\./);
-  assert.throws(() => compareShards(readShards(folder("complete/shard-1"))), /No shard has any results/);
+  assert.match(compareShards(readShards(folder("incomplete"))).markdown, /from shard 2\.\n> Missing or failed in at least one run: `NHapi\.Benchmarks\.Example\.Parse`\./);
+  assert.deepEqual(readShards(folder("complete/shard-1")), []);
   assert.throws(() => readShards(folder("missing")), /ENOENT/);
 });
 

@@ -10,5 +10,14 @@
   "note": "A note.",
   "benchmarks": [
     "NHapi.Benchmarks.LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile"
-  ]
+  ],
+  "selected": {
+    "base": [
+      "NHapi.Benchmarks.LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile"
+    ],
+    "head": [
+      "NHapi.Benchmarks.LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile"
+    ]
+  },
+  "removed": []
 }

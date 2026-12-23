@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every shard spends about 8 minutes on builds and the control. With the 50 minutes of other
-        # benchmarks measured in December 2026, a fifth shard would save about 2 minutes.
+        # benchmarks measured in December 2026, a fifth shard would save about 3 minutes.
         shard: [1, 2, 3, 4]
     # The .NET Framework benchmarks need Windows. The steps use bash so that they read the same as on Linux.
     runs-on: windows-latest
@@ -88,6 +88,16 @@ jobs:
           # A failed first attempt is expected, so don't annotate the run with its errors.
           echo '::remove-matcher owner=csc::'
 
+          # When the pull request changes the benchmarks, list the base's own first, to see which are removed.
+          if ! git diff --quiet "$HEAD_SHA" -- tests/NHapi.Benchmarks; then
+            if ! dotnet build tests/NHapi.Benchmarks -c Release -p:RunAnalyzers=false -clp:ErrorsOnly ||
+              ! dotnet run -c Release --project tests/NHapi.Benchmarks -f net10.0 --no-build -- --list flat \
+                > "$RUNNER_TEMP/original.txt"; then
+              echo "The base's own benchmarks can't be listed, so any removed ones won't be named."
+              rm -f "$RUNNER_TEMP/original.txt"
+            fi
+          fi
+
           git restore --source "$HEAD_SHA" --staged --worktree tests/NHapi.Benchmarks
           if dotnet build tests/NHapi.Benchmarks -c Release -p:RunAnalyzers=false -clp:ErrorsOnly; then
             echo "NOTE=Both sides ran the PR's benchmarks." >> "$GITHUB_ENV"
@@ -106,10 +116,17 @@ jobs:
           for side in base head; do
             (
               cd "../$side"
-              dotnet run -c Release --project tests/NHapi.Benchmarks -f net10.0 --no-build -- --list flat
+              dotnet run -c Release --project tests/NHapi.Benchmarks -f net10.0 --no-build -- --list flat \
+                > "$RUNNER_TEMP/$side.txt"
             )
-          done | node scripts/plan-benchmarks.mjs --shard "$SHARD" --shards "$SHARDS" \
+          done
+          original=()
+          if [ -f "$RUNNER_TEMP/original.txt" ]; then
+            original=(--original "$RUNNER_TEMP/original.txt")
+          fi
+          node scripts/plan-benchmarks.mjs --shard "$SHARD" --shards "$SHARDS" \
             --runs "$RUNS" --before-sha "$BASE_SHA" --after-sha "$HEAD_SHA" --note "$NOTE" \
+            --base "$RUNNER_TEMP/base.txt" --head "$RUNNER_TEMP/head.txt" "${original[@]}" \
             --output "$RESULTS/shard.json" > "$RUNNER_TEMP/filters.txt"
           echo "This shard's benchmarks:"
           cat "$RUNNER_TEMP/filters.txt"
@@ -138,7 +155,8 @@ jobs:
             BenchmarkDotNet.Artifacts/*/shard.json
             BenchmarkDotNet.Artifacts/*/*/results
           overwrite: true
-          retention-days: 1
+          # A failed shard can be re-run for 30 days, and the last job then needs the others' results.
+          retention-days: 30
 
   compare-benchmarks:
     name: Compare Benchmarks
@@ -164,12 +182,14 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const { writeFileSync } = require('node:fs');
+            const { mkdirSync, writeFileSync } = require('node:fs');
             const { join } = require('node:path');
             const { pathToFileURL } = require('node:url');
 
             const workspace = process.env.GITHUB_WORKSPACE;
             const results = join(workspace, 'BenchmarkDotNet.Artifacts');
+            // There is nothing to download when every shard fails early.
+            mkdirSync(results, { recursive: true });
             const script = pathToFileURL(join(workspace, 'scripts', 'compare-benchmarks.mjs'));
             const { compareShards, readShards } = await import(script.href);
             const { markdown, isComplete } = compareShards(readShards(results));

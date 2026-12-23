@@ -5,7 +5,8 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { devNull } from "node:os";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CONTROL } from "./compare-benchmarks.mjs";
@@ -40,11 +41,30 @@ test("rejects output that is not a list of benchmarks", () => {
   assert.throws(() => parseList("N.A.First\nUnhandled exception.\n"), /Not a benchmark name: 'Unhandled exception\.'/);
 });
 
-test("prints the filters of its shard", () => {
-  const script = join(import.meta.dirname, "plan-benchmarks.mjs");
-  const args = ["--shard", "2", "--shards", "2", "--runs", "base-1 head-1", "--output", devNull];
-  const { status, stdout } = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", input: [CONTROL_NAME, ...names(3)].join("\n") });
+test("accepts nested and generic classes", () => {
+  const list = ["N.Outer.Inner.Parse", "N.Pair<Int32, String>.Parse"];
+  assert.deepEqual(parseList(list.join("\n")), list);
+});
 
-  assert.equal(stdout, `${CONTROL_NAME}\nNHapi.Benchmarks.A.Parse1\n`);
+test("prints the filters of its shard and saves the plan", (context) => {
+  const root = mkdtempSync(join(tmpdir(), "plan-benchmarks-"));
+  const file = (name) => join(root, name);
+  context.after(() => rmSync(root, { recursive: true }));
+
+  /* eslint-disable security/detect-non-literal-fs-filename -- the paths are in the folder created above */
+  writeFileSync(file("base"), [CONTROL_NAME, ...names(3)].join("\n"));
+  writeFileSync(file("head"), [CONTROL_NAME, ...names(4)].join("\n"));
+  writeFileSync(file("original"), [CONTROL_NAME, "NHapi.Benchmarks.A.Old", ...names(3)].join("\n"));
+  const { status, stdout } = spawnSync(process.execPath, [
+    join(import.meta.dirname, "plan-benchmarks.mjs"), "--shard", "2", "--shards", "2", "--runs", "base-1 head-1",
+    "--base", file("base"), "--head", file("head"), "--original", file("original"), "--output", file("shard.json"),
+  ], { encoding: "utf8" });
+  const plan = JSON.parse(readFileSync(file("shard.json"), "utf8"));
+  /* eslint-enable security/detect-non-literal-fs-filename */
+
   assert.equal(status, 0);
+  assert.equal(stdout, `${CONTROL_NAME}\nNHapi.Benchmarks.A.Parse1\nNHapi.Benchmarks.A.Parse3\n`);
+  assert.deepEqual(plan.selected.base, [CONTROL_NAME, "NHapi.Benchmarks.A.Parse1"]);
+  assert.deepEqual(plan.selected.head, [CONTROL_NAME, "NHapi.Benchmarks.A.Parse1", "NHapi.Benchmarks.A.Parse3"]);
+  assert.deepEqual(plan.removed, ["NHapi.Benchmarks.A.Old"]);
 });
