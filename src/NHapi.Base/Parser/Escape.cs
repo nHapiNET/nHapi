@@ -51,13 +51,14 @@ namespace NHapi.Base.Parser
     public class Escape
     {
         /// <summary>
-        /// Is used to cache multiple <see cref="EncodingLookups"/> keyed on <see cref="EncodingCharacters"/>
-        /// for quick re-use.
+        /// Is used to cache multiple <see cref="EncodingLookups"/> for quick re-use. The key is a snapshot of the
+        /// <see cref="EncodingCharacters"/> rather than the instance itself, because its characters have public
+        /// setters, and an instance changed after it was used as a key would otherwise corrupt the cache.
         /// </summary>
 #if NET35
-        private static readonly SynchronizedCache<EncodingCharacters, EncodingLookups> VariousEncChars = new SynchronizedCache<EncodingCharacters, EncodingLookups>();
+        private static readonly SynchronizedCache<EncodingKey, EncodingLookups> VariousEncChars = new SynchronizedCache<EncodingKey, EncodingLookups>();
 #else
-        private static readonly ConcurrentDictionary<EncodingCharacters, EncodingLookups> VariousEncChars = new ConcurrentDictionary<EncodingCharacters, EncodingLookups>();
+        private static readonly ConcurrentDictionary<EncodingKey, EncodingLookups> VariousEncChars = new ConcurrentDictionary<EncodingKey, EncodingLookups>();
 #endif
 
         [Obsolete("This method has been replaced by 'EscapeText'.")]
@@ -355,20 +356,83 @@ namespace NHapi.Base.Parser
         }
 
         /// <summary>
-        /// Returns a <see cref="EncodingLookups"/> and caches for subsequent use
-        /// using <see cref="EncodingCharacters"/> as keys.
+        /// Returns a <see cref="EncodingLookups"/> and caches for subsequent use, keyed on a snapshot of the
+        /// <see cref="EncodingCharacters"/>, so changing the instance later can't change the key.
         /// </summary>
+        /// <exception cref="ArgumentNullException">If <paramref name="encChars"/> is null.</exception>
         private static EncodingLookups BuildEncodingLookups(EncodingCharacters encChars)
         {
-            // escape sequence strings must be assembled using the given escape character
-            // see if this has already been done for this set of encoding characters
-            if (!VariousEncChars.ContainsKey(encChars))
+            if (encChars == null)
             {
-                // this means we haven't got the sequences for these encoding characters yet - let's make them
-                VariousEncChars.TryAdd(encChars, new EncodingLookups(encChars));
+                throw new ArgumentNullException(nameof(encChars));
             }
 
-            return VariousEncChars[encChars];
+            var key = new EncodingKey(encChars);
+
+            // escape sequence strings must be assembled using the given escape character
+            // see if this has already been done for this set of encoding characters
+            if (!VariousEncChars.ContainsKey(key))
+            {
+                // this means we haven't got the sequences for these encoding characters yet - let's make them
+                VariousEncChars.TryAdd(key, new EncodingLookups(key));
+            }
+
+            return VariousEncChars[key];
+        }
+
+        /// <summary>
+        /// An immutable snapshot of the characters that <see cref="EncodingCharacters.Equals(object)"/> compares,
+        /// used as the cache key for <see cref="EncodingLookups"/>.
+        /// </summary>
+        internal readonly struct EncodingKey : IEquatable<EncodingKey>
+        {
+            public EncodingKey(EncodingCharacters encodingCharacters)
+            {
+                FieldSeparator = encodingCharacters.FieldSeparator;
+                ComponentSeparator = encodingCharacters.ComponentSeparator;
+                RepetitionSeparator = encodingCharacters.RepetitionSeparator;
+                EscapeCharacter = encodingCharacters.EscapeCharacter;
+                SubcomponentSeparator = encodingCharacters.SubcomponentSeparator;
+                TruncationCharacter = encodingCharacters.TruncationCharacter;
+            }
+
+            public char FieldSeparator { get; }
+
+            public char ComponentSeparator { get; }
+
+            public char RepetitionSeparator { get; }
+
+            public char EscapeCharacter { get; }
+
+            public char SubcomponentSeparator { get; }
+
+            public char TruncationCharacter { get; }
+
+            public bool Equals(EncodingKey other)
+            {
+                return FieldSeparator == other.FieldSeparator
+                    && ComponentSeparator == other.ComponentSeparator
+                    && RepetitionSeparator == other.RepetitionSeparator
+                    && EscapeCharacter == other.EscapeCharacter
+                    && SubcomponentSeparator == other.SubcomponentSeparator
+                    && TruncationCharacter == other.TruncationCharacter;
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is EncodingKey other && Equals(other);
+            }
+
+            public override int GetHashCode()
+            {
+                return EncodingCharacters.CombineHashCode(
+                    FieldSeparator,
+                    ComponentSeparator,
+                    RepetitionSeparator,
+                    EscapeCharacter,
+                    SubcomponentSeparator,
+                    TruncationCharacter);
+            }
         }
 
         internal class EncodingLookups
@@ -377,7 +441,7 @@ namespace NHapi.Base.Parser
 
             private const char CarriageReturn = '\r';
 
-            public EncodingLookups(EncodingCharacters encoding)
+            public EncodingLookups(EncodingKey encoding)
             {
                 LoadHexadecimalConfiguration();
                 BuildLookups(encoding);
@@ -402,7 +466,7 @@ namespace NHapi.Base.Parser
 
             private CarriageReturnHexadecimal CarriageReturnHexadecimal { get; set; } = CarriageReturnHexadecimal.X0D;
 
-            private void BuildLookups(EncodingCharacters encoding)
+            private void BuildLookups(EncodingKey encoding)
             {
                 SpecialCharacters[0] = encoding.FieldSeparator;
                 SpecialCharacters[1] = encoding.ComponentSeparator;
