@@ -117,6 +117,50 @@
             });
         }
 
+        [Test]
+        public void EscapeText_EncodingCharactersChangedAfterUse_UsesChangedCharacters()
+        {
+            // Arrange
+            var sut = new EncodingCharacters('!', "1234");
+            var beforeChange = Escape.EscapeText("1", sut);
+
+            // Act
+            sut.ComponentSeparator = '2';
+            sut.RepetitionSeparator = '1';
+            var afterChange = Escape.EscapeText("1", sut);
+            var unchangedCopy = Escape.EscapeText("1", new EncodingCharacters('!', "1234"));
+            var changedCopy = Escape.EscapeText("1", new EncodingCharacters('!', "2134"));
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(beforeChange, Is.EqualTo("3S3"));
+                Assert.That(afterChange, Is.EqualTo("3R3"));
+                Assert.That(unchangedCopy, Is.EqualTo("3S3"));
+                Assert.That(changedCopy, Is.EqualTo("3R3"));
+            });
+        }
+
+        [Test]
+        public void UnescapeText_EncodingCharactersChangedAfterUse_UsesChangedCharacters()
+        {
+            // Arrange
+            var sut = new EncodingCharacters('!', "5678");
+            var beforeChange = Escape.UnescapeText("7S7", sut);
+
+            // Act
+            sut.ComponentSeparator = '6';
+            sut.RepetitionSeparator = '5';
+            var afterChange = Escape.UnescapeText("7S7", sut);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(beforeChange, Is.EqualTo("5"));
+                Assert.That(afterChange, Is.EqualTo("6"));
+            });
+        }
+
         #endregion
 
         #region UnescapeText
