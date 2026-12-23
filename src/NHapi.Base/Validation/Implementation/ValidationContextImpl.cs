@@ -123,9 +123,12 @@ namespace NHapi.Base.Validation.Implementation
                 result[1] = AsPrimitiveRule(second);
             }
 
-            for (var i = 2; i < count; i++)
+            if (others != null)
             {
-                result[i] = AsPrimitiveRule(others[i - 2]);
+                for (var i = 0; i < others.Count; i++)
+                {
+                    result[i + 2] = AsPrimitiveRule(others[i]);
+                }
             }
 
             return result;
