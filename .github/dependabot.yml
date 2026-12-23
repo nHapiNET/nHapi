@@ -34,7 +34,7 @@ updates:
         patterns:
           - "*"
     # System.Text.Json is pinned in Directory.Packages.props only to lift a vulnerable
-    # transitive version. Keep it on the same major as the .NET runtime we test on, so it
+    # transitive version. Keep it on the same major as the .NET 10 runtime the tests use, so it
     # can be removed cleanly once Microsoft.Testing.Extensions.CodeCoverage catches up.
     # This also holds back security updates that need a new major, though alerts still appear.
     ignore:
