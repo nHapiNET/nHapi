@@ -348,8 +348,13 @@ namespace NHapi.Base.Parser
 
         public override int GetHashCode()
         {
-            return 7 * ComponentSeparator * EscapeCharacter * FieldSeparator * RepetitionSeparator *
-                     SubcomponentSeparator * TruncationCharacter;
+            return CombineHashCode(
+                FieldSeparator,
+                ComponentSeparator,
+                RepetitionSeparator,
+                EscapeCharacter,
+                SubcomponentSeparator,
+                TruncationCharacter);
         }
 
         /// <summary>
@@ -435,6 +440,31 @@ namespace NHapi.Base.Parser
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Combines the characters into a hash code which depends on their order, so encoding characters which
+        /// are permutations of each other don't collide, as they did with the earlier product of the characters.
+        /// </summary>
+        internal static int CombineHashCode(
+            char fieldSeparator,
+            char componentSeparator,
+            char repetitionSeparator,
+            char escapeCharacter,
+            char subcomponentSeparator,
+            char truncationCharacter)
+        {
+            unchecked
+            {
+                var hash = 17;
+                hash = (hash * 31) + fieldSeparator;
+                hash = (hash * 31) + componentSeparator;
+                hash = (hash * 31) + repetitionSeparator;
+                hash = (hash * 31) + escapeCharacter;
+                hash = (hash * 31) + subcomponentSeparator;
+                hash = (hash * 31) + truncationCharacter;
+                return hash;
+            }
         }
 
         private static bool IsPossibleTruncationCharacter(char character, char fieldSeparator, string firstFour)

@@ -322,6 +322,45 @@
         }
 
         [Test]
+        public void GetHashCode_PermutedCharacters_GiveDifferentHashCodes()
+        {
+            // Arrange
+            var standard = new EncodingCharacters('|', "^~\\&");
+            var componentAndRepetitionSwapped = new EncodingCharacters('|', "~^\\&");
+            var fieldAndComponentSwapped = new EncodingCharacters('^', "|~\\&");
+
+            // Act
+            var hashCodes = new[]
+            {
+                standard.GetHashCode(),
+                componentAndRepetitionSwapped.GetHashCode(),
+                fieldAndComponentSwapped.GetHashCode(),
+            };
+
+            // Assert
+            Assert.That(hashCodes, Is.Unique);
+        }
+
+        [Test]
+        public void GetHashCode_ChangedCharacter_FollowsEquals()
+        {
+            // Arrange
+            var sut = new EncodingCharacters('|', "^~\\&");
+            var expected = new EncodingCharacters('|', "~^\\&");
+
+            // Act
+            sut.ComponentSeparator = '~';
+            sut.RepetitionSeparator = '^';
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut, Is.EqualTo(expected));
+                Assert.That(sut.GetHashCode(), Is.EqualTo(expected.GetHashCode()));
+            });
+        }
+
+        [Test]
         public void Equals_DifferentTruncationCharacter_AreNotEqual()
         {
             // Arrange
