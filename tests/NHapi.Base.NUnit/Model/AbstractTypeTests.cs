@@ -10,6 +10,9 @@ namespace NHapi.Base.NUnit.Model
     using System.Collections.Generic;
     using System.Reflection;
     using System.Reflection.Emit;
+#if NETCOREAPP
+    using System.Runtime.Loader;
+#endif
     using System.Threading;
 
     using global::NUnit.Framework;
@@ -159,16 +162,47 @@ namespace NHapi.Base.NUnit.Model
         public void CanCacheName_CollectibleDynamicAssembly_ReturnsFalse()
         {
             // Arrange
-            var assembly = AssemblyBuilder.DefineDynamicAssembly(
-                new AssemblyName("NHapiTypeNameCacheTest"),
-                AssemblyBuilderAccess.RunAndCollect);
+            // TypeName passes the assembly of a created type, which isn't always the AssemblyBuilder.
+            var type = AssemblyBuilder
+                .DefineDynamicAssembly(new AssemblyName("NHapiTypeNameCacheTest"), AssemblyBuilderAccess.RunAndCollect)
+                .DefineDynamicModule("NHapiTypeNameCacheTest")
+                .DefineType("CollectibleType", TypeAttributes.Public)
+                .CreateTypeInfo()
+                .AsType();
 
             // Act
-            var result = AbstractType.CanCacheName(assembly);
+            var result = AbstractType.CanCacheName(type.Assembly);
 
             // Assert
             Assert.That(result, Is.False);
         }
+
+#if NETCOREAPP
+        [Test]
+        public void CanCacheName_CollectibleLoadedAssembly_ReturnsFalse()
+        {
+            // Arrange
+            var context = new AssemblyLoadContext("NHapiTypeNameCacheTest", isCollectible: true);
+            try
+            {
+                var assembly = context.LoadFromAssemblyPath(typeof(ST).Assembly.Location);
+
+                // Act
+                var result = AbstractType.CanCacheName(assembly);
+
+                // Assert
+                Assert.Multiple(() =>
+                {
+                    Assert.That(assembly.IsDynamic, Is.False);
+                    Assert.That(result, Is.False);
+                });
+            }
+            finally
+            {
+                context.Unload();
+            }
+        }
+#endif
         #endregion
 
 #pragma warning disable SA1201

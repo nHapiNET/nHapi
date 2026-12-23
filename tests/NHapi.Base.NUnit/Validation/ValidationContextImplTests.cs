@@ -232,12 +232,14 @@ namespace NHapi.Base.NUnit.Validation
             var rule = new SizeRule(10);
             sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", null));
             sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", rule));
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", null));
+            sut.PrimitiveRuleBindings.Add(new RuleBinding("*", "ST", rule));
 
             // Act
             var rules = sut.GetPrimitiveRules("2.5", "ST", null);
 
             // Assert
-            Assert.That(rules, Is.EqualTo(new IPrimitiveTypeRule[] { null, rule }));
+            Assert.That(rules, Is.EqualTo(new IPrimitiveTypeRule[] { null, rule, null, rule }));
         }
 
         [Test]
