@@ -17,7 +17,8 @@ using NHapi.Model.V251.Message;
 /// validation rules on every set.
 /// </summary>
 /// <remarks>
-/// <see cref="DefaultValidation"/> binds no rule to NM and one <see cref="SizeRule"/> to ID.
+/// <see cref="DefaultValidation"/> binds no rule to NM, one <see cref="SizeRule"/> to ID and two rules
+/// to FT.
 /// </remarks>
 [MemoryDiagnoser]
 [JsonExporterAttribute.FullCompressed]
@@ -26,11 +27,19 @@ using NHapi.Model.V251.Message;
 [SimpleJob]
 public class PrimitiveValueBenchmarks
 {
+    private const string Version = "2.5.1";
+
     private IValidationContext context;
+
+    private IValidationContext manyRulesContext;
+
+    private IValidationContext subclassContext;
 
     private NM nm;
 
     private ID id;
+
+    private FT ft;
 
     [GlobalSetup]
     public void GlobalSetup()
@@ -39,18 +48,45 @@ public class PrimitiveValueBenchmarks
         var message = new ADT_A01 { ValidationContext = this.context };
         this.nm = new NM(message);
         this.id = new ID(message);
+        this.ft = new FT(message);
+
+        // Three rules for FT in one version, beside bindings for FT in other versions.
+        var manyRules = new DefaultValidation();
+        foreach (var version in new[] { "2.2", "2.3", "2.3.1", "2.4", "2.5", Version })
+        {
+            manyRules.PrimitiveRuleBindings.Add(new RuleBinding(version, "FT", new TrimLeadingWhitespace()));
+        }
+
+        this.manyRulesContext = manyRules;
+
+        // A binding which decides for itself what it applies to, so every binding has to be checked.
+        var subclassed = new DefaultValidation();
+        subclassed.PrimitiveRuleBindings.Add(new CustomBinding(Version, "CX", new SizeRule(200)));
+        this.subclassContext = subclassed;
     }
 
     [Benchmark]
     public IPrimitiveTypeRule[] GetPrimitiveRulesWithNoMatch()
     {
-        return this.context.GetPrimitiveRules("2.5.1", "NM", this.nm);
+        return this.context.GetPrimitiveRules(Version, "NM", this.nm);
     }
 
     [Benchmark]
     public IPrimitiveTypeRule[] GetPrimitiveRulesWithOneMatch()
     {
-        return this.context.GetPrimitiveRules("2.5.1", "ID", this.id);
+        return this.context.GetPrimitiveRules(Version, "ID", this.id);
+    }
+
+    [Benchmark]
+    public IPrimitiveTypeRule[] GetPrimitiveRulesWithThreeMatches()
+    {
+        return this.manyRulesContext.GetPrimitiveRules(Version, "FT", this.ft);
+    }
+
+    [Benchmark]
+    public IPrimitiveTypeRule[] GetPrimitiveRulesWithASubclassedBinding()
+    {
+        return this.subclassContext.GetPrimitiveRules(Version, "NM", this.nm);
     }
 
     [Benchmark]
@@ -63,5 +99,19 @@ public class PrimitiveValueBenchmarks
     public void SetIdValue()
     {
         this.id.Value = "Y";
+    }
+
+    [Benchmark]
+    public void SetFtValue()
+    {
+        this.ft.Value = "text";
+    }
+
+    private sealed class CustomBinding : RuleBinding
+    {
+        public CustomBinding(string version, string scope, IRule rule)
+            : base(version, scope, rule)
+        {
+        }
     }
 }

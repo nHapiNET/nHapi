@@ -41,13 +41,16 @@ namespace NHapi.Base.Validation.Implementation
     /// </version>
     public class ValidationContextImpl : IValidationContext
     {
+        // SelectRules records which bindings match in the bits of a ulong.
+        private const int MaxCandidates = 64;
+
         // Returned when no primitive rule applies. An empty array has no elements to overwrite,
         // so sharing it can't leak changes between callers.
         private static readonly IPrimitiveTypeRule[] NoPrimitiveRules = new IPrimitiveTypeRule[0];
 
         public ValidationContextImpl()
         {
-            PrimitiveRuleBindings = new ArrayList(30);
+            PrimitiveRuleBindings = new PrimitiveRuleBindingList(30);
             MessageRuleBindings = new ArrayList(20);
             EncodingRuleBindings = new ArrayList(10);
         }
@@ -73,61 +76,14 @@ namespace NHapi.Base.Validation.Implementation
         /// <inheritdoc />
         public virtual IPrimitiveTypeRule[] GetPrimitiveRules(string theVersion, string theTypeName, IPrimitive theType)
         {
-            // This runs on every primitive value set, so it holds the first two matches in locals
-            // and only allocates the result array, or nothing when no rule applies. The bindings
-            // are evaluated afresh on every call because they can change at any time.
-            IRule first = null;
-            IRule second = null;
-            List<IRule> others = null;
-            var count = 0;
-
-            for (var i = 0; i < PrimitiveRuleBindings.Count; i++)
-            {
-                var binding = PrimitiveRuleBindings[i] as RuleBinding
-                    ?? throw new InvalidCastException("Item in rule binding list is not a RuleBinding");
-
-                if (binding.Active && binding.AppliesToVersion(theVersion) && binding.AppliesToScope(theTypeName))
-                {
-                    var rule = binding.Rule;
-                    if (count == 0)
-                    {
-                        first = rule;
-                    }
-                    else if (count == 1)
-                    {
-                        second = rule;
-                    }
-                    else
-                    {
-                        others = others ?? new List<IRule>();
-                        others.Add(rule);
-                    }
-
-                    count++;
-                }
-            }
-
-            if (count == 0)
-            {
-                return NoPrimitiveRules;
-            }
-
-            var result = new IPrimitiveTypeRule[count];
-            result[0] = AsPrimitiveRule(first);
-            if (count > 1)
-            {
-                result[1] = AsPrimitiveRule(second);
-            }
-
-            if (others != null)
-            {
-                for (var i = 0; i < others.Count; i++)
-                {
-                    result[i + 2] = AsPrimitiveRule(others[i]);
-                }
-            }
-
-            return result;
+            // This runs on every primitive value set. The bindings are evaluated afresh on every call
+            // because they can change at any time, and the list only narrows them down to the ones for
+            // the data type. The property is virtual, so it may not return the list created here.
+            return PrimitiveRuleBindings is PrimitiveRuleBindingList bindings
+                && bindings.TryGetCandidates(theTypeName, out var candidates)
+                && candidates.Count <= MaxCandidates
+                    ? SelectRules(candidates, theVersion)
+                    : ScanPrimitiveRules(theVersion, theTypeName);
         }
 
         /// <inheritdoc />
@@ -188,6 +144,48 @@ namespace NHapi.Base.Validation.Implementation
         }
 
         /// <summary>
+        /// Selects the rules of the bindings which are active and apply to a version.
+        /// </summary>
+        /// <param name="candidates">
+        /// At most <see cref="MaxCandidates"/> bindings, all of which apply to the data type.
+        /// </param>
+        /// <param name="version">The HL7 version.</param>
+        /// <returns>A new array, or a shared empty one when no rule applies.</returns>
+        private static IPrimitiveTypeRule[] SelectRules(List<RuleBinding> candidates, string version)
+        {
+            // One bit records each match, so the only allocation is a result of the right size. A second
+            // look at the bindings could give a different answer if one was activated in between.
+            var matches = 0UL;
+            var count = 0;
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                var binding = candidates[i];
+                if (binding.Active && binding.AppliesToVersion(version))
+                {
+                    matches |= 1UL << i;
+                    count++;
+                }
+            }
+
+            if (count == 0)
+            {
+                return NoPrimitiveRules;
+            }
+
+            var result = new IPrimitiveTypeRule[count];
+            var position = 0;
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                if ((matches & (1UL << i)) != 0)
+                {
+                    result[position++] = AsPrimitiveRule(candidates[i].Rule);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
         /// Casts a bound rule for the primitive rule array. A rule that isn't an
         /// <see cref="IPrimitiveTypeRule"/> throws the <see cref="ArrayTypeMismatchException"/> that
         /// storing it in the array threw before, after every binding has been checked.
@@ -201,6 +199,71 @@ namespace NHapi.Base.Validation.Implementation
             }
 
             return primitiveRule;
+        }
+
+        /// <summary>
+        /// Builds the result of a scan, which holds its first two matches in locals.
+        /// </summary>
+        private static IPrimitiveTypeRule[] ToPrimitiveRules(int count, IRule first, IRule second, List<IRule> others)
+        {
+            if (count == 0)
+            {
+                return NoPrimitiveRules;
+            }
+
+            var result = new IPrimitiveTypeRule[count];
+            result[0] = AsPrimitiveRule(first);
+            if (count > 1)
+            {
+                result[1] = AsPrimitiveRule(second);
+            }
+
+            for (var i = 2; i < count; i++)
+            {
+                result[i] = AsPrimitiveRule(others[i - 2]);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Checks every binding, for a list which can't narrow them down to the ones for a data type.
+        /// </summary>
+        private IPrimitiveTypeRule[] ScanPrimitiveRules(string version, string typeName)
+        {
+            // The first two matches are held in locals, so the only allocation is usually the result.
+            IRule first = null;
+            IRule second = null;
+            List<IRule> others = null;
+            var count = 0;
+
+            for (var i = 0; i < PrimitiveRuleBindings.Count; i++)
+            {
+                var binding = PrimitiveRuleBindings[i] as RuleBinding
+                    ?? throw new InvalidCastException("Item in rule binding list is not a RuleBinding");
+
+                if (binding.Active && binding.AppliesToVersion(version) && binding.AppliesToScope(typeName))
+                {
+                    var rule = binding.Rule;
+                    if (count == 0)
+                    {
+                        first = rule;
+                    }
+                    else if (count == 1)
+                    {
+                        second = rule;
+                    }
+                    else
+                    {
+                        others = others ?? new List<IRule>();
+                        others.Add(rule);
+                    }
+
+                    count++;
+                }
+            }
+
+            return ToPrimitiveRules(count, first, second, others);
         }
     }
 }
