@@ -61,11 +61,12 @@ var parser = new PipeParser
 };
 ```
 
-To keep trimming for good, add your own rule instead of using the setting:
+To keep trimming for good, insert your own rules instead of using the setting. Rules run in list order, so insert them at the start. An FT rule added at the end would only trim after the length had been checked:
 
 ```csharp
 var validation = new DefaultValidation();
-validation.PrimitiveRuleBindings.Add(new RuleBinding("*", "TX", new TrimLeadingWhitespace()));
+validation.PrimitiveRuleBindings.Insert(0, new RuleBinding("*", "TX", new TrimLeadingWhitespace()));
+validation.PrimitiveRuleBindings.Insert(0, new RuleBinding("*", "FT", new TrimLeadingWhitespace()));
 ```
 
 The XML parsers also normalise whitespace themselves unless `ParserOptions.DisableWhitespaceTrimmingOnAllXmlNodes` or `ParserOptions.XmlNodeNamesToDisableWhitespaceTrimming` is set.

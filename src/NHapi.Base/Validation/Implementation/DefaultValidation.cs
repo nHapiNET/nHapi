@@ -122,8 +122,9 @@ namespace NHapi.Base.Validation.Implementation
         /// </para>
         /// <para>
         /// This is a temporary compatibility setting and will be removed in nHapi 4.0. To keep trimming
-        /// after that, add a <see cref="TrimLeadingWhitespace"/> binding for the type to
-        /// <see cref="ValidationContextImpl.PrimitiveRuleBindings"/>.
+        /// after that, insert a <see cref="TrimLeadingWhitespace"/> binding for each type at the start of
+        /// <see cref="ValidationContextImpl.PrimitiveRuleBindings"/>. Rules run in list order, so an FT
+        /// binding added at the end would only trim after the FT length had been checked.
         /// </para>
         /// <para>
         /// The setting acts through the TX and FT bindings this class adds, so it has no effect on a type
