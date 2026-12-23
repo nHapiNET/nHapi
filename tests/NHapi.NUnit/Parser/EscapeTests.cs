@@ -142,6 +142,36 @@
         }
 
         [Test]
+        public void EscapeText_PermutedDelimiters_GiveDistinctResults()
+        {
+            // Arrange
+            var standard = new EncodingCharacters('|', "^~\\&");
+            var componentAndRepetitionSwapped = new EncodingCharacters('|', "~^\\&");
+            var componentAndSubcomponentSwapped = new EncodingCharacters('|', "&~\\^");
+            var fieldAndComponentSwapped = new EncodingCharacters('^', "|~\\&");
+
+            // Act
+            var actual = new[]
+            {
+                Escape.EscapeText("|^~&", standard),
+                Escape.EscapeText("|^~&", componentAndRepetitionSwapped),
+                Escape.EscapeText("|^~&", componentAndSubcomponentSwapped),
+                Escape.EscapeText("|^~&", fieldAndComponentSwapped),
+            };
+
+            // Assert
+            Assert.That(
+                actual,
+                Is.EqualTo(new[]
+                {
+                    "\\F\\\\S\\\\R\\\\T\\",
+                    "\\F\\\\R\\\\S\\\\T\\",
+                    "\\F\\\\T\\\\R\\\\S\\",
+                    "\\S\\\\F\\\\R\\\\T\\",
+                }));
+        }
+
+        [Test]
         public void UnescapeText_EncodingCharactersChangedAfterUse_UsesChangedCharacters()
         {
             // Arrange
