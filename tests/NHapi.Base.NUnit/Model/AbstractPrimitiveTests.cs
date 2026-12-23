@@ -144,7 +144,7 @@ namespace NHapi.Base.NUnit.Model
         }
 
         [Test]
-        public void Value_ContextOverridesObsoleteGetPrimitiveRules_UsesTheOverride()
+        public void Value_ContextOverridesLowercaseGetPrimitiveRules_UsesTheOverride()
         {
             // Arrange
             var sut = new ST(new ADT_A01 { ValidationContext = new LowercaseOverrideContext() });
@@ -157,7 +157,7 @@ namespace NHapi.Base.NUnit.Model
         }
 
         [Test]
-        public void Value_RuleOverridesObsoleteTest_UsesTheOverride()
+        public void Value_RuleOverridesLowercaseTest_UsesTheOverride()
         {
             // Arrange
             var context = new ValidationContextImpl();
@@ -193,6 +193,7 @@ namespace NHapi.Base.NUnit.Model
             const int threadCount = 16;
             var failures = new ConcurrentQueue<string>();
             var threads = new List<Thread>();
+            var allJoined = true;
 
             using (var start = new ManualResetEvent(false))
             {
@@ -217,6 +218,7 @@ namespace NHapi.Base.NUnit.Model
                             failures.Enqueue(ex.ToString());
                         }
                     });
+                    thread.IsBackground = true;
                     threads.Add(thread);
                     thread.Start();
                 }
@@ -225,12 +227,16 @@ namespace NHapi.Base.NUnit.Model
                 start.Set();
                 foreach (var thread in threads)
                 {
-                    thread.Join();
+                    allJoined &= thread.Join(TimeSpan.FromSeconds(30));
                 }
             }
 
             // Assert
-            Assert.That(failures, Is.Empty);
+            Assert.Multiple(() =>
+            {
+                Assert.That(allJoined, Is.True, "A worker thread did not finish in time.");
+                Assert.That(failures, Is.Empty);
+            });
         }
         #endregion
 
