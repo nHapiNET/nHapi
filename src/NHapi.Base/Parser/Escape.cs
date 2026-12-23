@@ -31,8 +31,8 @@ namespace NHapi.Base.Parser
 #if !NET35
     using System.Collections.Concurrent;
 #endif
+    using System.Collections.Generic;
     using System.Configuration;
-    using System.Linq;
     using System.Text;
 
     using NHapi.Base.Model.Configuration;
@@ -60,6 +60,8 @@ namespace NHapi.Base.Parser
 #else
         private static readonly ConcurrentDictionary<EncodingKey, EncodingLookups> VariousEncChars = new ConcurrentDictionary<EncodingKey, EncodingLookups>();
 #endif
+
+        private static readonly Func<EncodingKey, EncodingLookups> CreateEncodingLookups = key => new EncodingLookups(key);
 
         [Obsolete("This method has been replaced by 'EscapeText'.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage(
@@ -102,18 +104,32 @@ namespace NHapi.Base.Parser
         public static string EscapeText(string text, EncodingCharacters encodingCharacters, ParserOptions parserOptions)
         {
             var escapeAllEscapeCharacters = parserOptions?.EscapeAllEscapeCharactersOnEncode ?? false;
-            var lookup = BuildEncodingLookups(encodingCharacters);
-            var result = new StringBuilder();
+            var lookup = GetEncodingLookups(encodingCharacters);
+            var specialCharacters = lookup.SpecialCharacters;
+
+            // Most values contain nothing to escape, so they are returned as they are
+            var specialCharacterIndex = text.IndexOfAny(specialCharacters);
+            if (specialCharacterIndex == -1)
+            {
+                return text;
+            }
+
+            var escapeCharacter = lookup.EscapeCharacter;
+            var result = new StringBuilder(text.Length + 16);
 
             var i = 0;
-            while (i < text.Length)
+            while (specialCharacterIndex != -1)
             {
+                // The characters before the next special character are copied as they are
+                result.Append(text, i, specialCharacterIndex - i);
+                i = specialCharacterIndex;
+
                 var currentCharacter = text[i];
 
                 // Formatting escape sequences such as \.br\ should be left alone, unless every
                 // escape character has to be escaped
                 var passThroughLength = 0;
-                if (currentCharacter == encodingCharacters.EscapeCharacter && !escapeAllEscapeCharacters)
+                if (currentCharacter == escapeCharacter && !escapeAllEscapeCharacters)
                 {
                     passThroughLength = GetPassThroughLength(text, i, currentCharacter);
                 }
@@ -122,20 +138,17 @@ namespace NHapi.Base.Parser
                 {
                     result.Append(text, i, passThroughLength);
                     i += passThroughLength;
-                    continue;
-                }
-
-                if (lookup.SpecialCharacters.Contains(currentCharacter))
-                {
-                    result.Append(lookup.EscapeSequences[currentCharacter]);
                 }
                 else
                 {
-                    result.Append(currentCharacter);
+                    result.Append(lookup.GetEscapeSequence(currentCharacter));
+                    i++;
                 }
 
-                i++;
+                specialCharacterIndex = i < text.Length ? text.IndexOfAny(specialCharacters, i) : -1;
             }
+
+            result.Append(text, i, text.Length - i);
 
             return result.ToString();
         }
@@ -189,36 +202,45 @@ namespace NHapi.Base.Parser
         {
             // If the escape char isn't found, we don't need to look for escape sequences
             // is there an escape character in the text at all?
-            if (text.IndexOf(encodingCharacters.EscapeCharacter) == -1)
+            var escapeCharacter = encodingCharacters.EscapeCharacter;
+            var escapeCharacterIndex = text.IndexOf(escapeCharacter);
+            if (escapeCharacterIndex == -1)
             {
                 return text;
             }
 
-            var result = new StringBuilder();
-            var lookup = BuildEncodingLookups(encodingCharacters);
+            var result = new StringBuilder(text.Length);
+            var lookup = GetEncodingLookups(encodingCharacters);
+            var hasTruncationCharacter = encodingCharacters.HasTruncationCharacter;
 
             var i = 0;
-            while (i < text.Length)
+            while (escapeCharacterIndex != -1)
             {
-                var currentCharacter = text[i];
+                // The characters before the next escape character are copied as they are
+                result.Append(text, i, escapeCharacterIndex - i);
+                i = escapeCharacterIndex;
 
-                if (currentCharacter == encodingCharacters.EscapeCharacter
-                    && TryMatchEscapeSequence(text, i, encodingCharacters, lookup, result, out var consumedLength))
+                if (TryMatchEscapeSequence(text, i, lookup, hasTruncationCharacter, result, out var consumedLength))
                 {
                     i += consumedLength;
-                    continue;
+                }
+                else
+                {
+                    // A stray escape character: one not followed by a known escape code, or one with no closing
+                    // escape character. HL7 v2.x chapter 2 (section 2.7 in v2.5 to v2.8, section 2.6 in v2.9.1)
+                    // defines escape sequences for the delimiters, including the escape character, and from v2.8
+                    // requires delimiters to be escaped in data, but defines no receiver behaviour for malformed or
+                    // unrecognised escape sequences. We keep the stray escape character literally and carry on
+                    // decoding after it, so "a\b c\F\" becomes "a\b c|" and a terminated unknown sequence such
+                    // as "\Q\" is kept as written.
+                    result.Append(escapeCharacter);
+                    i++;
                 }
 
-                // Either an ordinary character, or a stray escape character: one not followed by a known escape
-                // code, or one with no closing escape character. HL7 v2.x chapter 2 (section 2.7 in v2.5 to v2.8,
-                // section 2.6 in v2.9.1) defines escape sequences for the delimiters, including the escape
-                // character, and from v2.8 requires delimiters to be escaped in data, but defines no receiver
-                // behaviour for malformed or unrecognised escape sequences. We keep the stray escape character
-                // literally and carry on decoding after it, so "a\b c\F\" becomes "a\b c|" and a terminated
-                // unknown sequence such as "\Q\" is kept as written.
-                result.Append(currentCharacter);
-                i++;
+                escapeCharacterIndex = i < text.Length ? text.IndexOf(escapeCharacter, i) : -1;
             }
+
+            result.Append(text, i, text.Length - i);
 
             return result.ToString();
         }
@@ -277,37 +299,41 @@ namespace NHapi.Base.Parser
         /// </remarks>
         /// <param name="text">The text being un-escaped.</param>
         /// <param name="index">The index of an escape character in <paramref name="text"/>.</param>
-        /// <param name="encodingCharacters">The encoding characters of the message.</param>
-        /// <param name="lookup">The escape sequence lookups for <paramref name="encodingCharacters"/>.</param>
+        /// <param name="lookup">The escape sequence lookups for the encoding characters of the message.</param>
+        /// <param name="hasTruncationCharacter">
+        /// The <see cref="EncodingCharacters.HasTruncationCharacter"/> value of the encoding characters.
+        /// </param>
         /// <param name="result">The builder to append the decoded text to.</param>
         /// <param name="consumedLength">The number of characters of <paramref name="text"/> that were decoded.</param>
         /// <returns><see langword="true"/> if an escape sequence was decoded, otherwise <see langword="false"/>.</returns>
         private static bool TryMatchEscapeSequence(
             string text,
             int index,
-            EncodingCharacters encodingCharacters,
             EncodingLookups lookup,
+            bool hasTruncationCharacter,
             StringBuilder result,
             out int consumedLength)
         {
-            foreach (var keyValuePair in lookup.EscapeSequences)
+            var unescapedCharacters = lookup.UnescapedCharacters;
+            var unescapeSequences = lookup.UnescapeSequences;
+            for (var i = 0; i < unescapeSequences.Length; i++)
             {
-                var escapeSequence = keyValuePair.Value;
+                var escapeSequence = unescapeSequences[i];
                 if (index + escapeSequence.Length <= text.Length
-                    && text.Substring(index, escapeSequence.Length).Equals(escapeSequence))
+                    && string.CompareOrdinal(text, index, escapeSequence, 0, escapeSequence.Length) == 0)
                 {
-                    result.Append(keyValuePair.Key);
+                    result.Append(unescapedCharacters[i]);
                     consumedLength = escapeSequence.Length;
                     return true;
                 }
             }
 
             var truncationEscapeSequence = lookup.TruncationEscapeSequence;
-            if (encodingCharacters.HasTruncationCharacter
+            if (hasTruncationCharacter
                 && index + truncationEscapeSequence.Length <= text.Length
                 && string.CompareOrdinal(text, index, truncationEscapeSequence, 0, truncationEscapeSequence.Length) == 0)
             {
-                result.Append(encodingCharacters.TruncationCharacter);
+                result.Append(lookup.TruncationCharacter);
                 consumedLength = truncationEscapeSequence.Length;
                 return true;
             }
@@ -315,7 +341,7 @@ namespace NHapi.Base.Parser
             var nextCharacterIndex = index + 1;
             if (nextCharacterIndex < text.Length && IsKnownEscapeCode(text[nextCharacterIndex]))
             {
-                var closingEscapeIndex = text.IndexOf(encodingCharacters.EscapeCharacter, nextCharacterIndex);
+                var closingEscapeIndex = text.IndexOf(lookup.EscapeCharacter, nextCharacterIndex);
                 if (closingEscapeIndex > 0)
                 {
                     consumedLength = (closingEscapeIndex + 1) - index;
@@ -356,28 +382,19 @@ namespace NHapi.Base.Parser
         }
 
         /// <summary>
-        /// Returns a <see cref="EncodingLookups"/> and caches for subsequent use, keyed on a snapshot of the
-        /// <see cref="EncodingCharacters"/>, so changing the instance later can't change the key.
+        /// Returns the <see cref="EncodingLookups"/> for the given encoding characters, building and caching them
+        /// on first use. The cache key is a snapshot of the characters, so changing the instance later can't
+        /// change the key.
         /// </summary>
-        /// <exception cref="ArgumentNullException">If <paramref name="encChars"/> is null.</exception>
-        private static EncodingLookups BuildEncodingLookups(EncodingCharacters encChars)
+        /// <exception cref="ArgumentNullException">If <paramref name="encodingCharacters"/> is null.</exception>
+        private static EncodingLookups GetEncodingLookups(EncodingCharacters encodingCharacters)
         {
-            if (encChars == null)
+            if (encodingCharacters == null)
             {
-                throw new ArgumentNullException(nameof(encChars));
+                throw new ArgumentNullException(nameof(encodingCharacters));
             }
 
-            var key = new EncodingKey(encChars);
-
-            // escape sequence strings must be assembled using the given escape character
-            // see if this has already been done for this set of encoding characters
-            if (!VariousEncChars.ContainsKey(key))
-            {
-                // this means we haven't got the sequences for these encoding characters yet - let's make them
-                VariousEncChars.TryAdd(key, new EncodingLookups(key));
-            }
-
-            return VariousEncChars[key];
+            return VariousEncChars.GetOrAdd(new EncodingKey(encodingCharacters), CreateEncodingLookups);
         }
 
         /// <summary>
@@ -435,6 +452,10 @@ namespace NHapi.Base.Parser
             }
         }
 
+        /// <summary>
+        /// The escape sequences for one set of encoding characters. Instances are never changed after they're
+        /// built, so they can be shared between threads.
+        /// </summary>
         internal class EncodingLookups
         {
             private const char LineFeed = '\n';
@@ -450,11 +471,40 @@ namespace NHapi.Base.Parser
             public char[] Codes { get; } = { 'F', 'S', 'T', 'R', 'E' };
 
             /// <summary>
+            /// Gets the escape character.
+            /// </summary>
+            public char EscapeCharacter { get; private set; }
+
+            /// <summary>
+            /// Gets the truncation character, which \P\ decodes to.
+            /// </summary>
+            public char TruncationCharacter { get; private set; }
+
+            /// <summary>
             /// Gets the escape sequence which decodes to the truncation character, for example \P\.
             /// </summary>
             public string TruncationEscapeSequence { get; private set; }
 
+            /// <summary>
+            /// Gets the characters which are escaped on encode. A character can appear more than once.
+            /// </summary>
             public char[] SpecialCharacters { get; } = new char[8];
+
+            /// <summary>
+            /// Gets the escape sequence for each of <see cref="SpecialCharacters"/>, at the same index.
+            /// </summary>
+            public string[] SpecialCharacterEscapeSequences { get; } = new string[8];
+
+            /// <summary>
+            /// Gets the escape sequences tried in turn when decoding, in the order <see cref="EscapeSequences"/>
+            /// enumerates them.
+            /// </summary>
+            public string[] UnescapeSequences { get; private set; }
+
+            /// <summary>
+            /// Gets the character each of <see cref="UnescapeSequences"/> decodes to, at the same index.
+            /// </summary>
+            public char[] UnescapedCharacters { get; private set; }
 
 #if NET35
             public SynchronizedCache<char, string> EscapeSequences { get; } = new SynchronizedCache<char, string>();
@@ -466,8 +516,30 @@ namespace NHapi.Base.Parser
 
             private CarriageReturnHexadecimal CarriageReturnHexadecimal { get; set; } = CarriageReturnHexadecimal.X0D;
 
+            /// <summary>
+            /// Returns the escape sequence for a character in <see cref="SpecialCharacters"/>. Where a character
+            /// appears more than once, every index holds the same sequence, the one added first.
+            /// </summary>
+            public string GetEscapeSequence(char specialCharacter)
+            {
+                var specialCharacters = SpecialCharacters;
+                for (var i = 0; i < specialCharacters.Length; i++)
+                {
+                    if (specialCharacters[i] == specialCharacter)
+                    {
+                        return SpecialCharacterEscapeSequences[i];
+                    }
+                }
+
+                // Only called for characters found in SpecialCharacters
+                throw new ArgumentOutOfRangeException(nameof(specialCharacter));
+            }
+
             private void BuildLookups(EncodingKey encoding)
             {
+                EscapeCharacter = encoding.EscapeCharacter;
+                TruncationCharacter = encoding.TruncationCharacter;
+
                 SpecialCharacters[0] = encoding.FieldSeparator;
                 SpecialCharacters[1] = encoding.ComponentSeparator;
                 SpecialCharacters[2] = encoding.SubcomponentSeparator;
@@ -494,6 +566,24 @@ namespace NHapi.Base.Parser
                 TryAddEscapeSequence(CarriageReturn, $"{encoding.EscapeCharacter}{CarriageReturnHexadecimal}{encoding.EscapeCharacter}");
 
                 TruncationEscapeSequence = $"{encoding.EscapeCharacter}P{encoding.EscapeCharacter}";
+
+                // Snapshot the dictionary into arrays, so encoding and decoding don't enumerate it or look up keys.
+                // When a character appears more than once, TryAdd kept the sequence added first, as before.
+                for (var i = 0; i < SpecialCharacters.Length; i++)
+                {
+                    SpecialCharacterEscapeSequences[i] = EscapeSequences[SpecialCharacters[i]];
+                }
+
+                var unescapeSequences = new List<string>();
+                var unescapedCharacters = new List<char>();
+                foreach (var keyValuePair in EscapeSequences)
+                {
+                    unescapedCharacters.Add(keyValuePair.Key);
+                    unescapeSequences.Add(keyValuePair.Value);
+                }
+
+                UnescapeSequences = unescapeSequences.ToArray();
+                UnescapedCharacters = unescapedCharacters.ToArray();
             }
 
             private void LoadHexadecimalConfiguration()

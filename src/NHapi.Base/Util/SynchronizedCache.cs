@@ -2,6 +2,7 @@
 
 namespace NHapi.Base.Util
 {
+    using System;
     using System.Collections;
     using System.Collections.Generic;
     using System.Threading;
@@ -107,6 +108,48 @@ namespace NHapi.Base.Util
 
                     return true;
                 }
+            }
+            finally
+            {
+                readerWriterLock.ExitUpgradeableReadLock();
+            }
+        }
+
+        public TValue GetOrAdd(TKey key, Func<TKey, TValue> valueFactory)
+        {
+            readerWriterLock.EnterReadLock();
+            try
+            {
+                if (dictionary.TryGetValue(key, out var existing))
+                {
+                    return existing;
+                }
+            }
+            finally
+            {
+                readerWriterLock.ExitReadLock();
+            }
+
+            readerWriterLock.EnterUpgradeableReadLock();
+            try
+            {
+                if (dictionary.TryGetValue(key, out var existing))
+                {
+                    return existing;
+                }
+
+                var value = valueFactory(key);
+                readerWriterLock.EnterWriteLock();
+                try
+                {
+                    dictionary.Add(key, value);
+                }
+                finally
+                {
+                    readerWriterLock.ExitWriteLock();
+                }
+
+                return value;
             }
             finally
             {
