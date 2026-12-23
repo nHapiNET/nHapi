@@ -8,6 +8,8 @@ namespace NHapi.Base.NUnit.Model
     using System;
     using System.Collections.Concurrent;
     using System.Collections.Generic;
+    using System.Reflection;
+    using System.Reflection.Emit;
     using System.Threading;
 
     using global::NUnit.Framework;
@@ -132,6 +134,40 @@ namespace NHapi.Base.NUnit.Model
                 Assert.That(allJoined, Is.True, "A worker thread did not finish in time.");
                 Assert.That(failures, Is.Empty);
             });
+        }
+        #endregion
+
+        #region CanCacheName
+        [Test]
+        public void CanCacheName_OrdinaryAssembly_ReturnsTrue()
+        {
+            // Arrange
+            var assembly = typeof(ST).Assembly;
+
+            // Act
+            var result = AbstractType.CanCacheName(assembly);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.True);
+                Assert.That(new ST(new ADT_A01()).TypeName, Is.EqualTo("ST"));
+            });
+        }
+
+        [Test]
+        public void CanCacheName_CollectibleDynamicAssembly_ReturnsFalse()
+        {
+            // Arrange
+            var assembly = AssemblyBuilder.DefineDynamicAssembly(
+                new AssemblyName("NHapiTypeNameCacheTest"),
+                AssemblyBuilderAccess.RunAndCollect);
+
+            // Act
+            var result = AbstractType.CanCacheName(assembly);
+
+            // Assert
+            Assert.That(result, Is.False);
         }
         #endregion
 
