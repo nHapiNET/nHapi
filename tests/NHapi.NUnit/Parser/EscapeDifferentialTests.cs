@@ -322,14 +322,21 @@ namespace NHapi.NUnit.Parser
                 fragments.Add($"{escape}{code}");
             }
 
-            var random = new Random(971);
+            // A fixed linear congruential sequence, so every run on every runtime checks the same inputs.
+            var state = 971u;
+            int Next(int exclusiveMaximum)
+            {
+                state = unchecked((state * 1664525u) + 1013904223u);
+                return (int)((state >> 16) % (uint)exclusiveMaximum);
+            }
+
             for (var i = 0; i < RandomInputsPerEncoding; i++)
             {
-                var length = random.Next(MaxRandomInputLength + 1);
+                var length = Next(MaxRandomInputLength + 1);
                 var builder = new StringBuilder();
                 while (builder.Length < length)
                 {
-                    builder.Append(fragments[random.Next(fragments.Count)]);
+                    builder.Append(fragments[Next(fragments.Count)]);
                 }
 
                 inputs.Add(builder.ToString());
