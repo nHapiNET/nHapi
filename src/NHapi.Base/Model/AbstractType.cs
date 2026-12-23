@@ -27,13 +27,8 @@
 
 namespace NHapi.Base.Model
 {
-    using System;
     using System.Collections;
-#if NET35
-    using System.Reflection.Emit;
-#else
     using System.Reflection;
-#endif
 
     /// <summary> An abstract Type that provides a default implementation of getName().
     ///
@@ -52,10 +47,12 @@ namespace NHapi.Base.Model
 
         private static readonly object TypeNamesLock = new object();
 
-#if !NET35
-        // Assembly.IsCollectible exists from .NET Core 3.0, which netstandard2.0 can't reference.
+        // Read by reflection because the net35 and netstandard2.0 builds can't reference them.
+        // Assembly.IsDynamic exists from CLR 4, where the net35 build may also run, and
+        // Assembly.IsCollectible from .NET Core 3.0. A missing property reads as false.
+        private static readonly PropertyInfo IsDynamicProperty = typeof(Assembly).GetProperty("IsDynamic");
+
         private static readonly PropertyInfo IsCollectibleProperty = typeof(Assembly).GetProperty("IsCollectible");
-#endif
 
         /// <summary> Creates a new instance of AbstractType.</summary>
         /// <param name="message">message to which this type belongs.
@@ -89,7 +86,7 @@ namespace NHapi.Base.Model
                 {
                     var longClassName = type.FullName;
                     name = longClassName.Substring(longClassName.LastIndexOf('.') + 1);
-                    if (CanCacheName(type))
+                    if (CanCacheName(type.Assembly))
                     {
                         lock (TypeNamesLock)
                         {
@@ -117,17 +114,18 @@ namespace NHapi.Base.Model
         public virtual string Description { get; }
 
         /// <summary>
-        /// Whether the name of a type may be cached without stopping its assembly unloading.
+        /// Whether names of types in an assembly may be cached without stopping it unloading.
         /// </summary>
-        private static bool CanCacheName(Type type)
+        /// <param name="assembly">The assembly that defines the type.</param>
+        /// <returns><see langword="false"/> for a dynamic or collectible assembly.</returns>
+        internal static bool CanCacheName(Assembly assembly)
         {
-            var assembly = type.Assembly;
-#if NET35
-            return !(assembly is AssemblyBuilder);
-#else
-            return !assembly.IsDynamic
-                && (IsCollectibleProperty == null || !(bool)IsCollectibleProperty.GetValue(assembly, null));
-#endif
+            return !ReadFlag(IsDynamicProperty, assembly) && !ReadFlag(IsCollectibleProperty, assembly);
+        }
+
+        private static bool ReadFlag(PropertyInfo property, Assembly assembly)
+        {
+            return property != null && (bool)property.GetValue(assembly, null);
         }
     }
 }
