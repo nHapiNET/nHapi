@@ -1,0 +1,15 @@
+{
+  "shard": 2,
+  "shards": 2,
+  "runs": [
+    "base-1",
+    "head-1"
+  ],
+  "beforeSha": "aaa",
+  "afterSha": "bbb",
+  "note": "A note.",
+  "benchmarks": [
+    "NHapi.Benchmarks.LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile",
+    "NHapi.Benchmarks.Example.Parse"
+  ]
+}

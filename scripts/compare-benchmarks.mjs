@@ -2,40 +2,49 @@
   SPDX-FileCopyrightText: nHapi contributors
   SPDX-License-Identifier: MPL-2.0
 
-  Turns two sets of BenchmarkDotNet results into a before-and-after Markdown table. Each path is the
-  --artifacts folder of one benchmark run:
+  Turns the BenchmarkDotNet results of every shard into one before-and-after Markdown table:
 
-    node scripts/compare-benchmarks.mjs --before out/base-1 --before out/base-2 \
-      --after out/head-1 --after out/head-2
+    node scripts/compare-benchmarks.mjs <results folder>
+
+  The folder has the layout of the benchmark-comparison artifact: one shard-<n> folder per shard,
+  holding the shard.json that plan-benchmarks.mjs wrote and the --artifacts folder of each run.
 
   Each side uses the median of its runs, so that one unusually slow run doesn't decide the result.
-  Timings are flagged as unreliable when the control benchmark moves by more than the threshold,
-  because the control exercises code that performance changes aren't expected to touch. A change is
-  marked as within noise when the run means of the two sides overlap.
+  A shard's timings are flagged as unreliable when its control benchmark moves by more than the
+  threshold, because the control exercises code that performance changes aren't expected to touch. A
+  change is marked as within noise when the run means of the two sides overlap.
 
   Run the tests with: node --test
 */
 
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
 
-const CONTROL = "LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile";
+export const CONTROL = "LargeEmbeddedFileTest.LegacyParseEr7WithLargeEmbeddedFile";
 const CONTROL_THRESHOLD_PERCENT = 5;
 const REPORT_SUFFIX = "-report-full-compressed.json";
 
-/** Reads every BenchmarkDotNet JSON report in the artifacts folder of one run. */
-export function readRun(folder) {
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- the caller chooses the results folder
-  const files = readdirSync(folder, { recursive: true }).filter((file) => file.endsWith(REPORT_SUFFIX)).sort();
-  if (files.length === 0) {
-    throw new Error(`No BenchmarkDotNet JSON results found in '${folder}'.`);
-  }
-
+function readJson(path) {
   // BenchmarkDotNet can write a byte order mark, which JSON.parse rejects.
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- the file was listed from that folder
-  return files.map((file) => JSON.parse(readFileSync(join(folder, file), "utf8").replace(/^\uFEFF/, "")));
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- the file was listed from the results folder
+  return JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
+}
+
+/** Reads the plan and the reports of every shard in the results folder. */
+export function readShards(root) {
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- the caller chooses the results folder
+  const files = readdirSync(root, { recursive: true }).sort();
+
+  return files.filter((file) => /^shard-\d+[\\/]shard\.json$/.test(file)).map((file) => {
+    const plan = readJson(join(root, file));
+    const readRun = (run) => files
+      .filter((name) => name.startsWith(`shard-${plan.shard}${sep}${run}${sep}`) && name.endsWith(REPORT_SUFFIX))
+      .map((name) => readJson(join(root, name)));
+    const readSide = (side) => plan.runs.filter((run) => run.startsWith(`${side}-`)).map(readRun);
+
+    return { ...plan, before: readSide("base"), after: readSide("head") };
+  });
 }
 
 function getRuntime(benchmark, report) {
@@ -146,7 +155,7 @@ function formatPercent(value) {
   return value > 0 ? `+${rounded}%` : `${rounded}%`;
 }
 
-function describeMissing(old, current) {
+function describeAbsence(old, current) {
   if (!old) {
     return "new";
   }
@@ -172,18 +181,19 @@ function compareEntry(old, current) {
     row.change = describeChange(old, current);
   } else {
     row.percent = Number.NaN;
-    row.change = describeMissing(old, current);
+    row.change = describeAbsence(old, current);
   }
 
   return row;
 }
 
-function formatRow({ name, runtime, old, current, change }) {
+function formatRow({ name, runtime, shard, old, current, change }, flagged) {
   const show = (entry, format) => (entry?.complete ? format(entry) : "-");
   const spread = (entry) => (Number.isFinite(entry.spread) ? `${entry.spread.toFixed(1)}%` : "n/a");
   const cells = [
     name.replaceAll("|", String.raw`\|`),
     runtime,
+    flagged.includes(shard) ? `${shard} (unreliable)` : shard,
     show(old, (entry) => formatTime(entry.mean)),
     show(current, (entry) => formatTime(entry.mean)),
     change,
@@ -194,82 +204,164 @@ function formatRow({ name, runtime, old, current, change }) {
   return `| ${cells.join(" | ")} |`;
 }
 
-function describeControl(rows) {
-  const controls = rows.filter((row) => row.name === CONTROL);
-  if (controls.length === 0 || controls.some((row) => !Number.isFinite(row.percent))) {
-    return [
-      "> [!WARNING]",
-      "> The timing control has no usable result on both sides, so treat the timings as unreliable.",
-    ];
+/** Compares the two sides of one shard. */
+function compareShard({ shard, before, after }) {
+  const old = combineRuns(before);
+  const current = combineRuns(after);
+  return [...new Set([...current.keys(), ...old.keys()])]
+    .map((key) => ({ ...compareEntry(old.get(key), current.get(key)), shard }));
+}
+
+/** A shard that stopped early has a run without reports. */
+function isComplete({ before, after }) {
+  return [...before, ...after].every((run) => run.length > 0);
+}
+
+function listShards(shards) {
+  return `${shards.length === 1 ? "shard" : "shards"} ${shards.join(", ")}`;
+}
+
+function controlIsUsable(rows) {
+  return rows.length > 0 && rows.every((row) => Number.isFinite(row.percent));
+}
+
+function controlIsSteady(rows) {
+  return rows.every((row) => Math.abs(row.percent) <= CONTROL_THRESHOLD_PERCENT);
+}
+
+/** Sorts the shards by what their control says about their timings. */
+function checkControls(shards, rows) {
+  const checks = shards.map(({ shard }) => {
+    const controls = rows.filter((row) => row.shard === shard && row.name === CONTROL);
+    return { shard, usable: controlIsUsable(controls), steady: controlIsSteady(controls) };
+  });
+  const select = (predicate) => checks.filter(predicate).map(({ shard }) => shard);
+
+  return {
+    unusable: select(({ usable }) => !usable),
+    moved: select(({ usable, steady }) => usable && !steady),
+    steady: select(({ usable, steady }) => usable && steady),
+  };
+}
+
+function describeControls({ unusable, moved, steady }) {
+  const threshold = `${CONTROL_THRESHOLD_PERCENT}%`;
+  const describe = (shards, text) => (shards.length > 0 ? [`> ${text.replace("SHARDS", listShards(shards))}`] : []);
+
+  return [
+    unusable.length + moved.length > 0 ? "> [!WARNING]" : "> [!NOTE]",
+    ...describe(moved, `Timings from SHARDS are unreliable: the control moved by more than ${threshold}.`),
+    ...describe(unusable, "Timings from SHARDS are unreliable: the control has no usable result on both sides."),
+    ...describe(steady, `The control moved by ${threshold} or less on SHARDS, but that says nothing about the noise in other rows.`),
+  ];
+}
+
+/** Finds the planned benchmarks that no shard reported, whatever the reason. */
+function findMissing(shards, complete) {
+  const reported = complete.flatMap(({ before, after }) => [...before, ...after].flat())
+    .flatMap((report) => report.Benchmarks.map(({ FullName }) => FullName));
+  const wasReported = (name) => reported.some((full) => full === name || full.startsWith(`${name}(`));
+
+  return {
+    shards: Array.from({ length: shards[0].shards }, (_, index) => index + 1)
+      .filter((shard) => !complete.some((other) => other.shard === shard)),
+    benchmarks: [...new Set(shards.flatMap(({ benchmarks }) => benchmarks))].filter((name) => !wasReported(name)),
+  };
+}
+
+function describeMissing({ shards, benchmarks }) {
+  if (shards.length + benchmarks.length === 0) {
+    return [];
   }
 
-  const moves = controls.map((row) => `${formatPercent(row.percent)} on ${row.label}`).join(", ");
-  return controls.some((row) => Math.abs(row.percent) > CONTROL_THRESHOLD_PERCENT)
-    ? ["> [!WARNING]", `> Timings are unreliable: the control moved by more than ${CONTROL_THRESHOLD_PERCENT}%. ${moves}.`]
-    : [
-      "> [!NOTE]",
-      `> The control moved by ${CONTROL_THRESHOLD_PERCENT}% or less, but that says nothing about the noise in other rows. ${moves}.`,
-    ];
+  return [
+    "> [!CAUTION]",
+    "> This comparison is incomplete.",
+    ...(shards.length > 0 ? [`> There are no complete results from ${listShards(shards)}.`] : []),
+    ...(benchmarks.length > 0 ? [`> Not measured: \`${benchmarks.join("`, `")}\`.`] : []),
+    "",
+  ];
+}
+
+function describeNotes(shards) {
+  const notes = [...new Set(shards.map(({ note }) => note))];
+  return notes.length === 1
+    ? notes
+    : notes.map((note) => `- On ${listShards(shards.filter((shard) => shard.note === note).map(({ shard }) => shard))}: ${note}`);
+}
+
+function sortRows(rows) {
+  const collator = new Intl.Collator("en", { numeric: true });
+  const isOther = (row) => Number(row.name !== CONTROL);
+  return rows.toSorted((a, b) => isOther(a) - isOther(b) || collator.compare(a.name, b.name));
+}
+
+function checkPlans(shards) {
+  if (shards.length === 0) {
+    throw new Error("No shard has any results.");
+  }
+
+  const describe = ({ shards: count, beforeSha, afterSha }) => `${count} ${beforeSha} ${afterSha}`;
+  if (shards.some((shard) => describe(shard) !== describe(shards[0]))) {
+    throw new Error("The shards measured different commits.");
+  }
 }
 
 const READING_NOTES = [
-  "\"Run spread\" is the gap between the fastest and slowest run, before / after. \"Within noise\" means that the",
-  "two sides' runs overlap. The mark isn't proof either way: a marked change can be real, and an unmarked one can",
-  "be chance. .NET 10 timings have moved by up to 16.5% with no code change. Allocations are the steadier figure.",
+  "The control rows come first, once for each shard. Each shard ran both sides on its own machine, so compare means",
+  "within a row and not between shards. \"Run spread\" is the gap between the fastest and slowest run, before / after.",
+  "\"Within noise\" means that the two sides' runs overlap. The mark isn't proof either way: a marked change can be",
+  "real, and an unmarked one can be chance. .NET 10 timings have moved by up to 16.5% with no code change.",
+  "Allocations are the steadier figure.",
 ].join(" ");
 
-/** Compares two sides, each an array of runs from readRun, and returns the Markdown. */
-export function compareRuns(beforeRuns, afterRuns, { beforeSha, afterSha, note } = {}) {
-  const before = combineRuns(beforeRuns);
-  const after = combineRuns(afterRuns);
-  const rows = [...new Set([...after.keys(), ...before.keys()])]
-    .map((key) => compareEntry(before.get(key), after.get(key)));
+/**
+ * Compares the two sides of every shard from readShards. Returns the Markdown, and whether every
+ * planned benchmark is in it.
+ */
+export function compareShards(shards) {
+  checkPlans(shards);
+  const complete = shards.filter(isComplete);
+  const rows = sortRows(complete.flatMap(compareShard));
   if (!rows.some((row) => row.old?.complete && row.current?.complete)) {
     throw new Error("No benchmark has results on both sides.");
   }
 
-  return [
+  const missing = findMissing(shards, complete);
+  const controls = checkControls(complete, rows);
+  const flagged = [...controls.moved, ...controls.unusable];
+  const [{ beforeSha, afterSha, before, after }] = complete;
+  const markdown = [
     "## Benchmark comparison",
     "",
     `Before: \`${beforeSha}\` (merge base). After: \`${afterSha}\` (PR head).`,
-    `Each mean is the median of the run means, from ${beforeRuns.length} before and ${afterRuns.length} after on this runner.`,
+    `Each mean is the median of the run means, from ${before.length} before and ${after.length} after on the same runner.`,
     "",
-    ...(note ? [note, ""] : []),
-    ...describeControl(rows),
+    ...describeNotes(complete),
     "",
-    "| Benchmark | Runtime | Mean before | Mean after | Change | Run spread | Allocated before | Allocated after |",
-    "|---|---|--:|--:|--:|--:|--:|--:|",
-    ...rows.map(formatRow),
+    ...describeMissing(missing),
+    ...describeControls(controls),
+    "",
+    "| Benchmark | Runtime | Shard | Mean before | Mean after | Change | Run spread | Allocated before | Allocated after |",
+    "|---|---|---|--:|--:|--:|--:|--:|--:|",
+    ...rows.map((row) => formatRow(row, flagged)),
     "",
     READING_NOTES,
     "",
   ].join("\n");
+
+  return { markdown, isComplete: missing.shards.length + missing.benchmarks.length === 0 };
 }
 
-/** Reads the artifacts folders of both sides and returns the Markdown. */
-export function compareFolders(beforeFolders, afterFolders, options) {
-  return compareRuns(beforeFolders.map(readRun), afterFolders.map(readRun), options);
-}
-
-function isMain() {
+/** Returns whether Node was started with the module at this URL. */
+export function isMain(url) {
   // Node resolves symlinks in import.meta.url but not in argv.
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- Node sets this to the script it was given
-  return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(url);
 }
 
-if (isMain()) {
-  const { values } = parseArgs({
-    options: {
-      before: { type: "string", multiple: true, default: [] },
-      after: { type: "string", multiple: true, default: [] },
-      "before-sha": { type: "string", default: "unknown" },
-      "after-sha": { type: "string", default: "unknown" },
-      note: { type: "string" },
-    },
-  });
-  process.stdout.write(compareFolders(values.before, values.after, {
-    beforeSha: values["before-sha"],
-    afterSha: values["after-sha"],
-    note: values.note,
-  }));
+if (isMain(import.meta.url)) {
+  const { markdown, isComplete: hasEverything } = compareShards(readShards(process.argv[2] ?? "."));
+  process.stdout.write(markdown);
+  process.exitCode = hasEverything ? 0 : 1;
 }

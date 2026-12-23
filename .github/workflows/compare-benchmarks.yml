@@ -1,7 +1,10 @@
 name: Compare Benchmarks
 
-# Measures a pull request against its merge base on one runner. It only runs for pull requests that
-# carry the "benchmark" label: when the label is added, and on each later push.
+# Measures a pull request against its merge base. It only runs for pull requests that carry the
+# "benchmark" label: when the label is added, and on each later push.
+#
+# The benchmarks are shared between several runners. Each one measures both sides of its share, so a
+# before and its after always come from the same machine. A last job puts the results in one table.
 #
 # This runs the pull request's own code, so it must stay on "pull_request" with a read-only token and
 # no secrets.
@@ -12,25 +15,40 @@ on:
 permissions:
   contents: read
 
+# A new push replaces the comparison in progress, with all its jobs. Adding an unrelated label starts a
+# run that skips every job, so that run gets a group of its own and never cancels a comparison.
+concurrency:
+  group: >-
+    compare-benchmarks-${{ github.event.pull_request.number }}-${{
+    github.event.action == 'labeled' && github.event.label.name != 'benchmark' && github.run_id || 'comparison' }}
+  cancel-in-progress: true
+
 jobs:
-  compare-benchmarks:
-    name: Compare Benchmarks
+  run-benchmarks:
+    name: Run Benchmarks
     # Adding an unrelated label to a labelled pull request must not start another run.
     if: >-
       ${{ contains(github.event.pull_request.labels.*.name, 'benchmark') &&
       ( github.event.action != 'labeled' || github.event.label.name == 'benchmark' ) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every shard spends about 8 minutes on builds and the control. With the 50 minutes of other
+        # benchmarks measured in December 2026, a fifth shard would save about 2 minutes.
+        shard: [1, 2, 3, 4]
     # The .NET Framework benchmarks need Windows. The steps use bash so that they read the same as on Linux.
     runs-on: windows-latest
     defaults:
       run:
         shell: bash
-    timeout-minutes: 90
-    # Set on the job, not the workflow, so that a skipped run never cancels one in progress.
-    concurrency:
-      group: compare-benchmarks-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
+    timeout-minutes: 60
     env:
-      RESULTS: ${{ github.workspace }}/BenchmarkDotNet.Artifacts
+      RESULTS: ${{ github.workspace }}/BenchmarkDotNet.Artifacts/shard-${{ matrix.shard }}
+      SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ strategy.job-total }}
+      # Mixing the order stops a drift in the runner's speed from favouring one side. Three runs a side
+      # let the median ignore one slow run.
+      RUNS: base-1 head-1 head-2 base-2 base-3 head-3
     steps:
       # The pull request's merge commit, with history so that the merge base can be found.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,9 +56,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # A broken script should fail now, not after half an hour of benchmarks.
-      - name: Test the comparison script
-        run: node --test scripts/compare-benchmarks.test.mjs
+      # A broken script should fail now, not after the benchmarks.
+      - name: Test the scripts
+        run: node --test scripts/compare-benchmarks.test.mjs scripts/plan-benchmarks.test.mjs
 
       - name: Setup .NET Core
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -80,21 +98,68 @@ jobs:
             echo "NOTE=The PR's benchmarks couldn't be built against the merge base, so each side ran its own." >> "$GITHUB_ENV"
           fi
 
-      # Mixing the order stops a drift in the runner's speed from favouring one side. Three runs a
-      # side let the median ignore one slow run. Shorter, capped iterations keep that affordable.
-      # The extra warm-up gives .NET 10 more time to optimise the code before measuring starts.
+      # The shards split the list that BenchmarkDotNet gives for both sides, so a new benchmark needs no
+      # change here.
+      - name: Choose this shard's benchmarks
+        run: |
+          mkdir -p "$RESULTS"
+          for side in base head; do
+            (
+              cd "../$side"
+              dotnet run -c Release --project tests/NHapi.Benchmarks -f net10.0 --no-build -- --list flat
+            )
+          done | node scripts/plan-benchmarks.mjs --shard "$SHARD" --shards "$SHARDS" \
+            --runs "$RUNS" --before-sha "$BASE_SHA" --after-sha "$HEAD_SHA" --note "$NOTE" \
+            --output "$RESULTS/shard.json" > "$RUNNER_TEMP/filters.txt"
+          echo "This shard's benchmarks:"
+          cat "$RUNNER_TEMP/filters.txt"
+
+      # Shorter, capped iterations keep three runs a side affordable. The extra warm-up gives .NET 10
+      # more time to optimise the code before measuring starts.
       - name: Run benchmarks
         run: |
-          for run in base-1 head-1 head-2 base-2 base-3 head-3; do
+          mapfile -t filters < "$RUNNER_TEMP/filters.txt"
+          for run in $RUNS; do
             (
               cd "../${run%-*}"
               dotnet run -c Release --project tests/NHapi.Benchmarks -f net10.0 --no-build -- \
-                --filter '*' --iterationTime 250 --minWarmupCount 15 --maxIterationCount 20 \
+                --filter "${filters[@]}" --iterationTime 250 --minWarmupCount 15 --maxIterationCount 20 \
                 --artifacts "$RESULTS/$run"
             )
           done
 
-      # The script comes from the pull request, like everything else this job runs.
+      # The shard folder has to be part of the paths in the artifact, so upload from its parent.
+      - name: Upload Shard Results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-shard-${{ matrix.shard }}
+          path: |
+            BenchmarkDotNet.Artifacts/*/shard.json
+            BenchmarkDotNet.Artifacts/*/*/results
+          overwrite: true
+          retention-days: 1
+
+  compare-benchmarks:
+    name: Compare Benchmarks
+    needs: run-benchmarks
+    # A failed shard shouldn't hide the results of the others.
+    if: ${{ !cancelled() && needs.run-benchmarks.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download Shard Results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: benchmark-shard-*
+          merge-multiple: true
+          path: BenchmarkDotNet.Artifacts
+
+      # The script comes from the pull request, like everything else this workflow runs.
       - name: Compare results
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -102,28 +167,24 @@ jobs:
             const { writeFileSync } = require('node:fs');
             const { join } = require('node:path');
             const { pathToFileURL } = require('node:url');
-            const { BASE_SHA, GITHUB_WORKSPACE, HEAD_SHA, NOTE, RESULTS } = process.env;
 
-            // A Windows path such as D:\a isn't a valid import specifier, but its file URL is.
-            const script = pathToFileURL(join(GITHUB_WORKSPACE, 'scripts', 'compare-benchmarks.mjs'));
-            const { compareFolders } = await import(script.href);
-
-            const folders = (side) => [1, 2, 3].map((run) => join(RESULTS, `${side}-${run}`));
-            const markdown = compareFolders(folders('base'), folders('head'), {
-              beforeSha: BASE_SHA,
-              afterSha: HEAD_SHA,
-              note: NOTE,
-            });
+            const workspace = process.env.GITHUB_WORKSPACE;
+            const results = join(workspace, 'BenchmarkDotNet.Artifacts');
+            const script = pathToFileURL(join(workspace, 'scripts', 'compare-benchmarks.mjs'));
+            const { compareShards, readShards } = await import(script.href);
+            const { markdown, isComplete } = compareShards(readShards(results));
 
             core.info(markdown);
-            writeFileSync(join(RESULTS, 'comparison.md'), markdown);
+            writeFileSync(join(results, 'comparison.md'), markdown);
             await core.summary.addRaw(markdown).write();
+            if (!isComplete) {
+              core.setFailed('The comparison is incomplete. The job summary says what is missing.');
+            }
 
       - name: Upload Benchmark Comparison
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: benchmark-comparison
-          path: |
-            BenchmarkDotNet.Artifacts/comparison.md
-            BenchmarkDotNet.Artifacts/*/results
+          path: BenchmarkDotNet.Artifacts
+          overwrite: true

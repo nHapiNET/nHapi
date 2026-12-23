@@ -43,7 +43,7 @@ After a full build you can add `--no-build` to skip rebuilding between test runs
 
 The version models live in `src/NHapi.Model.V21` to `src/NHapi.Model.V281`, one project per HL7 version, each with `Datatype`, `Segment`, `Message`, `Group` and `EventMapping` folders. `src/NHapi.Model.V22_ZSegments` shows how to use custom Z-segments.
 
-The tests live under `tests`. `NHapi.Base.NUnit` covers the core library and `NHapi.NUnit` covers the models end to end. `NHapi.NUnit.SourceGeneration` covers the code generator and `NHapi.Benchmarks` holds the BenchmarkDotNet benchmarks. A maintainer can add the `benchmark` label to a pull request to compare them before and after the change on one CI machine. The table appears in the summary of the Compare Benchmarks run.
+The tests live under `tests`. `NHapi.Base.NUnit` covers the core library and `NHapi.NUnit` covers the models end to end. `NHapi.NUnit.SourceGeneration` covers the code generator and `NHapi.Benchmarks` holds the BenchmarkDotNet benchmarks. A maintainer can add the `benchmark` label to a pull request to compare each one before and after the change on the same CI machine. The table appears in the summary of the Compare Benchmarks run.
 
 Shared build settings live in `src/Directory.Build.props`, `src/Directory.Build.targets` and `src/SharedAssemblyInfo.cs`.
 
