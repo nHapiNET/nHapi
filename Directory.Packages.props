@@ -34,6 +34,6 @@
     -->
     <PackageVersion Include="System.Text.Json" Version="10.0.16" />
     <PackageVersion Include="TimeZoneConverter" Version="8.0.1" />
-    <PackageVersion Include="Verify.NUnit" Version="33.9.1" />
+    <PackageVersion Include="Verify.NUnit" Version="33.9.4" />
   </ItemGroup>
 </Project>
