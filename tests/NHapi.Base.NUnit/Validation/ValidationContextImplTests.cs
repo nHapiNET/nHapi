@@ -102,7 +102,7 @@ namespace NHapi.Base.NUnit.Validation
             Assert.That(rules, Is.EqualTo(new IPrimitiveTypeRule[] { first, second, third, fourth }));
         }
 
-        [TestCase("FT", new[] { "Leading whitespace removed", "Maximum size <= 65536 characters" })]
+        [TestCase("FT", new[] { "Leading whitespace kept", "Leading whitespace removed", "Maximum size <= 65536 characters" })]
         [TestCase("ST", new[] { "Leading whitespace removed" })]
         [TestCase("TX", new[] { "Leading whitespace kept" })]
         [TestCase("ID", new[] { "Maximum size <= 200 characters" })]
@@ -309,7 +309,8 @@ namespace NHapi.Base.NUnit.Validation
                             {
                                 var ft = sut.GetPrimitiveRules("2.5", "FT", null);
                                 var nm = sut.GetPrimitiveRules("2.5", "NM", null);
-                                if (ft.Length != 2 || !(ft[0] is TrimLeadingWhitespace) || !(ft[1] is SizeRule)
+                                if (ft.Length != 3 || ft[0].Description != "Leading whitespace kept"
+                                    || ft[1].GetType() != typeof(TrimLeadingWhitespace) || !(ft[2] is SizeRule)
                                     || nm.Length != 0)
                                 {
                                     failures.Enqueue($"FT returned {ft.Length} rules and NM {nm.Length}");

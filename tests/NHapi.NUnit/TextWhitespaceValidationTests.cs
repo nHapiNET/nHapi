@@ -286,6 +286,36 @@ namespace NHapi.NUnit
         }
         #endregion
 
+        #region Custom version
+        [Test]
+        public void Value_FtInACustomVersion_KeepsSpaces()
+        {
+            // Arrange
+            var sut = new NHapi.Model.V25.Datatype.FT(new CustomVersionMessage(new DefaultValidation()));
+
+            // Act
+            sut.Value = "  indented";
+
+            // Assert
+            Assert.That(sut.Value, Is.EqualTo("  indented"));
+        }
+
+        [Test]
+        public void Value_FtInACustomVersionWithItsOwnBinding_TrimsBeforeCheckingTheLength()
+        {
+            // Arrange
+            var context = new DefaultValidation(5);
+            context.PrimitiveRuleBindings.Insert(0, new RuleBinding("2.5-XL", "FT", new TrimLeadingWhitespace()));
+            var sut = new NHapi.Model.V25.Datatype.FT(new CustomVersionMessage(context));
+
+            // Act
+            sut.Value = "  12345";
+
+            // Assert
+            Assert.That(sut.Value, Is.EqualTo("12345"));
+        }
+        #endregion
+
         #region Parse
         [TestCaseSource(nameof(AllVersions))]
         public void Parse_Er7TxWithLeadingSpaces_RoundTrips(string version)
@@ -409,6 +439,13 @@ namespace NHapi.NUnit
             message.ValidationContext = context;
 
             return (IPrimitive)Activator.CreateInstance(Type.GetType($"{model}.Datatype.{typeName}, {model}", true), message);
+        }
+
+        private sealed class CustomVersionMessage : NHapi.Model.V25.Message.ADT_A01
+        {
+            public CustomVersionMessage(IValidationContext context) => ValidationContext = context;
+
+            public override string Version => "2.5-XL";
         }
 #pragma warning restore SA1201
     }

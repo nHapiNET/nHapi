@@ -64,15 +64,24 @@ namespace NHapi.Base.NUnit.Validation
             var sut = new DefaultValidation();
 
             // Act
-            var scopes = sut.PrimitiveRuleBindings.Cast<RuleBinding>().Select(b => b.Scope);
+            var bindings = sut.PrimitiveRuleBindings.Cast<RuleBinding>().Select(b => $"{b.Scope} {b.Version}");
 
             // Assert
-            Assert.That(scopes, Is.EqualTo(new[] { "FT", "ST", "TX", "FT", "ID", "IS" }));
+            var expected = new[]
+            {
+                "FT *", "ST *", "TX *",
+                "FT 2.2", "FT 2.3", "FT 2.3.1", "FT 2.4", "FT 2.5", "FT 2.5.1",
+                "FT *", "ID *", "IS *",
+            };
+            Assert.That(bindings, Is.EqualTo(expected));
         }
 
-        [TestCase("2.1", false, new[] { "Maximum size <= 65536 characters" })]
-        [TestCase("2.5.1", false, new[] { "Leading whitespace removed", "Maximum size <= 65536 characters" })]
-        [TestCase("2.6", false, new[] { "Maximum size <= 65536 characters" })]
+        [TestCase("2.1", false, new[] { "Leading whitespace kept", "Maximum size <= 65536 characters" })]
+        [TestCase(
+            "2.5.1",
+            false,
+            new[] { "Leading whitespace kept", "Leading whitespace removed", "Maximum size <= 65536 characters" })]
+        [TestCase("2.6", false, new[] { "Leading whitespace kept", "Maximum size <= 65536 characters" })]
         [TestCase("2.6", true, new[] { "Leading whitespace removed", "Maximum size <= 65536 characters" })]
         public void GetPrimitiveRules_Ft_TrimsOnlyWhereTheVersionOrSettingSaysSo(
             string version,
