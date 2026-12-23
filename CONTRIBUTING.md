@@ -39,7 +39,7 @@ After a full build you can add `--no-build` to skip rebuilding between test runs
 
 ## Repo layout
 
-`src/NHapi.Base` is the core engine. It holds `PipeParser`, `DefaultXmlParser`, `GenericParser`, the `Terser`, the validation framework and the shared interfaces such as `IMessage`, `ISegment`, `IGroup` and `IType`. Most fixes and features land here.
+`src/NHapi.Base` is the core engine. It holds `PipeParser`, `DefaultXMLParser`, the `Terser`, the validation framework and the shared interfaces such as `IMessage`, `ISegment`, `IGroup` and `IType`. Most fixes and features land here.
 
 The version models live in `src/NHapi.Model.V21` to `src/NHapi.Model.V281`, one project per HL7 version, each with `Datatype`, `Segment`, `Message`, `Group` and `EventMapping` folders. `src/NHapi.Model.V22_ZSegments` shows how to use custom Z-segments.
 
@@ -132,19 +132,29 @@ revert: feat: add AllowUnknownVersions option to ParserOptions
 This reverts commit a1b2c3d.
 ```
 
-Signed commits are welcome but not required.
+Please sign your commits, because `main` only accepts commits that GitHub shows as **Verified**. GitHub's guide to [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits) covers SSH and GPG keys. Once signing is set up, this signs the commits already on your branch. It assumes that `upstream` is this repository and `origin` is your fork.
+
+```bash
+git fetch upstream
+git rebase --force-rebase --gpg-sign upstream/main
+git push --force-with-lease origin HEAD
+```
+
+If you can't sign your commits, say so in the PR. A maintainer can sign them when rebasing your branch, and you stay the author.
 
 ## Pull requests
 
 Keep each PR focused on one issue or change, and link the issue it addresses, for example with `Fixes #123` in the description. Unrelated tidying makes a PR harder to review, so send it separately.
 
-The `main` branch only accepts rebase merges and keeps a linear history, so a PR can't contain merge commits. To pick up new work from `main`, rebase your branch onto it rather than merging `main` in. Your branch must also be up to date with `main` before it can merge.
+The `main` branch keeps a linear history, so a PR can't contain merge commits. To pick up new work from `main`, rebase your branch onto it rather than merging `main` in. Do this locally, not with GitHub's "Update branch" button, which adds a merge commit by default and can't sign commits with your key. Your branch must also be up to date with `main` before it can merge.
+
+GitHub's "Rebase and merge" button recreates commits without their signatures, so maintainers don't use it. Once a PR is approved and its checks pass, a maintainer pushes the same signed commits to `main` as a fast-forward, and GitHub then marks the PR as merged.
 
 Before a PR can merge, it needs these checks to pass.
 
 - Build And Test ubuntu-latest
 - Build And Test windows-latest
-- Build And Test macOS-latest
+- Build And Test ubuntu-24.04-arm
 - Codacy Security Scan
 - Codacy Static Code Analysis
 
