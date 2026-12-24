@@ -91,6 +91,26 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Assert
             Assert.That(sut.Year, Is.EqualTo(2010));
         }
+
+        [TestCase("2010", 0)]
+        [TestCase("201003", 3)]
+        public void Value_SetToShorterValueAfterDetailInitialised_ClearsEarlierParts(string value, int expectedMonth)
+        {
+            // Arrange -- access Year to trigger lazy Detail creation
+            var sut = new ConcreteDT(null) { Value = "20060704" };
+            _ = sut.Year;
+
+            // Act
+            sut.Value = value;
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(sut.Year, Is.EqualTo(2010));
+                Assert.That(sut.Month, Is.EqualTo(expectedMonth));
+                Assert.That(sut.Day, Is.EqualTo(0));
+            });
+        }
         #endregion
 
         #region YearPrecision

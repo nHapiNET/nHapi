@@ -110,8 +110,6 @@ namespace NHapi.Base.Model.Primitive
                             throw e;
                         }
 
-                        var cal = new GregorianCalendar();
-
                         // Every part is parsed into a local first and the fields are only updated
                         // once the whole value is valid, so a value that fails validation leaves
                         // this object as it was. Parts not in the value are cleared, so a shorter
@@ -122,18 +120,18 @@ namespace NHapi.Base.Model.Primitive
                         // extract the year from the input value
                         var year = int.Parse(value.Substring(0, 4), NumberStyles.None, CultureInfo.InvariantCulture);
 
-                        // check to see if the year is valid by creating a DateTime value with the Gregorian calendar and
-                        // this value.  If an error occurs then processing will stop in this try block
-                        new DateTime(year, 1, 1, cal);
+                        // check to see if the year is valid by creating a DateTime value with this value.
+                        // If an error occurs then processing will stop in this try block
+                        var date = new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
                         if (value.Length >= 6)
                         {
                             // extract the month from the input value
                             month = int.Parse(value.Substring(4, 2), NumberStyles.None, CultureInfo.InvariantCulture);
 
-                            // check to see if the month is valid by creating a DateTime value with the Gregorian calendar and
-                            // this value.  If an error occurs then processing will stop in this try block
-                            new DateTime(year, month, 1);
+                            // check to see if the month is valid by creating a DateTime value with this value.
+                            // If an error occurs then processing will stop in this try block
+                            date = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Unspecified);
                         }
 
                         if (value.Length == 8)
@@ -141,14 +139,14 @@ namespace NHapi.Base.Model.Primitive
                             // extract the day from the input value
                             day = int.Parse(value.Substring(6, 2), NumberStyles.None, CultureInfo.InvariantCulture);
 
-                            // check to see if the day is valid by creating a DateTime value with the Gregorian calendar and
-                            // the year/month/day combination.  If an error occurs then processing will stop
+                            // check to see if the day is valid by creating a DateTime value with the
+                            // year/month/day combination.  If an error occurs then processing will stop
                             // in this try block
-                            new DateTime(year, month, day);
+                            date = new DateTime(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);
                         }
 
                         // validations are complete, now store the parts and the input value
-                        Year = year;
+                        Year = date.Year;
                         Month = month;
                         Day = day;
                         valueRenamed = value;
