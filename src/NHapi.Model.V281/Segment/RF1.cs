@@ -27,6 +27,7 @@ namespace NHapi.Model.V281.Segment{
 ///<li>RF1-15: Number of Authorized Treatments/Units (CQ)</li>
 ///<li>RF1-16: Number of Used Treatments/Units (CQ)</li>
 ///<li>RF1-17: Number of Schedule Treatments/Units (CQ)</li>
+///<li>RF1-18: Remaining Benefit Amount (MO)</li>
 ///<li>RF1-19: Authorized Provider (XON)</li>
 ///<li>RF1-20: Authorized Health Professional (XCN)</li>
 ///<li>RF1-21: Source Text (ST)</li>
@@ -68,6 +69,7 @@ public class RF1 : AbstractSegment  {
        this.add(typeof(CQ), false, 1, 721, new System.Object[]{message}, "Number of Authorized Treatments/Units");
        this.add(typeof(CQ), false, 1, 721, new System.Object[]{message}, "Number of Used Treatments/Units");
        this.add(typeof(CQ), false, 1, 721, new System.Object[]{message}, "Number of Schedule Treatments/Units");
+       this.add(typeof(MO), false, 1, 20, new System.Object[]{message}, "Remaining Benefit Amount");
        this.add(typeof(XON), false, 1, 250, new System.Object[]{message}, "Authorized Provider");
        this.add(typeof(XCN), false, 1, 250, new System.Object[]{message}, "Authorized Health Professional");
        this.add(typeof(ST), false, 1, 60, new System.Object[]{message}, "Source Text");
@@ -571,6 +573,29 @@ catch (HL7Exception he) {
 		} catch (System.Exception ex) {
 			HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected problem obtaining field value.  This is a bug.", ex);
 				throw new System.Exception("An unexpected error ocurred", ex);
+    }
+			return ret;
+	}
+  }
+
+	///<summary>
+	/// Returns Remaining Benefit Amount(RF1-18).
+	///</summary>
+	public MO RemainingBenefitAmount
+	{
+		get{
+			MO ret = null;
+			try
+			{
+			IType t = this.GetField(18, 0);
+				ret = (MO)t;
+			}
+			 catch (HL7Exception he) {
+			HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected problem obtaining field value.  This is a bug.", he);
+				throw new System.Exception("An unexpected error occurred", he);
+		} catch (System.Exception ex) {
+			HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected problem obtaining field value.  This is a bug.", ex);
+				throw new System.Exception("An unexpected error occurred", ex);
     }
 			return ret;
 	}

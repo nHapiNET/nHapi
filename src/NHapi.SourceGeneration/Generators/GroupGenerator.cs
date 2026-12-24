@@ -201,17 +201,11 @@ namespace NHapi.SourceGeneration.Generators
                     if (currSegName.Equals("[") || currSegName.Equals("{") || currSegName.Equals("[{"))
                     {
                         // this is the opening of a new group ...
-                        var name = ((SegmentDef)structures[currLongListPos]).GroupName;
-
-                        // Fix mistakes in DB (ported from hapi)
-                        // Fix github issue https://github.com/nHapiNET/nHapi/issues/298
-                        if (name is not null)
-                        {
-                            if (groupName == "OBSERVATION_REQUEST" && message == "ORL_O34" && name == "SPECIMEN" && version == "2.5.1")
-                            {
-                                name = "OBSERVATION_REQUEST_SPECIMEN";
-                            }
-                        }
+                        var name = DatabaseCorrections.CorrectGroupName(
+                            message,
+                            version,
+                            groupName,
+                            ((SegmentDef)structures[currLongListPos]).GroupName);
 
                         var endOfNewGroup = FindGroupEnd(structures, currLongListPos);
                         var newGroupStructures = new IStructureDef[endOfNewGroup - currLongListPos + 1];
@@ -248,13 +242,6 @@ namespace NHapi.SourceGeneration.Generators
                 if (structureDef.UnqualifiedName == "ED")
                 {
                     continue;
-                }
-
-                // Fix github issue https://github.com/nHapiNET/nHapi/issues/298
-                if (ret.UnqualifiedName == "OBSERVATION_REQUEST" && message == "ORL_O34" && structureDef.UnqualifiedName == "SPECIMEN" && version == "2.5.1")
-                {
-                    ((GroupDef)structureDef).GroupName = "OBSERVATION_REQUEST_SPECIMEN";
-                    Log.Info($"Forcing name to {((GroupDef)structureDef).GroupName}");
                 }
 
                 ret.AddStructure(structureDef);
