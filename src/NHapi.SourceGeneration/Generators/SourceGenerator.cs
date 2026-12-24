@@ -77,7 +77,7 @@ namespace NHapi.SourceGeneration.Generators
                 MessageGenerator.MakeAll(baseDirectory, version);
                 BaseDataTypeGenerator.BuildBaseDataTypes(baseDirectory, version);
             }
-            catch (Exception e)
+            catch (Exception e) when (e is not InvalidDataException)
             {
                 SupportClass.WriteStackTrace(e, Console.Error);
             }

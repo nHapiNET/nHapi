@@ -144,7 +144,7 @@ namespace NHapi.SourceGeneration.Generators
 
                     FileAbstraction.WriteAllBytes(targetFile, Encoding.UTF8.GetBytes($"{source}}}"));
                 }
-                catch (Exception e)
+                catch (Exception e) when (e is not InvalidDataException)
                 {
                     Console.Error.WriteLine($"Error creating source code for all segments: {e.Message}");
                     SupportClass.WriteStackTrace(e, Console.Error);
@@ -247,6 +247,10 @@ namespace NHapi.SourceGeneration.Generators
                 rs.Close();
                 stmt.Dispose();
                 NormativeDatabase.Instance.ReturnConnection(conn);
+
+                var fields = DatabaseCorrections.CorrectFields(name, version, elements.Cast<SegmentElement>());
+                CheckFieldNumbers(name, version, fields);
+                elements = new ArrayList(fields.ToArray());
 
                 // write imports, class documentation, etc ...
                 source.Append("using System;\n");
@@ -558,6 +562,27 @@ namespace NHapi.SourceGeneration.Generators
             }
 
             return source.ToString();
+        }
+
+        /// <summary>
+        /// Checks that the field numbers of a segment run from 1 without a gap or a repeat.  The generated
+        /// constructor adds fields by position, so a wrong number would shift every field after it.
+        /// </summary>
+        /// <exception cref="InvalidDataException">If a field number is missing or repeated.</exception>
+        internal static void CheckFieldNumbers(string segment, string version, IReadOnlyList<SegmentElement> fields)
+        {
+            for (var i = 0; i < fields.Count; i++)
+            {
+                var expected = i + 1;
+                var actual = fields[i].Field;
+                if (actual != expected)
+                {
+                    var problem = actual < expected ? $"field {actual} is repeated" : $"field {expected} is missing";
+                    throw new InvalidDataException(
+                        $"Can't generate {segment} for version {version}: {problem}. "
+                        + $"Check the standard, then correct the data in {nameof(DatabaseCorrections)}.");
+                }
+            }
         }
 
         /// <summary>
