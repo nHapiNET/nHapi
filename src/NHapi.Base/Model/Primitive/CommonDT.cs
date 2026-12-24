@@ -112,41 +112,45 @@ namespace NHapi.Base.Model.Primitive
 
                         var cal = new GregorianCalendar();
 
-                        if (value.Length >= 4)
-                        {
-                            // extract the year from the input value
-                            var yrInt = int.Parse(value.Substring(0, 4 - 0), NumberStyles.None, CultureInfo.InvariantCulture);
+                        // Every part is parsed into a local first and the fields are only updated
+                        // once the whole value is valid, so a value that fails validation leaves
+                        // this object as it was. Parts not in the value are cleared, so a shorter
+                        // value (for example "2025" after "20240229") does not keep them.
+                        var month = 0;
+                        var day = 0;
 
-                            // check to see if the year is valid by creating a DateTime value with the Gregorian calendar and
-                            // this value.  If an error occurs then processing will stop in this try block
-                            new DateTime(yrInt, 1, 1, cal);
-                            Year = yrInt;
-                        }
+                        // extract the year from the input value
+                        var year = int.Parse(value.Substring(0, 4), NumberStyles.None, CultureInfo.InvariantCulture);
+
+                        // check to see if the year is valid by creating a DateTime value with the Gregorian calendar and
+                        // this value.  If an error occurs then processing will stop in this try block
+                        new DateTime(year, 1, 1, cal);
 
                         if (value.Length >= 6)
                         {
                             // extract the month from the input value
-                            var mnthInt = int.Parse(value.Substring(4, 6 - 4), NumberStyles.None, CultureInfo.InvariantCulture);
+                            month = int.Parse(value.Substring(4, 2), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the month is valid by creating a DateTime value with the Gregorian calendar and
                             // this value.  If an error occurs then processing will stop in this try block
-                            new DateTime(Year, mnthInt, 1);
-                            Month = mnthInt;
+                            new DateTime(year, month, 1);
                         }
 
                         if (value.Length == 8)
                         {
                             // extract the day from the input value
-                            var dayInt = int.Parse(value.Substring(6, 8 - 6), NumberStyles.None, CultureInfo.InvariantCulture);
+                            day = int.Parse(value.Substring(6, 2), NumberStyles.None, CultureInfo.InvariantCulture);
 
                             // check to see if the day is valid by creating a DateTime value with the Gregorian calendar and
                             // the year/month/day combination.  If an error occurs then processing will stop
                             // in this try block
-                            new DateTime(Year, Month, dayInt);
-                            Day = dayInt;
+                            new DateTime(year, month, day);
                         }
 
-                        // validations are complete now store the input value into the private value field
+                        // validations are complete, now store the parts and the input value
+                        Year = year;
+                        Month = month;
+                        Day = day;
                         valueRenamed = value;
                     }
                     catch (DataTypeException e)
@@ -160,6 +164,11 @@ namespace NHapi.Base.Model.Primitive
                 }
                 else
                 {
+                    // the value is null, empty or a null marker, so clear the parts of any earlier value
+                    Year = 0;
+                    Month = 0;
+                    Day = 0;
+
                     // set the private value field to null or empty space.
                     valueRenamed = value;
                 }
