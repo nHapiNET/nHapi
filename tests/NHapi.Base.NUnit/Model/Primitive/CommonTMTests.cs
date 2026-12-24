@@ -384,6 +384,23 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Act / Assert -- 0060 means minute=60 which is invalid
             Assert.That(() => sut.Offset = 60, Throws.TypeOf<DataTypeException>());
         }
+
+        [TestCase("1230", 2500)]
+        [TestCase("1230", 60)]
+        [TestCase("1230", 10000)]
+        [TestCase("1230+0100", -2500)]
+        [TestCase(null, 2500)]
+        public void Offset_InvalidOffset_LeavesEarlierValueAndParts(string earlier, int invalid)
+        {
+            // Arrange
+            var tm = new CommonTM(earlier);
+
+            // Act
+            Assert.That(() => tm.Offset = invalid, Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(tm, new CommonTM(earlier));
+        }
         #endregion
 
         #region SetHourMinSecondPrecision
@@ -433,6 +450,22 @@ namespace NHapi.Base.NUnit.Model.Primitive
 
             // Act / Assert -- 60 seconds is invalid
             Assert.That(() => sut.SetHourMinSecondPrecision(13, 45, 60f), Throws.TypeOf<DataTypeException>());
+        }
+
+        [TestCase("123045.5+0100", 24, 0, 0F)]
+        [TestCase("123045.5+0100", 13, 60, 0F)]
+        [TestCase("123045.5+0100", 13, 45, 60F)]
+        [TestCase("1230", 13, 45, -1F)]
+        public void SetHourMinSecondPrecision_InvalidPart_LeavesEarlierValueAndParts(string earlier, int hour, int minute, float second)
+        {
+            // Arrange
+            var tm = new CommonTM(earlier);
+
+            // Act
+            Assert.That(() => tm.SetHourMinSecondPrecision(hour, minute, second), Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(tm, new CommonTM(earlier));
         }
         #endregion
 
@@ -502,6 +535,19 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Act / Assert
             Assert.That(() => sut.HourPrecision = hour, Throws.TypeOf<DataTypeException>());
         }
+
+        [TestCase("123045.5+0100", 24)]
+        public void HourPrecision_InvalidHour_LeavesEarlierValueAndParts(string earlier, int invalid)
+        {
+            // Arrange
+            var tm = new CommonTM(earlier);
+
+            // Act
+            Assert.That(() => tm.HourPrecision = invalid, Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(tm, new CommonTM(earlier));
+        }
         #endregion
 
         #region SetHourMinutePrecision
@@ -533,6 +579,21 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Act / Assert
             Assert.That(() => sut.SetHourMinutePrecision(13, min), Throws.TypeOf<DataTypeException>());
         }
+
+        [TestCase("123045.5+0100", 24, 0)]
+        [TestCase("123045.5+0100", 13, 60)]
+        [TestCase("1230", 13, -1)]
+        public void SetHourMinutePrecision_InvalidPart_LeavesEarlierValueAndParts(string earlier, int hour, int minute)
+        {
+            // Arrange
+            var tm = new CommonTM(earlier);
+
+            // Act
+            Assert.That(() => tm.SetHourMinutePrecision(hour, minute), Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(tm, new CommonTM(earlier));
+        }
         #endregion
 
 #pragma warning disable SA1201
@@ -548,6 +609,20 @@ namespace NHapi.Base.NUnit.Model.Primitive
             {
                 Thread.CurrentThread.CurrentCulture = original;
             }
+        }
+
+        private static void AssertSameParts(CommonTM actual, CommonTM expected)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual.Value, Is.EqualTo(expected.Value));
+                Assert.That(actual.Hour, Is.EqualTo(expected.Hour));
+                Assert.That(actual.Minute, Is.EqualTo(expected.Minute));
+                Assert.That(actual.Second, Is.EqualTo(expected.Second));
+                Assert.That(actual.FractSecond, Is.EqualTo(expected.FractSecond));
+                Assert.That(actual.GMTOffset, Is.EqualTo(expected.GMTOffset));
+                Assert.That(actual.GetGMTOffsetAsTimeSpan(), Is.EqualTo(expected.GetGMTOffsetAsTimeSpan()));
+            });
         }
 #pragma warning restore SA1201
     }

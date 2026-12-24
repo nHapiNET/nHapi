@@ -378,12 +378,7 @@ namespace NHapi.Base.Model.Primitive
                 try
                 {
                     // validate input value
-                    if ((value < 0) || (value > 23))
-                    {
-                        var msg = "The hour value of the TM datatype must be >=0 and <=23";
-                        var e = new DataTypeException(msg);
-                        throw e;
-                    }
+                    ValidateHour(value);
 
                     Hour = value;
                     Minute = 0;
@@ -417,10 +412,6 @@ namespace NHapi.Base.Model.Primitive
             {
                 try
                 {
-                    // When this function is called an offset is being created/updated
-                    // we should not omit displaying it in the return value from
-                    // the getValue() method
-                    omitOffsetFg = 'n';
                     var offsetStr = Convert.ToString(value, CultureInfo.InvariantCulture);
                     if ((value >= 0 && offsetStr.Length > 4) || (value < 0 && offsetStr.Length > 5))
                     {
@@ -458,8 +449,11 @@ namespace NHapi.Base.Model.Primitive
                         throw e;
                     }
 
-                    // The input value is valid, now store it in the offset field
+                    // The input value is valid, now store it in the offset field. As an offset is
+                    // being created/updated we should not omit displaying it in the return value
+                    // from the getValue() method
                     GMTOffset = value;
+                    omitOffsetFg = 'n';
                 }
                 catch (DataTypeException e)
                 {
@@ -595,16 +589,12 @@ namespace NHapi.Base.Model.Primitive
         {
             try
             {
+                // validate both input values before setting either, so an invalid minute
+                // leaves this object as it was
+                ValidateHour(hr);
+                ValidateMinute(min);
+
                 HourPrecision = hr;
-
-                // validate input minute value
-                if ((min < 0) || (min > 59))
-                {
-                    var msg = "The minute value of the TM datatype must be >=0 and <=59";
-                    var e = new DataTypeException(msg);
-                    throw e;
-                }
-
                 Minute = min;
                 Second = 0;
                 FractSecond = 0;
@@ -650,7 +640,10 @@ namespace NHapi.Base.Model.Primitive
         {
             try
             {
-                SetHourMinutePrecision(hr, min);
+                // validate every input value before setting any, so an invalid one leaves this
+                // object as it was
+                ValidateHour(hr);
+                ValidateMinute(min);
 
                 // multiply the seconds input value by 10000 and round the result
                 // then divide the number by ten thousand and store it back.
@@ -658,17 +651,19 @@ namespace NHapi.Base.Model.Primitive
                 var secMultRound = (int)Math.Round((double)(10000F * sec));
                 sec = secMultRound / 10000F;
 
-                // Now store the second and fractional component
-                Second = (int)Math.Floor(sec);
-
                 // validate input seconds value
-                if ((Second < 0) || (Second >= 60))
+                var second = (int)Math.Floor(sec);
+                if ((second < 0) || (second >= 60))
                 {
                     var msg = "The (rounded) second value of the TM datatype must be >=0 and <60";
                     var e = new DataTypeException(msg);
                     throw e;
                 }
 
+                SetHourMinutePrecision(hr, min);
+
+                // Now store the second and fractional component
+                Second = second;
                 var fractionOfSecInt = (int)(secMultRound - (Second * 10000));
                 FractSecond = fractionOfSecInt / 10000F;
                 var fractString = string.Empty;
@@ -745,6 +740,22 @@ namespace NHapi.Base.Model.Primitive
             }
 
             return new TimeSpan(GMTOffset / 100, GMTOffset % 100, 0);
+        }
+
+        private static void ValidateHour(int hour)
+        {
+            if ((hour < 0) || (hour > 23))
+            {
+                throw new DataTypeException("The hour value of the TM datatype must be >=0 and <=23");
+            }
+        }
+
+        private static void ValidateMinute(int minute)
+        {
+            if ((minute < 0) || (minute > 59))
+            {
+                throw new DataTypeException("The minute value of the TM datatype must be >=0 and <=59");
+            }
         }
 
         private void ResetParts()
