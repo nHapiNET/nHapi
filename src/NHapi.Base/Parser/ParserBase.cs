@@ -267,7 +267,7 @@ namespace NHapi.Base.Parser
                     $"Can't parse message beginning {message.Substring(0, Math.Min(message.Length, 50) - 0)}");
             }
 
-            messageValidator.Validate(message, encoding.Equals("XML"), version);
+            messageValidator.Validate(message, encoding.Equals("XML", StringComparison.OrdinalIgnoreCase), version);
             var result = DoParse(message, version, parserOptions);
             messageValidator.Validate(result);
 
@@ -329,7 +329,7 @@ namespace NHapi.Base.Parser
         {
             messageValidator.Validate(source);
             var result = DoEncode(source, encoding, parserOptions);
-            messageValidator.Validate(result, encoding.Equals("XML"), source.Version);
+            messageValidator.Validate(result, encoding.Equals("XML", StringComparison.OrdinalIgnoreCase), source.Version);
 
             return result;
         }
@@ -362,7 +362,7 @@ namespace NHapi.Base.Parser
 
             messageValidator.Validate(source);
             var result = DoEncode(source, parserOptions);
-            messageValidator.Validate(result, encoding.Equals("XML"), source.Version);
+            messageValidator.Validate(result, encoding.Equals("XML", StringComparison.OrdinalIgnoreCase), source.Version);
 
             return result;
         }
@@ -389,13 +389,13 @@ namespace NHapi.Base.Parser
 
         /// <summary>
         /// Returns true if and only if the given encoding is supported
-        /// by this Parser.
+        /// by this Parser. The case of the name is ignored.
         /// </summary>
-        /// <param name="encoding">The encoding, "XML" or "ER7".</param>
+        /// <param name="encoding">The name of the encoding, compared with <see cref="DefaultEncoding"/>.</param>
         /// <returns>true if this parser supports parsing message encoded this way.</returns>
         public bool SupportsEncoding(string encoding)
         {
-            return DefaultEncoding.Equals(encoding);
+            return DefaultEncoding.Equals(encoding, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

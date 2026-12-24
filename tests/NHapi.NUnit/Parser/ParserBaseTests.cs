@@ -1,6 +1,7 @@
 ﻿namespace NHapi.NUnit.Parser
 {
     using System;
+    using System.Collections.Generic;
 
     using global::NUnit.Framework;
 
@@ -8,11 +9,15 @@
     using NHapi.Base.Model;
     using NHapi.Base.Parser;
     using NHapi.Base.Util;
+    using NHapi.Base.Validation;
+    using NHapi.Base.Validation.Implementation;
     using NHapi.Model.V26.Message;
 
     [TestFixture]
     public class ParserBaseTests
     {
+        private const string Er7Message = "MSH|^~\\&|||||||ADT^A01|1|D|2.6\r";
+
         [TestCase("2.1", typeof(Model.V21.Segment.MSH))]
         [TestCase("2.2", typeof(Model.V22.Segment.MSH))]
         [TestCase("2.3", typeof(Model.V23.Segment.MSH))]
@@ -108,6 +113,97 @@
             });
         }
 
+        #region SupportsEncoding
+        [TestCase("Xml", true)]
+        [TestCase("VB", false)]
+        [TestCase(null, false)]
+        public void SupportsEncoding_LegacyXmlParser_AcceptsOnlyXmlInAnyCase(string encoding, bool expected)
+        {
+            // Arrange (this parser needs its own cases because its Encode doesn't check the name)
+#pragma warning disable CS0618
+            var sut = new LegacyDefaultXMLParser();
+#pragma warning restore CS0618
+
+            // Act & Assert
+            Assert.That(sut.SupportsEncoding(encoding), Is.EqualTo(expected));
+        }
+        #endregion
+
+        #region Encode
+        [TestCaseSource(nameof(SupportedEncodings))]
+        public void Encode_DefaultEncodingInAnyCase_RunsOnlyTheRulesForThatEncoding(ParserBase sut, string encoding)
+        {
+            // Arrange
+            var message = new PipeParser().Parse(Er7Message);
+            var expected = sut.Encode(message);
+            var expectedRules = sut.DefaultEncoding == "XML" ? "XML" : "ER7";
+            var validation = new RecordingValidation();
+            sut.ValidationContext = validation;
+
+            // Act
+            var actual = sut.Encode(message, encoding);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual, Is.EqualTo(expected));
+                Assert.That(validation.RequestedEncodings, Is.Not.Empty.And.All.EqualTo(expectedRules));
+            });
+        }
+
+        [TestCaseSource(nameof(UnsupportedEncodings))]
+        public void Encode_UnsupportedEncoding_ThrowsEncodingNotSupportedException(ParserBase sut, string encoding)
+        {
+            // Arrange
+            var message = new PipeParser().Parse(Er7Message);
+
+            // Act & Assert
+            Assert.That(() => sut.Encode(message, encoding), Throws.TypeOf<EncodingNotSupportedException>());
+        }
+
+        [Test]
+        public void Encode_LegacyXmlParserWithAnotherName_StillReturnsXml()
+        {
+            // Arrange
+            var message = new PipeParser().Parse(Er7Message);
+#pragma warning disable CS0618
+            var sut = new LegacyDefaultXMLParser();
+#pragma warning restore CS0618
+            var expected = sut.Encode(message);
+
+            // Act
+            var actual = sut.Encode(message, "VB");
+
+            // Assert
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+        #endregion
+
+        #region Custom Parsers
+        [Test]
+        public void ParseAndEncode_CustomParserNamesItsEncodingInLowerCase_RunsOnlyTheXmlRules()
+        {
+            // Arrange
+            var message = new PipeParser().Parse(Er7Message);
+            var xml = new DefaultXMLParser().Encode(message);
+            var parseValidation = new RecordingValidation();
+            var encodeValidation = new RecordingValidation();
+            var parser = new LowerCaseXmlParser { ValidationContext = parseValidation };
+            var encoder = new LowerCaseXmlParser { ValidationContext = encodeValidation };
+
+            // Act
+            parser.Parse(xml);
+            encoder.Encode(message);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(parseValidation.RequestedEncodings, Is.EqualTo(new[] { "XML" }));
+                Assert.That(encodeValidation.RequestedEncodings, Is.EqualTo(new[] { "XML" }));
+            });
+        }
+        #endregion
+
         #region Unknown Test Value
         /*
            These tests were copied from ParserTest.java in the hapi project
@@ -193,6 +289,29 @@
 
         #endregion
 
+#pragma warning disable CS0618
+        private static IEnumerable<TestCaseData> SupportedEncodings()
+        {
+            yield return new TestCaseData(new PipeParser(), "VB");
+            yield return new TestCaseData(new PipeParser(), "vb");
+            yield return new TestCaseData(new PipeParser(), "Vb");
+            yield return new TestCaseData(new LegacyPipeParser(), "vb");
+            yield return new TestCaseData(new DefaultXMLParser(), "xml");
+            yield return new TestCaseData(new DefaultXMLParser(), "Xml");
+            yield return new TestCaseData(new LegacyDefaultXMLParser(), "xml");
+        }
+
+        // XMLParserTests covers the names that XMLParser doesn't support.
+        private static IEnumerable<TestCaseData> UnsupportedEncodings()
+        {
+            yield return new TestCaseData(new PipeParser(), "XML");
+            yield return new TestCaseData(new PipeParser(), "ER7");
+            yield return new TestCaseData(new PipeParser(), null);
+            yield return new TestCaseData(new LegacyPipeParser(), "XML");
+            yield return new TestCaseData(new LegacyPipeParser(), null);
+        }
+#pragma warning restore CS0618
+
         private static void SetMessageHeader(IMessage msg, string messageCode, string messageTriggerEvent, string processingId)
         {
             var msh = (ISegment)msg.GetStructure("MSH");
@@ -209,5 +328,23 @@
             Terser.Set(msh, 11, 0, 1, 1, processingId);
             Terser.Set(msh, 12, 0, 1, 1, msg.Version);
         }
+
+#pragma warning disable SA1201
+        private sealed class RecordingValidation : ValidationContextImpl
+        {
+            public List<string> RequestedEncodings { get; } = new List<string>();
+
+            public override IEncodingRule[] GetEncodingRules(string theVersion, string theEncoding)
+            {
+                RequestedEncodings.Add(theEncoding);
+                return base.GetEncodingRules(theVersion, theEncoding);
+            }
+        }
+
+        private sealed class LowerCaseXmlParser : DefaultXMLParser
+        {
+            public override string DefaultEncoding => "xml";
+        }
+#pragma warning restore SA1201
     }
 }
