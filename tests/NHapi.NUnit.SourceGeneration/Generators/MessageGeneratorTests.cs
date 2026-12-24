@@ -2,6 +2,7 @@ namespace NHapi.NUnit.SourceGeneration.Generators
 {
     using System.Collections.Concurrent;
     using System.IO;
+    using System.Linq;
     using System.Text;
     using System.Threading.Tasks;
 
@@ -62,6 +63,31 @@ namespace NHapi.NUnit.SourceGeneration.Generators
 
             await Verifier.Verify(results)
                 .UseTextForParameters(version.Replace(".", string.Empty));
+        }
+
+        [TestCase("MSH < OBR | RXO > NTE", "OBR RXO", TestName = "ResolveChoices_BarsBetweenParts_FlagsEveryAlternative")]
+        [TestCase("MSH < IVC PYE CTD >", "", TestName = "ResolveChoices_NamedGroup_FlagsNothing")]
+        [TestCase("MSH < IVC { PSS [ PSG PSL ] } >", "", TestName = "ResolveChoices_GroupsInNamedGroup_FlagsNothing")]
+        [TestCase("MSH < IVC < OBR | RXO > PYE >", "OBR RXO", TestName = "ResolveChoices_ChoiceInNamedGroup_FlagsOnlyTheChoice")]
+        [TestCase("MSH < IVC { PSS < OBR | RXO > NTE } >", "OBR RXO", TestName = "ResolveChoices_ChoiceInGroupInNamedGroup_FlagsOnlyTheChoice")]
+        [TestCase("MSH < OBR | < IVC PYE > | RXO > NTE", "OBR RXO", TestName = "ResolveChoices_NamedGroupInChoice_FlagsOnlyTheChoice")]
+        [TestCase("MSH < OBR | [{ IVC PYE }] | RXO > NTE", "OBR RXO", TestName = "ResolveChoices_RepeatingGroupInChoice_FlagsOnlyTheChoice")]
+        [TestCase("MSH < IVC PYE > < OBR | RXO >", "OBR RXO", TestName = "ResolveChoices_ChoiceAfterNamedGroup_FlagsOnlyTheChoice")]
+        public void ResolveChoices_FlagsSegmentsSeparatedByBars(string definition, string expectedChoices)
+        {
+            // Arrange
+            var names = definition.Split(' ');
+            var definitions = names.Select(name => new SegmentDef(name, null, true, false, null)).ToList();
+
+            // Act
+            var result = MessageGenerator.ResolveChoices(definitions);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Select(def => def.Name), Is.EqualTo(names.Where(name => name is not ("<" or "|" or ">"))));
+                Assert.That(string.Join(" ", result.Where(def => def.IsChoice).Select(def => def.Name)), Is.EqualTo(expectedChoices));
+            });
         }
     }
 }

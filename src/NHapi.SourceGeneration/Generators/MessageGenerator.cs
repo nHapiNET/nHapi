@@ -30,6 +30,7 @@ namespace NHapi.SourceGeneration.Generators
     using System.Collections.Generic;
     using System.Data.Common;
     using System.IO;
+    using System.Linq;
     using System.Text;
 
     using NHapi.Base;
@@ -283,6 +284,65 @@ namespace NHapi.SourceGeneration.Generators
             return source.ToString();
         }
 
+        /// <summary>
+        /// Removes the choice markers from a list of segments and group markers, and flags the segments that
+        /// are alternatives with <see cref="SegmentDef.IsChoice"/>.
+        /// </summary>
+        /// <remarks>
+        /// The HL7 abstract message syntax uses angle brackets in two ways.  They hold a choice only if their
+        /// parts are separated by <c>|</c>.  Without a <c>|</c> they only name a required group, so the segments
+        /// are ordinary members of a sequence.  Each segment belongs to its innermost bracket of any kind, so a
+        /// choice doesn't affect the groups inside or around it.
+        /// </remarks>
+        /// <param name="definitions">The segments, group markers and choice markers in message order.</param>
+        /// <returns>The segments and group markers, without the choice markers.</returns>
+        internal static SegmentDef[] ResolveChoices(IReadOnlyList<SegmentDef> definitions)
+        {
+            var enclosingBrackets = GetEnclosingBrackets(definitions);
+            var choiceBrackets = new HashSet<SegmentDef>(
+                enclosingBrackets.Where((bracket, i) => definitions[i].Name is "|" && bracket?.Name is "<"));
+
+            return definitions
+                .Select((def, i) => new SegmentDef(
+                    def.Name,
+                    def.GroupName,
+                    def.Required,
+                    def.Repeating,
+                    !IsGroupStart(def) && !IsGroupEnd(def) && choiceBrackets.Contains(enclosingBrackets[i]),
+                    def.Description))
+                .Where(def => def.Name is not ("<" or "|" or ">"))
+                .ToArray();
+        }
+
+        /// <summary>
+        /// Returns the innermost bracket around each definition, or null if there is none.
+        /// </summary>
+        private static SegmentDef[] GetEnclosingBrackets(IReadOnlyList<SegmentDef> definitions)
+        {
+            var enclosingBrackets = new SegmentDef[definitions.Count];
+            var openBrackets = new Stack<SegmentDef>();
+            for (var i = 0; i < definitions.Count; i++)
+            {
+                if (IsGroupEnd(definitions[i]) && openBrackets.Count > 0)
+                {
+                    openBrackets.Pop();
+                }
+
+                enclosingBrackets[i] = openBrackets.Count > 0 ? openBrackets.Peek() : null;
+
+                if (IsGroupStart(definitions[i]))
+                {
+                    openBrackets.Push(definitions[i]);
+                }
+            }
+
+            return enclosingBrackets;
+        }
+
+        private static bool IsGroupStart(SegmentDef def) => def.Name is "<" or "[" or "{" or "[{";
+
+        private static bool IsGroupEnd(SegmentDef def) => def.Name is ">" or "]" or "}" or "}]";
+
         /// <summary> Returns an SQL query with which to get a list of messages from the normative
         /// database.
         /// </summary>
@@ -303,7 +363,7 @@ namespace NHapi.SourceGeneration.Generators
         /// the message structure.  The returned list may also contain strings
         /// that denote repetition and optionality.  Choice indicators (i.e. begin choice,
         /// next choice, end choice) for alternative segments are not returned as structures, so
-        /// that the class structure allows all choices, but the segments between them are flagged
+        /// that the class structure allows all choices, but the alternative segments are flagged
         /// with <see cref="SegmentDef.IsChoice"/>.  The matter of enforcing that only a single
         /// choice is populated can't be handled by the class structure, and should be handled elsewhere.
         /// </summary>
@@ -312,15 +372,13 @@ namespace NHapi.SourceGeneration.Generators
             var sql = GetSegmentListQuery(message, version);
 
             // System.out.println(sql.toString());
-            var segments = new SegmentDef[200]; // presumably there won't be more than 200
+            var definitions = new List<SegmentDef>();
             var conn = NormativeDatabase.Instance.Connection;
             var stmt = TransactionManager.Manager.CreateStatement(conn);
             DbCommand temp_OleDbCommand;
             temp_OleDbCommand = stmt;
             temp_OleDbCommand.CommandText = sql;
             var rs = temp_OleDbCommand.ExecuteReader();
-            var c = -1;
-            var inChoice = false;
             while (rs.Read())
             {
                 var name = SegmentGenerator.AltSegName(Convert.ToString(rs[1 - 1]));
@@ -329,28 +387,15 @@ namespace NHapi.SourceGeneration.Generators
                 var desc = Convert.ToString(rs[4 - 1]);
                 var groupName = Convert.ToString(rs[6 - 1]);
 
-                // the "choice" directives are not structures, the message class structure has to include all choices,
-                // but we flag the segments within a choice so the parser can accept any of them as the start of a group.
-                // if this is enforced (i.e. exception thrown if >1 choice populated) this will have to be done separately.
-                if (name.Equals("<"))
-                {
-                    inChoice = true;
-                }
-                else if (name.Equals(">"))
-                {
-                    inChoice = false;
-                }
-                else if (!name.Equals("|"))
-                {
-                    c++;
-                    segments[c] = new SegmentDef(name, groupName, !optional, repeating, inChoice, desc);
-                }
+                definitions.Add(new SegmentDef(name, groupName, !optional, repeating, desc));
             }
 
             rs.Close();
-            var ret = new SegmentDef[c + 1];
-            Array.Copy(segments, 0, ret, 0, c + 1);
-            return ret;
+
+            // the "choice" directives are not structures, the message class structure has to include all choices,
+            // but we flag the segments within a choice so the parser can accept any of them as the start of a group.
+            // if this is enforced (i.e. exception thrown if >1 choice populated) this will have to be done separately.
+            return ResolveChoices(definitions);
         }
 
         /// <summary> Returns an SQL query with which to get a list of the segments that
