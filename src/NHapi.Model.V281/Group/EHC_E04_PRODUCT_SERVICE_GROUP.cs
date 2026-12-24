@@ -26,8 +26,8 @@ public class EHC_E04_PRODUCT_SERVICE_GROUP : AbstractGroup {
 	///</summary>
 	public EHC_E04_PRODUCT_SERVICE_GROUP(IGroup parent, IModelClassFactory factory) : base(parent, factory){
 	   try {
-	      this.Add(typeof(PSG), true, false, true);
-	      this.Add(typeof(PSL), false, true, true);
+	      this.add(typeof(PSG), true, false);
+	      this.add(typeof(PSL), false, true);
 	   } catch(HL7Exception e) {
 	      HapiLogFactory.GetHapiLog(GetType()).Error("Unexpected error creating EHC_E04_PRODUCT_SERVICE_GROUP - this is probably a bug in the source code generator.", e);
 	   }
