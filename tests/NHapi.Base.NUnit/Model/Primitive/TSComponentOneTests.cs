@@ -838,6 +838,27 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Assert
             Assert.That(sut.Year, Is.EqualTo(2010));
         }
+
+        [TestCase("202402291230+0100", "202513")]
+        [TestCase("202402291230+0100", "20250431")]
+        [TestCase("202402291230+0100", "2025043013x0")]
+        [TestCase("202402291230+0100", "20250430+2500")]
+        [TestCase("202402291230+0100", "202504301")]
+        [TestCase("202402291230+0100", "2025+050")]
+        [TestCase("20240229", "202504302460")]
+        [TestCase("2024+0100", "202504301300+0x00")]
+        public void Value_InvalidValueAfterReadingParts_LeavesEarlierValueAndParts(string earlier, string invalid)
+        {
+            // Arrange -- reading a part makes the detail object, which then holds the value
+            var ts = CreateTs(earlier);
+            _ = ts.Year;
+
+            // Act
+            Assert.That(() => ts.Value = invalid, Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(ts, CreateTs(earlier));
+        }
         #endregion
 
         #region Offset
@@ -852,6 +873,21 @@ namespace NHapi.Base.NUnit.Model.Primitive
 
             // Assert
             Assert.That(sut.GMTOffset, Is.EqualTo(500));
+        }
+
+        [TestCase("202402291230", 2500)]
+        [TestCase("202402291230+0100", 60)]
+        [TestCase("20240229", 2500)]
+        public void Offset_InvalidOffset_LeavesEarlierValueAndParts(string earlier, int invalid)
+        {
+            // Arrange
+            var ts = CreateTs(earlier);
+
+            // Act
+            Assert.That(() => ts.Offset = invalid, Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(ts, CreateTs(earlier));
         }
         #endregion
 
@@ -883,6 +919,19 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Act / Assert
             Assert.That(() => sut.SetDatePrecision(2006, 13, 1), Throws.TypeOf<DataTypeException>());
         }
+
+        [TestCase("202402291230+0100", 31)]
+        public void SetDatePrecision_InvalidDay_LeavesEarlierValueAndParts(string earlier, int day)
+        {
+            // Arrange
+            var ts = CreateTs(earlier);
+
+            // Act
+            Assert.That(() => ts.SetDatePrecision(2025, 4, day), Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(ts, CreateTs(earlier));
+        }
         #endregion
 
         #region SetDateMinutePrecision
@@ -902,6 +951,21 @@ namespace NHapi.Base.NUnit.Model.Primitive
                 Assert.That(sut.Hour, Is.EqualTo(13));
                 Assert.That(sut.Minute, Is.EqualTo(15));
             });
+        }
+
+        [TestCase("202402291230+0100", 31, 13, 45)]
+        [TestCase("202402291230+0100", 30, 24, 0)]
+        [TestCase("202402291230+0100", 30, 13, 60)]
+        public void SetDateMinutePrecision_InvalidPart_LeavesEarlierValueAndParts(string earlier, int day, int hour, int minute)
+        {
+            // Arrange
+            var ts = CreateTs(earlier);
+
+            // Act
+            Assert.That(() => ts.SetDateMinutePrecision(2025, 4, day, hour, minute), Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(ts, CreateTs(earlier));
         }
         #endregion
 
@@ -923,6 +987,21 @@ namespace NHapi.Base.NUnit.Model.Primitive
                 Assert.That(sut.Second, Is.EqualTo(30));
                 Assert.That(sut.FractSecond, Is.EqualTo(0.5f).Within(0.0001f));
             });
+        }
+
+        [TestCase("202402291230+0100", 31, 13, 45, 0F)]
+        [TestCase("202402291230+0100", 30, 13, 60, 0F)]
+        [TestCase("202402291230+0100", 30, 13, 45, 60F)]
+        public void SetDateSecondPrecision_InvalidPart_LeavesEarlierValueAndParts(string earlier, int day, int hour, int minute, float second)
+        {
+            // Arrange
+            var ts = CreateTs(earlier);
+
+            // Act
+            Assert.That(() => ts.SetDateSecondPrecision(2025, 4, day, hour, minute, second), Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(ts, CreateTs(earlier));
         }
         #endregion
 
@@ -1095,6 +1174,22 @@ namespace NHapi.Base.NUnit.Model.Primitive
             {
                 Thread.CurrentThread.CurrentCulture = original;
             }
+        }
+
+        private static void AssertSameParts(TSComponentOne actual, TSComponentOne expected)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual.Value, Is.EqualTo(expected.Value));
+                Assert.That(actual.Year, Is.EqualTo(expected.Year));
+                Assert.That(actual.Month, Is.EqualTo(expected.Month));
+                Assert.That(actual.Day, Is.EqualTo(expected.Day));
+                Assert.That(actual.Hour, Is.EqualTo(expected.Hour));
+                Assert.That(actual.Minute, Is.EqualTo(expected.Minute));
+                Assert.That(actual.Second, Is.EqualTo(expected.Second));
+                Assert.That(actual.FractSecond, Is.EqualTo(expected.FractSecond));
+                Assert.That(actual.GMTOffset, Is.EqualTo(expected.GMTOffset));
+            });
         }
 #pragma warning restore SA1201
     }

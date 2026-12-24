@@ -129,6 +129,8 @@ namespace NHapi.Base.Model.Primitive
         /// gives YYYYMMDDHH as the precision of an hour, so the two disagree.
         /// Note: If the GMT offset is not supplied, no offset is stored and the value is kept without one.
         /// The local time zone is not added.
+        /// Note: If the value is not valid, a <see cref="DataTypeException"/> is thrown and this object
+        /// keeps its earlier value and parts.
         /// </summary>
         public virtual string Value
         {
@@ -266,21 +268,23 @@ namespace NHapi.Base.Model.Primitive
                             }
                         } // offset exists
 
-                        // create date object
-                        dt = new CommonDT();
+                        // create new date and time objects, which only replace the ones in this object
+                        // once the whole value is valid, so a value that fails validation leaves this
+                        // object as it was
+                        var date = new CommonDT();
+                        var time = new CommonTM();
 
                         // set the value of the date object to the input date value
-                        dt.Value = dateVal;
+                        date.Value = dateVal;
 
                         // if the offset does not exist and a time value does not exist then
                         // the value is in the local time of the sender, so we must not add an offset
                         if (timeVal == null && offsetExists == false)
                         {
-                            tm = new CommonTM();
-                            tm.Value = string.Empty;
+                            time.Value = string.Empty;
                         } // end if
 
-                        // if we have a time value then make a new time object and set it to the
+                        // if we have a time value then set the time object to the
                         // input time value (as long as the time val has time + offset or just time only)
                         if (timeVal != null && timeValIsOffsetOnly == false)
                         {
@@ -295,12 +299,11 @@ namespace NHapi.Base.Model.Primitive
                                 throw e;
                             } // end if
 
-                            tm = new CommonTM();
-                            tm.Value = timeVal;
+                            time.Value = timeVal;
                         } // end if
 
-                        // if we have a time value and it only has the offset then make a new
-                        // time object and set the offset value to the input value
+                        // if we have a time value and it only has the offset then set the
+                        // offset of the time object to the input value
                         if (timeVal != null && timeValIsOffsetOnly == true)
                         {
                             // we know that the time value is just the offset so we
@@ -314,8 +317,6 @@ namespace NHapi.Base.Model.Primitive
                                 throw e;
                             } // end if
 
-                            tm = new CommonTM();
-
                             // first extract the + sign from the offset value string if it exists
                             if (timeVal.IndexOf("+", StringComparison.Ordinal) == 0)
                             {
@@ -323,8 +324,12 @@ namespace NHapi.Base.Model.Primitive
                             } // end if
 
                             var signedOffset = int.Parse(timeVal, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
-                            tm.Offset = signedOffset;
+                            time.Offset = signedOffset;
                         } // end if
+
+                        // validations are complete, now store the date and time
+                        dt = date;
+                        tm = time;
                     }
 
                     // end try
@@ -380,14 +385,13 @@ namespace NHapi.Base.Model.Primitive
             {
                 try
                 {
-                    // create new time object is there isn't one
-                    if (tm == null)
-                    {
-                        tm = new CommonTM();
-                    }
+                    // create new time object if there isn't one
+                    var time = tm ?? new CommonTM();
 
-                    // set the offset value of the time object to the input value
-                    tm.Offset = value;
+                    // set the offset value of the time object to the input value, and only
+                    // then store a new time object, so an invalid offset changes nothing
+                    time.Offset = value;
+                    tm = time;
                 }
                 catch (DataTypeException e)
                 {
@@ -661,17 +665,14 @@ namespace NHapi.Base.Model.Primitive
         {
             try
             {
+                // set the value of a new time object to the minute precision with the input values,
+                // before the date changes, so an invalid time leaves this object as it was
+                var time = new CommonTM();
+                time.SetHourMinutePrecision(hr, min);
+
                 // set the value of the date object to the input date value
                 SetDatePrecision(yr, mnth, dy);
-
-                // create new time object is there isn't one
-                if (tm == null)
-                {
-                    tm = new CommonTM();
-                }
-
-                // set the value of the time object to the minute precision with the input values
-                tm.SetHourMinutePrecision(hr, min);
+                tm = time;
             }
 
             // end try
@@ -711,17 +712,14 @@ namespace NHapi.Base.Model.Primitive
         {
             try
             {
+                // set the value of a new time object to the second precision with the input values,
+                // before the date changes, so an invalid time leaves this object as it was
+                var time = new CommonTM();
+                time.SetHourMinSecondPrecision(hr, min, sec);
+
                 // set the value of the date object to the input date value
                 SetDatePrecision(yr, mnth, dy);
-
-                // create new time object is there isn't one
-                if (tm == null)
-                {
-                    tm = new CommonTM();
-                }
-
-                // set the value of the time object to the second precision with the input values
-                tm.SetHourMinSecondPrecision(hr, min, sec);
+                tm = time;
             }
 
             // end try

@@ -264,6 +264,46 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Act / Assert
             Assert.That(() => sut.Value = "2006+050", Throws.TypeOf<DataTypeException>());
         }
+
+        [TestCase("202402291230+0100", "202513")]
+        [TestCase("202402291230+0100", "20250431")]
+        [TestCase("202402291230+0100", "2025043013x0")]
+        [TestCase("202402291230+0100", "20250430+2500")]
+        [TestCase("202402291230+0100", "202504301")]
+        [TestCase("202402291230+0100", "2025+050")]
+        [TestCase("20240229", "202504302460")]
+        [TestCase("2024+0100", "202504301300+0x00")]
+        public void Value_InvalidValue_LeavesEarlierValueAndParts(string earlier, string invalid)
+        {
+            // Arrange
+            var ts = new CommonTS(earlier);
+
+            // Act
+            Assert.That(() => ts.Value = invalid, Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(ts, new CommonTS(earlier));
+        }
+
+        [TestCase("2025")]
+        [TestCase("202504")]
+        [TestCase("20250430")]
+        [TestCase("2025043013")]
+        [TestCase("20250430-0500")]
+        [TestCase("")]
+        [TestCase("\"\"")]
+        [TestCase(null)]
+        public void Value_ShorterValueAfterLongerOne_ClearsEarlierParts(string value)
+        {
+            // Arrange
+            var ts = new CommonTS("20240229123045.5+0100");
+
+            // Act
+            ts.Value = value;
+
+            // Assert
+            AssertSameParts(ts, new CommonTS(value));
+        }
         #endregion
 
         #region SetDateSecondPrecision
@@ -313,6 +353,21 @@ namespace NHapi.Base.NUnit.Model.Primitive
 
             // Act / Assert
             Assert.That(() => sut.SetDateSecondPrecision(2006, 7, 4, 13, 15, 60f), Throws.TypeOf<DataTypeException>());
+        }
+
+        [TestCase("202402291230+0100", 31, 13, 45, 0F)]
+        [TestCase("202402291230+0100", 30, 13, 60, 0F)]
+        [TestCase("202402291230+0100", 30, 13, 45, 60F)]
+        public void SetDateSecondPrecision_InvalidPart_LeavesEarlierValueAndParts(string earlier, int day, int hour, int minute, float second)
+        {
+            // Arrange
+            var ts = new CommonTS(earlier);
+
+            // Act
+            Assert.That(() => ts.SetDateSecondPrecision(2025, 4, day, hour, minute, second), Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(ts, new CommonTS(earlier));
         }
         #endregion
 
@@ -590,6 +645,36 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Assert
             Assert.That(sut.GMTOffset, Is.EqualTo(100));
         }
+
+        [TestCase("202402291230", 2500)]
+        [TestCase("202402291230+0100", 60)]
+        [TestCase("20240229", 2500)]
+        public void Offset_InvalidOffset_LeavesEarlierValueAndParts(string earlier, int invalid)
+        {
+            // Arrange
+            var ts = new CommonTS(earlier);
+
+            // Act
+            Assert.That(() => ts.Offset = invalid, Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(ts, new CommonTS(earlier));
+        }
+
+        [Test]
+        public void Offset_InvalidOffsetAfterSetDatePrecision_LeavesGMTOffset()
+        {
+            // Arrange -- SetDatePrecision removes the time object, so the setter has to make one
+            var ts = new CommonTS();
+            ts.SetDatePrecision(2024, 2, 29);
+            var expected = ts.GMTOffset;
+
+            // Act
+            Assert.That(() => ts.Offset = 2500, Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            Assert.That(ts.GMTOffset, Is.EqualTo(expected));
+        }
         #endregion
 
         #region SetDatePrecision
@@ -620,6 +705,19 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Act / Assert
             Assert.That(() => sut.SetDatePrecision(2006, 13, 1), Throws.TypeOf<DataTypeException>());
         }
+
+        [TestCase("202402291230+0100", 31)]
+        public void SetDatePrecision_InvalidDay_LeavesEarlierValueAndParts(string earlier, int day)
+        {
+            // Arrange
+            var ts = new CommonTS(earlier);
+
+            // Act
+            Assert.That(() => ts.SetDatePrecision(2025, 4, day), Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(ts, new CommonTS(earlier));
+        }
         #endregion
 
         #region SetDateMinutePrecision
@@ -649,6 +747,21 @@ namespace NHapi.Base.NUnit.Model.Primitive
 
             // Act / Assert
             Assert.That(() => sut.SetDateMinutePrecision(2006, 7, 4, 13, 60), Throws.TypeOf<DataTypeException>());
+        }
+
+        [TestCase("202402291230+0100", 31, 13, 45)]
+        [TestCase("202402291230+0100", 30, 24, 0)]
+        [TestCase("202402291230+0100", 30, 13, 60)]
+        public void SetDateMinutePrecision_InvalidPart_LeavesEarlierValueAndParts(string earlier, int day, int hour, int minute)
+        {
+            // Arrange
+            var ts = new CommonTS(earlier);
+
+            // Act
+            Assert.That(() => ts.SetDateMinutePrecision(2025, 4, day, hour, minute), Throws.TypeOf<DataTypeException>());
+
+            // Assert
+            AssertSameParts(ts, new CommonTS(earlier));
         }
         #endregion
 
@@ -689,6 +802,22 @@ namespace NHapi.Base.NUnit.Model.Primitive
             {
                 Thread.CurrentThread.CurrentCulture = original;
             }
+        }
+
+        private static void AssertSameParts(CommonTS actual, CommonTS expected)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual.Value, Is.EqualTo(expected.Value));
+                Assert.That(actual.Year, Is.EqualTo(expected.Year));
+                Assert.That(actual.Month, Is.EqualTo(expected.Month));
+                Assert.That(actual.Day, Is.EqualTo(expected.Day));
+                Assert.That(actual.Hour, Is.EqualTo(expected.Hour));
+                Assert.That(actual.Minute, Is.EqualTo(expected.Minute));
+                Assert.That(actual.Second, Is.EqualTo(expected.Second));
+                Assert.That(actual.FractSecond, Is.EqualTo(expected.FractSecond));
+                Assert.That(actual.GMTOffset, Is.EqualTo(expected.GMTOffset));
+            });
         }
 #pragma warning restore SA1201
     }
