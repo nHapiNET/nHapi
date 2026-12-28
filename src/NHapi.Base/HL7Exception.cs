@@ -28,6 +28,7 @@
 namespace NHapi.Base
 {
     using System;
+    using System.Globalization;
     using System.Text;
 
     using NHapi.Base.Model;
@@ -326,19 +327,19 @@ namespace NHapi.Base
 
             if (SegmentRepetition >= 0)
             {
-                Terser.Set(errorSegment, 1, rep, 2, 1, Convert.ToString(SegmentRepetition));
+                Terser.Set(errorSegment, 1, rep, 2, 1, SegmentRepetition.ToString(CultureInfo.InvariantCulture));
             }
 
             if (FieldPosition >= 0)
             {
-                Terser.Set(errorSegment, 1, rep, 3, 1, Convert.ToString(FieldPosition));
+                Terser.Set(errorSegment, 1, rep, 3, 1, FieldPosition.ToString(CultureInfo.InvariantCulture));
             }
 
-            Terser.Set(errorSegment, 1, rep, 4, 1, Convert.ToString(ErrorCode));
+            Terser.Set(errorSegment, 1, rep, 4, 1, ErrorCode.GetCode().ToString(CultureInfo.InvariantCulture));
 
             // this replaces the need to connect to the database
             Terser.Set(errorSegment, 1, rep, 4, 2, ErrorCode.GetName());
-            Terser.Set(errorSegment, 1, rep, 4, 3, "hl70357");
+            Terser.Set(errorSegment, 1, rep, 4, 3, "HL70357");
             Terser.Set(errorSegment, 1, rep, 4, 5, Message);
         }
     }

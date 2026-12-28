@@ -204,19 +204,49 @@ namespace NHapi.Base.NUnit
             Assert.That(() => sut.Populate(msh), Throws.TypeOf<HL7Exception>());
         }
 
-        [Test]
-        public void Populate_ErrSegment_WritesErrorCodeToField()
+        [TestCase(ErrorCode.MESSAGE_ACCEPTED, "0")]
+        [TestCase(ErrorCode.SEGMENT_SEQUENCE_ERROR, "100")]
+        [TestCase(ErrorCode.REQUIRED_FIELD_MISSING, "101")]
+        [TestCase(ErrorCode.DATA_TYPE_ERROR, "102")]
+        [TestCase(ErrorCode.TABLE_VALUE_NOT_FOUND, "103")]
+        [TestCase(ErrorCode.UNSUPPORTED_MESSAGE_TYPE, "200")]
+        [TestCase(ErrorCode.UNSUPPORTED_EVENT_CODE, "201")]
+        [TestCase(ErrorCode.UNSUPPORTED_PROCESSING_ID, "202")]
+        [TestCase(ErrorCode.UNSUPPORTED_VERSION_ID, "203")]
+        [TestCase(ErrorCode.UNKNOWN_KEY_IDENTIFIER, "204")]
+        [TestCase(ErrorCode.DUPLICATE_KEY_IDENTIFIER, "205")]
+        [TestCase(ErrorCode.APPLICATION_RECORD_LOCKED, "206")]
+        [TestCase(ErrorCode.APPLICATION_INTERNAL_ERROR, "207")]
+        public void Populate_ErrSegment_WritesNumericErrorCode(ErrorCode errorCode, string expected)
         {
             // Arrange
-            var sut = new HL7Exception("bad value", ErrorCode.DATA_TYPE_ERROR);
+            var sut = new HL7Exception("bad value", errorCode);
             var err = new ERR(new NHapi.Model.V24.Message.ADT_A01(), new DefaultModelClassFactory());
 
             // Act
             sut.Populate(err);
 
-            // Assert -- ERR.1.4.1 receives the error code as a string
-            var errCode = NHapi.Base.Util.Terser.Get(err, 1, 0, 4, 1);
-            Assert.That(errCode, Is.Not.Null.And.Not.Empty);
+            // Assert
+            Assert.That(NHapi.Base.Util.Terser.Get(err, 1, 0, 4, 1), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Populate_ErrSegmentWithExistingError_AppendsRepetition()
+        {
+            // Arrange
+            var err = new ERR(new NHapi.Model.V24.Message.ADT_A01(), new DefaultModelClassFactory());
+            new HL7Exception("first", ErrorCode.REQUIRED_FIELD_MISSING).Populate(err);
+            var sut = new HL7Exception("second", ErrorCode.DATA_TYPE_ERROR);
+
+            // Act
+            sut.Populate(err);
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(NHapi.Base.Util.Terser.Get(err, 1, 0, 4, 1), Is.EqualTo("101"));
+                Assert.That(NHapi.Base.Util.Terser.Get(err, 1, 1, 4, 1), Is.EqualTo("102"));
+            });
         }
 
         [Test]
