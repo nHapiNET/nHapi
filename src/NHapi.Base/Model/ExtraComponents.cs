@@ -1,7 +1,7 @@
 namespace NHapi.Base.Model
 {
     using System;
-    using System.Collections;
+    using System.Threading;
 
     /// <summary>
     /// <para>
@@ -31,17 +31,30 @@ namespace NHapi.Base.Model
     /// <author>Bryan Tripp.</author>
     public class ExtraComponents
     {
-        private readonly ArrayList comps;
         private readonly IMessage message;
+
+        // Both lists are created on first use, because nearly all types have no extra parts.
+        private GrowOnlyList<Varies> comps;
+        private GrowOnlyList<Subcomponent> subcomponents;
 
         /// <summary>
         /// Creates a new instance of ExtraComponents.
         /// </summary>
         public ExtraComponents(IMessage message)
         {
-            comps = new ArrayList();
             this.message = message;
         }
+
+        /// <summary>
+        /// Gets the number of existing extra subcomponents of the first component, when the type that
+        /// owns this object is a primitive used as a whole field. The value of the primitive is the
+        /// first subcomponent, and isn't counted here.
+        /// <para>
+        /// When the primitive is itself a component of a composite, its subcomponents are the extra
+        /// components.
+        /// </para>
+        /// </summary>
+        internal int NumSubcomponents => subcomponents?.Count ?? 0;
 
         [Obsolete("This method has been replaced by 'NumComponents'.")]
         [System.Diagnostics.CodeAnalysis.SuppressMessage(
@@ -58,7 +71,7 @@ namespace NHapi.Base.Model
         /// </summary>
         public virtual int NumComponents()
         {
-            return comps.Count;
+            return comps?.Count ?? 0;
         }
 
         [Obsolete("This method has been replaced by 'GetComponent'.")]
@@ -80,18 +93,61 @@ namespace NHapi.Base.Model
         /// </param>
         public virtual Varies GetComponent(int comp)
         {
-            EnsureComponentAndPredecessorsExist(comp);
-            return (Varies)comps[comp];
+            return GetOrCreate(ref comps).GetOrAdd(comp, message, m => new Varies(m));
         }
 
-        /// <summary> Checks that the component at the given location exists, and that
-        /// all preceding components exist, creating any missing ones.
+        /// <summary>
+        /// Returns the extra subcomponent at the given location, creating it and all preceding
+        /// subcomponents if necessary. See <see cref="NumSubcomponents"/>.
         /// </summary>
-        private void EnsureComponentAndPredecessorsExist(int comp)
+        /// <param name="index">
+        /// The extra subcomponent number starting at 0 (i.e. 0 is the second subcomponent).
+        /// </param>
+        internal IPrimitive GetSubcomponent(int index)
         {
-            for (var i = comps.Count; i <= comp; i++)
+            return GetOrCreate(ref subcomponents).GetOrAdd(index, message, m => new Subcomponent(m));
+        }
+
+        /// <summary>
+        /// Whether the extra subcomponent at the given location exists and its value has been set, even to
+        /// <see langword="null"/>. One that has only been read doesn't count.
+        /// </summary>
+        /// <param name="index">The extra subcomponent number starting at 0.</param>
+        internal bool IsSubcomponentSet(int index)
+        {
+            return index < NumSubcomponents && ((Subcomponent)GetSubcomponent(index)).IsSet;
+        }
+
+        /// <summary>
+        /// Returns the list, creating it if necessary. All threads get the same one.
+        /// </summary>
+        private static GrowOnlyList<T> GetOrCreate<T>(ref GrowOnlyList<T> list)
+            where T : class
+        {
+            return list ?? Interlocked.CompareExchange(ref list, new GrowOnlyList<T>(), null) ?? list;
+        }
+
+        private sealed class Subcomponent : GenericPrimitive
+        {
+            public Subcomponent(IMessage message)
+                : base(message)
             {
-                comps.Add(new Varies(message));
+            }
+
+            public bool IsSet { get; private set; }
+
+            public override string Value
+            {
+                get
+                {
+                    return base.Value;
+                }
+
+                set
+                {
+                    base.Value = value;
+                    IsSet = true;
+                }
             }
         }
     }

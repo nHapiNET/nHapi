@@ -124,10 +124,12 @@ namespace NHapi.Base.Parser
         public static string Encode(IType source, EncodingCharacters encodingChars)
         {
             var field = new StringBuilder();
-            for (var i = 1; i <= Terser.NumComponents(source); i++)
+            var numComponents = Terser.NumComponents(source);
+            for (var i = 1; i <= numComponents; i++)
             {
                 var comp = new StringBuilder();
-                for (var j = 1; j <= Terser.NumSubComponents(source, i); j++)
+                var numSubComponents = Terser.NumSubComponents(source, i);
+                for (var j = 1; j <= numSubComponents; j++)
                 {
                     var p = Terser.GetPrimitive(source, i, j);
                     comp.Append(EncodePrimitive(p, encodingChars));

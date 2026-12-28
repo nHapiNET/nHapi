@@ -212,6 +212,25 @@ namespace NHapi.Base.Util
                 }
             }
 
+            if (subcomponent > 1)
+            {
+                var index = subcomponent - 2;
+
+                // The extra components of a primitive field are components 2 and up of the field, so
+                // the subcomponents of component 1 are kept apart from them.
+                if (component == 1 && GetData(type) is IPrimitive field)
+                {
+                    return field.ExtraComponents.GetSubcomponent(index);
+                }
+
+                // The subcomponents of a primitive component are its extra components. The exception is a
+                // component that was filled as if it were a field, for example by DeepCopy.Copy.
+                if (GetData(comp) is IPrimitive primitive && primitive.ExtraComponents.IsSubcomponentSet(index))
+                {
+                    return primitive.ExtraComponents.GetSubcomponent(index);
+                }
+            }
+
             var sub = GetComponent(comp, subcomponent);
             return GetPrimitive(sub);
         }
@@ -292,21 +311,20 @@ namespace NHapi.Base.Util
         /// <param name="component">numbered from 1.</param>
         public static int NumSubComponents(IType type, int component)
         {
-            int subComponentTotal;
-            if (component == 1 && type is IPrimitive)
+            if (component == 1 && GetData(type) is IPrimitive field)
             {
                 // note that getComponent(primitive, 1) below returns the primitive
                 // itself -- if we do numComponents on it, we'll end up with the
                 // number of components in the field, not the number of subcomponents
-                subComponentTotal = 1;
-            }
-            else
-            {
-                var comp = GetComponent(type, component);
-                subComponentTotal = NumComponents(comp);
+                return 1 + field.ExtraComponents.NumSubcomponents;
             }
 
-            return subComponentTotal;
+            var comp = GetData(GetComponent(type, component));
+            var total = NumComponents(comp);
+            var extra = comp.ExtraComponents.NumSubcomponents;
+
+            // only a primitive component that was filled as if it were a field has any, see GetPrimitive
+            return extra == 0 ? total : Math.Max(total, 1 + extra);
         }
 
         [Obsolete("This method has been replaced by 'NumComponents'.")]
@@ -418,6 +436,19 @@ namespace NHapi.Base.Util
             }
 
             Set(segment, ind[0], ind[1], ind[2], ind[3], valueRenamed);
+        }
+
+        /// <summary>
+        /// Returns the type that holds the data, which for a <see cref="Varies"/> is the type inside it.
+        /// </summary>
+        private static IType GetData(IType type)
+        {
+            while (type is Varies varies)
+            {
+                type = varies.Data;
+            }
+
+            return type;
         }
 
         /// <summary>

@@ -109,12 +109,13 @@ namespace NHapi.Base.Model
 
             set
             {
-                if (data != null)
+                // the later parts of a primitive with an empty first part don't replace a new value
+                if (data != null
+                    && (!(data is IPrimitive primitive)
+                        || primitive.Value != null
+                        || (value != null && HasValue(primitive) && !HasValue(value))))
                 {
-                    if (!(data is IPrimitive) || ((IPrimitive)data).Value != null)
-                    {
-                        DeepCopy.Copy(data, value);
-                    }
+                    DeepCopy.Copy(data, value);
                 }
 
                 data = value;
@@ -224,6 +225,25 @@ namespace NHapi.Base.Model
                     ErrorCode.APPLICATION_INTERNAL_ERROR,
                     e);
             }
+        }
+
+        /// <summary>
+        /// Whether any component or subcomponent of the type has a value.
+        /// </summary>
+        private static bool HasValue(IType type)
+        {
+            for (var i = 1; i <= Terser.NumComponents(type); i++)
+            {
+                for (var j = 1; j <= Terser.NumSubComponents(type, i); j++)
+                {
+                    if (Terser.GetPrimitive(type, i, j).Value != null)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private static Type GetObx5Type(IPrimitive obx2, ISegment segment, IModelClassFactory factory, ParserOptions parserOptions)
