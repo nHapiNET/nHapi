@@ -443,6 +443,8 @@ namespace NHapi.Base.Parser
                 Terser.Set(destination, 1, 0, 1, 1, Convert.ToString(encodingChars.FieldSeparator));
             }
 
+            Varies.ClearMFE4Type(destination);
+
             var fields = Split(segment, encodingChars.FieldSeparator);
 
             for (var i = 1; i < fields.Length; i++)
@@ -493,11 +495,8 @@ namespace NHapi.Base.Parser
                 }
             }
 
-            // set data type of OBX-5
-            if (destination.GetType().FullName!.IndexOf("OBX", StringComparison.Ordinal) >= 0)
-            {
-                Varies.FixOBX5(destination, Factory, parserOptions, fields.Length > 5 ? fields[5] : null, encodingChars);
-            }
+            // set data types of OBX-5 and MFE-4
+            Varies.FixFieldTypes(destination, Factory, parserOptions, fields, encodingChars);
         }
 
         // TODO: should this be public?

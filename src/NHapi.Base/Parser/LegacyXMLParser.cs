@@ -232,11 +232,8 @@ namespace NHapi.Base.Parser
                 }
             }
 
-            // set data type of OBX-5
-            if (segmentObject.GetType().FullName.IndexOf("OBX", StringComparison.Ordinal) >= 0)
-            {
-                Varies.FixOBX5(segmentObject, Factory, parserOptions);
-            }
+            // set data types of OBX-5 and MFE-4
+            Varies.FixFieldTypes(segmentObject, Factory, parserOptions, null, null);
         }
 
         /// <summary> Populates the given Element with data from the given Segment, by inserting
