@@ -161,56 +161,57 @@ namespace NHapi.Base.Model
         /// <exception cref="HL7Exception">If an invalid value is present in OBX-2.</exception>
         public static void FixOBX5(ISegment segment, IModelClassFactory factory, ParserOptions parserOptions)
         {
+            FixOBX5(segment, factory, parserOptions, null, null);
+        }
+
+        /// <summary>
+        /// Sets the data type of field 5 in the given OBX segment to the value of OBX-2.
+        /// </summary>
+        /// <param name="segment"><see cref="ISegment"/> instance.</param>
+        /// <param name="factory"><see cref="IModelClassFactory"/> to be used.</param>
+        /// <param name="parserOptions"><see cref="ParserOptions"/> to be used.</param>
+        /// <param name="fieldText">
+        /// The pipe-delimited text the field was parsed from, or <see langword="null"/> if there is none.
+        /// </param>
+        /// <param name="encodingCharacters">
+        /// The encoding characters of <paramref name="fieldText"/>, or <see langword="null"/> if there is none.
+        /// </param>
+        internal static void FixOBX5(
+            ISegment segment,
+            IModelClassFactory factory,
+            ParserOptions parserOptions,
+            string fieldText,
+            EncodingCharacters encodingCharacters)
+        {
             try
             {
                 // get unqualified class name
                 var obx2 = (IPrimitive)segment.GetField(2, 0);
+                var joinSubcomponents = parserOptions?.EscapeSubcomponentDelimiterInPrimitive == true;
+                var texts = joinSubcomponents && fieldText != null
+                    ? PipeParser.Split(fieldText, encodingCharacters.RepetitionSeparator)
+                    : null;
 
-                foreach (var repetition in segment.GetField(5))
+                var repetitions = segment.GetField(5);
+                for (var i = 0; i < repetitions.Length; i++)
                 {
-                    var v = (Varies)repetition;
+                    var v = (Varies)repetitions[i];
                     SetObx2Fallback(obx2, segment, parserOptions);
 
                     if (obx2.Value == null)
                     {
-                        if (v.Data != null)
-                        {
-                            if (!(v.Data is IPrimitive) || ((IPrimitive)v.Data).Value != null)
-                            {
-                                throw new HL7Exception(
-                                    "OBX-5 is valued, but OBX-2 is not.  A datatype for OBX-5 must be specified using OBX-2.",
-                                    ErrorCode.REQUIRED_FIELD_MISSING);
-                            }
-                        }
+                        ThrowIfValued(v);
+                        continue;
+                    }
+
+                    var data = CreateObx5Data(v, obx2, segment, factory, parserOptions);
+                    if (joinSubcomponents && data is IPrimitive)
+                    {
+                        v.SetJoinedData(data, texts?.ElementAtOrDefault(i), encodingCharacters);
                     }
                     else
                     {
-                        UseDTInsteadOfDTMForEarlierVersionsOfHL7(segment, obx2);
-
-                        var type = GetObx5Type(obx2, segment, factory, parserOptions);
-
-                        if (type == null)
-                        {
-                            var obx1 = (IPrimitive)segment.GetField(1, 0);
-                            var hl7Exception = new HL7Exception(
-                                $"'{obx2.Value}' in record {obx1.Value} is invalid for version {segment.Message.Version}");
-
-                            hl7Exception.SegmentName = ((AbstractSegment)segment).GetStructureName();
-                            hl7Exception.FieldPosition = 2;
-
-                            throw hl7Exception;
-                        }
-
-                        try
-                        {
-                            var constructor = type.GetConstructor(new[] { typeof(IMessage), typeof(string) });
-                            v.Data = (IType)constructor.Invoke(new object[] { v.Message, v.Description });
-                        }
-                        catch (NullReferenceException)
-                        {
-                            var constructor = type.GetConstructor(new[] { typeof(IMessage) });
-                            v.Data = (IType)constructor.Invoke(new object[] { v.Message });
-                        }
+                        v.Data = data;
                     }
                 }
             }
@@ -225,6 +226,114 @@ namespace NHapi.Base.Model
                     ErrorCode.APPLICATION_INTERNAL_ERROR,
                     e);
             }
+        }
+
+        /// <summary>
+        /// Throws if a repetition of OBX-5 has a value, for when OBX-2 is empty.
+        /// </summary>
+        private static void ThrowIfValued(Varies v)
+        {
+            if (v.Data != null && (!(v.Data is IPrimitive primitive) || primitive.Value != null))
+            {
+                throw new HL7Exception(
+                    "OBX-5 is valued, but OBX-2 is not.  A datatype for OBX-5 must be specified using OBX-2.",
+                    ErrorCode.REQUIRED_FIELD_MISSING);
+            }
+        }
+
+        /// <summary>
+        /// Creates the empty value for one repetition of OBX-5, with the data type OBX-2 gives.
+        /// </summary>
+        private static IType CreateObx5Data(
+            Varies v,
+            IPrimitive obx2,
+            ISegment segment,
+            IModelClassFactory factory,
+            ParserOptions parserOptions)
+        {
+            UseDTInsteadOfDTMForEarlierVersionsOfHL7(segment, obx2);
+
+            var type = GetObx5Type(obx2, segment, factory, parserOptions);
+
+            if (type == null)
+            {
+                var obx1 = (IPrimitive)segment.GetField(1, 0);
+                var hl7Exception = new HL7Exception(
+                    $"'{obx2.Value}' in record {obx1.Value} is invalid for version {segment.Message.Version}");
+
+                hl7Exception.SegmentName = ((AbstractSegment)segment).GetStructureName();
+                hl7Exception.FieldPosition = 2;
+
+                throw hl7Exception;
+            }
+
+            var constructor = type.GetConstructor(new[] { typeof(IMessage), typeof(string) });
+            if (constructor != null)
+            {
+                return (IType)constructor.Invoke(new object[] { v.Message, v.Description });
+            }
+
+            constructor = type.GetConstructor(new[] { typeof(IMessage) });
+            return (IType)constructor.Invoke(new object[] { v.Message });
+        }
+
+        /// <summary>
+        /// Returns the first component of a pipe-delimited field as one value, with the subcomponent separator
+        /// as text.
+        /// </summary>
+        private static string JoinSubcomponents(string text, EncodingCharacters encodingCharacters)
+        {
+            var end = text.IndexOf(encodingCharacters.ComponentSeparator);
+            var parts = (end < 0 ? text : text.Substring(0, end)).Split(encodingCharacters.SubcomponentSeparator);
+            for (var i = 0; i < parts.Length; i++)
+            {
+                parts[i] = Escape.UnescapeText(parts[i], encodingCharacters);
+            }
+
+            return string.Join(encodingCharacters.SubcomponentSeparator.ToString(), parts);
+        }
+
+        /// <summary>
+        /// Returns the first component of a parsed field as one value, with the subcomponent separator as text,
+        /// or <see langword="null"/> if there is nothing to join.
+        /// </summary>
+        private static string JoinSubcomponents(Varies field)
+        {
+            var count = field.data == null ? 0 : Terser.NumSubComponents(field, 1);
+
+            // the standard subcomponents of a composite exist even when they have no value
+            while (count > 1 && Terser.GetPrimitive(field, 1, count).Value == null)
+            {
+                count--;
+            }
+
+            var separator = count > 1 ? GetSubcomponentSeparator(field.Message) : null;
+            if (separator == null)
+            {
+                return null;
+            }
+
+            var parts = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                parts[i] = Terser.GetPrimitive(field, 1, i + 1).Value;
+            }
+
+            return string.Join(separator, parts);
+        }
+
+        /// <summary>
+        /// Returns the subcomponent separator of the message, or <see langword="null"/> if MSH-2 has none.
+        /// </summary>
+        private static string GetSubcomponentSeparator(IMessage message)
+        {
+            var encodingCharacters = Terser.Get((ISegment)message.GetStructure(message.Names[0]), 2, 0, 1, 1);
+            if (string.IsNullOrEmpty(encodingCharacters))
+            {
+                return "&";
+            }
+
+            return encodingCharacters.Length < 4 ? null : encodingCharacters.Substring(3, 1);
         }
 
         /// <summary>
@@ -281,6 +390,39 @@ namespace NHapi.Base.Model
             {
                 obx2.Value = "DT";
             }
+        }
+
+        /// <summary>
+        /// Replaces the data as <see cref="Data"/> does, but with the first component as one value.
+        /// </summary>
+        /// <param name="newData">The new primitive.</param>
+        /// <param name="text">
+        /// The text this field was parsed from, or <see langword="null"/> to use the parsed subcomponents. Only
+        /// the text has the empty parts at the end, and it has nothing from an earlier parse.
+        /// </param>
+        /// <param name="encodingCharacters">The encoding characters of <paramref name="text"/>.</param>
+        private void SetJoinedData(IType newData, string text, EncodingCharacters encodingCharacters)
+        {
+            var value = text == null ? JoinSubcomponents(this) : JoinSubcomponents(text, encodingCharacters);
+            if (string.IsNullOrEmpty(value))
+            {
+                Data = newData;
+                return;
+            }
+
+            Terser.GetPrimitive(newData, 1, 1).Value = value;
+
+            var numComponents = Terser.NumComponents(data);
+            for (var i = 2; i <= numComponents; i++)
+            {
+                var numSubcomponents = Terser.NumSubComponents(data, i);
+                for (var j = 1; j <= numSubcomponents; j++)
+                {
+                    Terser.GetPrimitive(newData, i, j).Value = Terser.GetPrimitive(data, i, j).Value;
+                }
+            }
+
+            data = newData;
         }
     }
 }

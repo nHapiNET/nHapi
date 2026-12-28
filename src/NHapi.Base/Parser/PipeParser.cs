@@ -496,7 +496,7 @@ namespace NHapi.Base.Parser
             // set data type of OBX-5
             if (destination.GetType().FullName!.IndexOf("OBX", StringComparison.Ordinal) >= 0)
             {
-                Varies.FixOBX5(destination, Factory, parserOptions);
+                Varies.FixOBX5(destination, Factory, parserOptions, fields.Length > 5 ? fields[5] : null, encodingChars);
             }
         }
 

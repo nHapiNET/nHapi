@@ -10,6 +10,7 @@
             AllowUnknownVersions = false;
             DefaultObx2Type = null;
             InvalidObx2Type = null;
+            EscapeSubcomponentDelimiterInPrimitive = false;
             UnexpectedSegmentBehaviour = UnexpectedSegmentBehaviour.AddInline;
             NonGreedyMode = false;
             IncludeLongNameInEncodedXml = false;
@@ -72,6 +73,45 @@
         /// </para>
         /// </example>
         public string InvalidObx2Type { get; set; }
+
+        /// <summary>
+        /// <para>
+        /// If set to <see langword="true"/>, an unescaped subcomponent separator in the first component of
+        /// OBX-5 is read as text when the type of the field is a primitive, such as ST, TX, FT or NM. This is
+        /// useful when parsing messages from systems which do not escape ampersands, for example in web links.
+        /// </para>
+        /// <para>
+        /// If set to <see langword="false"/>, the separator starts a new subcomponent, as the standard
+        /// describes. The value of the field is then the text before the first separator.
+        /// </para>
+        /// <para>
+        /// The separator is escaped when the message is encoded, so the message isn't written back exactly as
+        /// it arrived. Other components, composite types and other fields are not affected.
+        /// </para>
+        /// <para>
+        /// <see cref="PipeParser"/>, <see cref="LegacyPipeParser"/>, <see cref="XMLParser"/> and
+        /// <see cref="LegacyXMLParser"/> use this option. <see cref="PreParser.PreParser"/> does not, and
+        /// always treats the separator as a separator.
+        /// </para>
+        /// </summary>
+        /// <example>
+        /// <para>
+        /// For example, if this property is set to <see langword="true"/>, and the following OBX segment is
+        /// encountered:
+        /// <code>
+        /// OBX||ST|||https://example.org/?x=1&amp;y=2
+        /// </code>
+        /// It will be parsed as though it had read:
+        /// <code>
+        /// OBX||ST|||https://example.org/?x=1\T\y=2
+        /// </code>
+        /// </para>
+        /// </example>
+        /// <remarks>
+        /// The default value is <see langword="false"/>. Only OBX-5 is affected, not every field with a
+        /// primitive type.
+        /// </remarks>
+        public bool EscapeSubcomponentDelimiterInPrimitive { get; set; }
 
         /// <summary>
         /// Gets or Sets the behaviour to use when parsing a message and a nonstandard segment is found.
