@@ -32,6 +32,11 @@ namespace NHapi.Base.Validation.Implementation
     /// A <see cref="IPrimitiveTypeRule"/> that validates primitive values
     /// using a regular expression.
     /// </summary>
+    /// <remarks>
+    /// A value passes when the expression matches any part of it. To check the whole value, start the
+    /// expression with <c>^</c> and end it with <c>\z</c>. An expression that ends with <c>$</c> also
+    /// accepts a line feed after the value. Null, empty and HL7 null ("") values always pass.
+    /// </remarks>
     /// <author><a href="mailto:bryan.tripp@uhn.on.ca">Bryan Tripp</a></author>
     /// <version>
     /// $Revision: 1.3 $ updated on $Date: 2005/06/14 20:15:12 $ by $Author: bryan_tripp $.

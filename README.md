@@ -48,7 +48,7 @@ For more options please read the [Getting Started](https://github.com/nHapiNET/n
 
 ## Customising Validation
 
-> `DefaultValidation(int maxFtLength)`, `UseLegacyTextTrimming` and `NoValidation` are new in the next release and aren't in 3.2.4. For equivalents that work on 3.2.4, see [Customising Validation](https://github.com/nHapiNET/nHapi/wiki/Customising-Validation) on the wiki.
+> `DefaultValidation(int maxFtLength)`, `UseLegacyTextTrimming`, `UseLegacyPatterns` and `NoValidation` are new in the next release and aren't in 3.2.4. For equivalents that work on 3.2.4, see [Customising Validation](https://github.com/nHapiNET/nHapi/wiki/Customising-Validation) on the wiki.
 
 Parsers apply `DefaultValidation` unless you set another `ValidationContext`. It limits value lengths to 65,536 characters for FT (formatted text) and 200 for ID and IS. It also trims leading whitespace from ST values, and from FT values in v2.2 to v2.5.1.
 
@@ -75,6 +75,15 @@ Some localisations allow longer FT values, for example large report text in OBX-
 
 ```csharp
 var parser = new PipeParser { ValidationContext = new DefaultValidation(16 * 1024 * 1024) };
+```
+
+`StrictValidation` adds checks on the format of SI, NM, DT, TM, TS and DTM values. Up to 3.2.4, any TM, TS or DTM value passed them. From the next release, a value such as `2024-04-01` or `2400` causes an error, because the standard doesn't allow it. To bring the old checks back while you deal with such values, set `UseLegacyPatterns`. The setting is temporary and will be removed in 4.0:
+
+```csharp
+var parser = new PipeParser
+{
+    ValidationContext = new StrictValidation { UseLegacyPatterns = true },
+};
 ```
 
 For full control, derive from `ValidationContextImpl` and add your own `RuleBinding` entries. The first argument scopes a rule to an HL7 version, such as `"2.3.1"`, or `"*"` for all versions.
