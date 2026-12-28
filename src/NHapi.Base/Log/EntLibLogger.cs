@@ -8,23 +8,29 @@ namespace NHapi.Base.Log
     /// </summary>
     internal class EntLibLogger : ILog
     {
+        /// <inheritdoc />
+        public bool DebugEnabled => IsEnabled(TraceLevel.Verbose);
+
+        /// <inheritdoc />
+        public bool ErrorEnabled => IsEnabled(TraceLevel.Error);
+
+        /// <inheritdoc />
+        public bool FatalEnabled => IsEnabled(TraceLevel.Error);
+
+        /// <inheritdoc />
+        public bool InfoEnabled => IsEnabled(TraceLevel.Info);
+
+        /// <inheritdoc />
+        public bool TraceEnabled => IsEnabled(TraceLevel.Info);
+
+        /// <inheritdoc />
+        public bool WarnEnabled => IsEnabled(TraceLevel.Warning);
+
         /// <summary>
-        /// EntLib does not allow us to check for DebugEnabled, so we return true always.
-        /// This can be filtered out at the configuration level.
+        /// Gets the "nHapi" switch, which decides both what is written and what the
+        /// <c>Enabled</c> properties report.
         /// </summary>
-        public bool DebugEnabled => false;
-
-        public bool ErrorEnabled => false;
-
-        public bool FatalEnabled => false;
-
-        public bool InfoEnabled => false;
-
-        public bool TraceEnabled => false;
-
-        public bool WarnEnabled => false;
-
-        private static TraceSwitch TraceSwitch { get; } = new TraceSwitch("nHapi", "nHapi Trace Switch");
+        internal static TraceSwitch TraceSwitch { get; } = new TraceSwitch("nHapi", "nHapi Trace Switch");
 
         public void Debug(object message)
         {
@@ -89,6 +95,11 @@ namespace NHapi.Base.Log
             WriteLog(message, t, TraceLevel.Warning);
         }
 
+        private static bool IsEnabled(TraceLevel severity)
+        {
+            return TraceSwitch.Level >= severity;
+        }
+
         private static void WriteLog(object message, Exception t, TraceLevel severity)
         {
             WriteLog(message, t, severity, null);
@@ -96,7 +107,7 @@ namespace NHapi.Base.Log
 
         private static void WriteLog(object message, Exception t, TraceLevel severity, string category)
         {
-            if (TraceSwitch.Level >= severity)
+            if (IsEnabled(severity))
             {
                 Exception ex;
                 if (message == null)

@@ -240,20 +240,21 @@ namespace NHapi.Base.Parser
                     var classNameToTry = p + subpackage + "." + name;
 
                     classNameToTry = AddAssemblyName(p, classNameToTry);
-                    if (Log.DebugEnabled)
-                    {
-                        Log.Debug("Trying to load: " + classNameToTry);
-                    }
-
                     compClass = Type.GetType(classNameToTry);
-                    if (Log.DebugEnabled)
-                    {
-                        Log.Debug("Loaded: " + classNameToTry + " class: " + compClass);
-                    }
                 }
                 catch (Exception)
                 {
                     /* just try next one */
+                }
+
+                // Outside the try, so that a listener which throws can't change the class. The name comes
+                // from the message and may hold patient data, so it is only logged once it matches a class.
+                if (Log.DebugEnabled)
+                {
+                    Log.Debug(
+                        compClass == null
+                            ? $"No {subpackage} class found in package {packages[c]}"
+                            : $"Found class {compClass.FullName}");
                 }
 
                 c++;

@@ -413,7 +413,8 @@ namespace NHapi.Base.Util
             var ind = GetIndices(spec);
             if (log.DebugEnabled)
             {
-                log.Debug($"Setting {spec} seg: {segment.GetStructureName()} ind: {ind[0]} {ind[1]} {ind[2]} {ind[3]}");
+                // The name of a nonstandard segment comes from the message, so only its class is logged.
+                log.Debug($"Setting {spec} seg: {segment.GetType().Name} ind: {ind[0]} {ind[1]} {ind[2]} {ind[3]}");
             }
 
             Set(segment, ind[0], ind[1], ind[2], ind[3], valueRenamed);
