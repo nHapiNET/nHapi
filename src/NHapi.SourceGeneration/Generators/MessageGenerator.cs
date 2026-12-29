@@ -395,7 +395,7 @@ namespace NHapi.SourceGeneration.Generators
             // the "choice" directives are not structures, the message class structure has to include all choices,
             // but we flag the segments within a choice so the parser can accept any of them as the start of a group.
             // if this is enforced (i.e. exception thrown if >1 choice populated) this will have to be done separately.
-            return ResolveChoices(definitions);
+            return ResolveChoices(DatabaseCorrections.CorrectSegments(message, version, definitions));
         }
 
         /// <summary> Returns an SQL query with which to get a list of the segments that

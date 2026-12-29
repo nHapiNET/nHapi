@@ -47,6 +47,33 @@ namespace NHapi.SourceGeneration.Generators
             return group;
         }
 
+        /// <summary>
+        /// Returns the segments and group markers of a message in order, with any that the database leaves out.
+        /// </summary>
+        /// <param name="message">The message structure name.</param>
+        /// <param name="version">The HL7 version.</param>
+        /// <param name="definitions">The segments and group markers from the database.</param>
+        public static IReadOnlyList<SegmentDef> CorrectSegments(
+            string message,
+            string version,
+            IReadOnlyList<SegmentDef> definitions)
+        {
+            // v2.5.1, 4.13.6: the notes after RXE are missing. v2.5 and v2.6 have them.
+            if (version == "2.5.1" && message == "RRE_O12")
+            {
+                var result = definitions.ToList();
+                var next = result.FindIndex(definition => definition.Name == "RXE") + 1;
+                if (next > 0 && result.ElementAtOrDefault(next)?.Name != "NTE")
+                {
+                    result.Insert(next, new SegmentDef("NTE", string.Empty, false, true, "Notes and Comments"));
+                }
+
+                return result;
+            }
+
+            return definitions;
+        }
+
         private static IEnumerable<SegmentElement> GetMissingFields(string segment, string version)
         {
             // v2.8.1, 11.8.1.18: the database has no row for RF1-18. The attribute table in 11.8.1 misprints
