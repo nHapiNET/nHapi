@@ -47,6 +47,38 @@ namespace NHapi.SourceGeneration.Generators
             return group;
         }
 
+        /// <summary>
+        /// Returns the event map with the structures of <see cref="EventMappingCorrections"/>, followed by the
+        /// events that the database leaves out. A corrected event that the database repeats is returned once.
+        /// </summary>
+        /// <param name="version">The HL7 version.</param>
+        /// <param name="mappings">The events (e.g. ADT_A04) and their message structures from the database.</param>
+        public static IReadOnlyList<KeyValuePair<string, string>> CorrectEventMappings(
+            string version,
+            IEnumerable<KeyValuePair<string, string>> mappings)
+        {
+            var corrections = EventMappingCorrections.Get(version).ToList();
+            var structures = corrections.ToDictionary(correction => correction.Key, correction => correction.Value);
+            var corrected = new HashSet<string>();
+            var result = new List<KeyValuePair<string, string>>();
+
+            foreach (var mapping in mappings)
+            {
+                if (!structures.TryGetValue(mapping.Key, out var structure))
+                {
+                    result.Add(mapping);
+                }
+                else if (corrected.Add(mapping.Key))
+                {
+                    result.Add(new KeyValuePair<string, string>(mapping.Key, structure));
+                }
+            }
+
+            result.AddRange(corrections.Where(correction => !corrected.Contains(correction.Key)));
+
+            return result;
+        }
+
         private static IEnumerable<SegmentElement> GetMissingFields(string segment, string version)
         {
             // v2.8.1, 11.8.1.18: the database has no row for RF1-18. The attribute table in 11.8.1 misprints
