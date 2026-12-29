@@ -1,5 +1,6 @@
 namespace NHapi.SourceGeneration.Generators
 {
+    using System.Collections.Generic;
     using System.Data.Common;
     using System.IO;
     using System.Text;
@@ -41,12 +42,18 @@ namespace NHapi.SourceGeneration.Generators
             }
             else
             {
+                var mappings = new List<KeyValuePair<string, string>>();
                 while (rs.Read())
                 {
                     var messageType = $"{rs["message_typ_snd"]}_{rs["event_code"]}";
                     var structure = (string)rs["message_structure_snd"];
 
-                    stringBuilder.Append($"{messageType} {structure}\n");
+                    mappings.Add(new KeyValuePair<string, string>(messageType, structure));
+                }
+
+                foreach (var mapping in DatabaseCorrections.CorrectEventMappings(version, mappings))
+                {
+                    stringBuilder.Append($"{mapping.Key} {mapping.Value}\n");
                 }
             }
 

@@ -28,6 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Generators\EventMappingCorrections.txt" LogicalName="NHapi.SourceGeneration.Generators.EventMappingCorrections.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="NHapi.NUnit.SourceGeneration" />
   </ItemGroup>
 
