@@ -77,12 +77,10 @@ namespace NHapi.SourceGeneration.Generators
                 temp_OleDbCommand.CommandText = sql;
                 var rs = temp_OleDbCommand.ExecuteReader();
 
-                var messages = new List<string>();
-                var chapters = new List<string>();
+                var messages = new List<KeyValuePair<string, string>>();
                 while (rs.Read())
                 {
-                    messages.Add(Convert.ToString(rs[1 - 1]));
-                    chapters.Add(Convert.ToString(rs[2 - 1]));
+                    messages.Add(new KeyValuePair<string, string>(Convert.ToString(rs[0]), Convert.ToString(rs[1])));
                 }
 
                 rs.Close();
@@ -93,12 +91,7 @@ namespace NHapi.SourceGeneration.Generators
                     Log.Warn("No version " + version + " messages found in database " + conn.Database);
                 }
 
-                for (var i = 0; i < messages.Count; i++)
-                {
-                    var message = messages[i];
-                    var chapter = chapters[i];
-                    Make(message, baseDirectory, chapter, version);
-                }
+                MakeAll(baseDirectory, version, messages, ReadSegments);
             }
         }
 
@@ -109,49 +102,7 @@ namespace NHapi.SourceGeneration.Generators
         /// </summary>
         public static void Make(string message, string baseDirectory, string chapter, string version)
         {
-            try
-            {
-                var segments = GetSegments(message, version);
-
-                // System.out.println("Making: " + message + " with " + segments.length + " segments (not writing message code - just groups)");
-                var group = GroupGenerator.GetGroupDef(segments, null, baseDirectory, version, message);
-                var contents = group.Structures;
-
-                // make base directory
-                if (!(baseDirectory.EndsWith("\\") || baseDirectory.EndsWith("/")))
-                {
-                    baseDirectory += Path.DirectorySeparatorChar;
-                }
-
-                var targetDir =
-                    SourceGenerator.MakeDirectory(
-                        Path.Combine(baseDirectory, PackageManager.GetVersionPackagePath(version), "Message"));
-
-                var targetFile = Path.Combine(targetDir.FullName, $"{message}.cs");
-
-                var stringBuilder = new StringBuilder();
-
-                stringBuilder.Append(MakePreamble(contents, message, chapter, version));
-                stringBuilder.Append(MakeConstructor(contents, message, version));
-                for (var i = 0; i < contents.Length; i++)
-                {
-                    var groupAccessor = GroupGenerator.MakeAccessor(@group, i);
-                    stringBuilder.Append(groupAccessor);
-                }
-
-                // add implementation of model.control interface, if any
-                stringBuilder.Append("}\n"); // End class
-                stringBuilder.Append("}\n"); // End namespace
-
-                FileAbstraction.WriteAllBytes(targetFile, Encoding.UTF8.GetBytes(stringBuilder.ToString()));
-            }
-            catch (Exception e)
-            {
-                Log.Error("Error while creating source code", e);
-
-                Log.Warn("Warning: could not write source code for message structure " + message + " - " + e.GetType().FullName +
-                            ": " + e.Message);
-            }
+            Make(message, baseDirectory, chapter, version, ReadSegments);
         }
 
         /// <summary> Returns header material for the source code of a Message class (including
@@ -285,6 +236,27 @@ namespace NHapi.SourceGeneration.Generators
         }
 
         /// <summary>
+        /// Creates and writes source code for the given messages and their groups.
+        /// </summary>
+        /// <param name="baseDirectory">The directory to write to.</param>
+        /// <param name="version">The HL7 version.</param>
+        /// <param name="messages">The message structures in the database, each with its section in the standard.</param>
+        /// <param name="readSegments">
+        /// Reads the segments and group markers of a message structure from the database, given its name and version.
+        /// </param>
+        internal static void MakeAll(
+            string baseDirectory,
+            string version,
+            IEnumerable<KeyValuePair<string, string>> messages,
+            Func<string, string, IReadOnlyList<SegmentDef>> readSegments)
+        {
+            foreach (var message in DatabaseCorrections.CorrectMessages(version, messages))
+            {
+                Make(message.Key, baseDirectory, message.Value, version, readSegments);
+            }
+        }
+
+        /// <summary>
         /// Removes the choice markers from a list of segments and group markers, and flags the segments that
         /// are alternatives with <see cref="SegmentDef.IsChoice"/>.
         /// </summary>
@@ -312,6 +284,64 @@ namespace NHapi.SourceGeneration.Generators
                     def.Description))
                 .Where(def => def.Name is not ("<" or "|" or ">"))
                 .ToArray();
+        }
+
+        /// <summary>
+        /// Creates source code for a message structure, from the segments that <paramref name="readSegments"/> gives.
+        /// </summary>
+        private static void Make(
+            string message,
+            string baseDirectory,
+            string chapter,
+            string version,
+            Func<string, string, IReadOnlyList<SegmentDef>> readSegments)
+        {
+            try
+            {
+                // the "choice" directives are not structures, the message class structure has to include all choices,
+                // but we flag the segments within a choice so the parser can accept any of them as the start of a group.
+                // if this is enforced (i.e. exception thrown if >1 choice populated) this will have to be done separately.
+                var segments = ResolveChoices(DatabaseCorrections.CorrectSegments(message, version, readSegments(message, version)));
+
+                // System.out.println("Making: " + message + " with " + segments.length + " segments (not writing message code - just groups)");
+                var group = GroupGenerator.GetGroupDef(segments, null, baseDirectory, version, message);
+                var contents = group.Structures;
+
+                // make base directory
+                if (!(baseDirectory.EndsWith("\\") || baseDirectory.EndsWith("/")))
+                {
+                    baseDirectory += Path.DirectorySeparatorChar;
+                }
+
+                var targetDir =
+                    SourceGenerator.MakeDirectory(
+                        Path.Combine(baseDirectory, PackageManager.GetVersionPackagePath(version), "Message"));
+
+                var targetFile = Path.Combine(targetDir.FullName, $"{message}.cs");
+
+                var stringBuilder = new StringBuilder();
+
+                stringBuilder.Append(MakePreamble(contents, message, chapter, version));
+                stringBuilder.Append(MakeConstructor(contents, message, version));
+                for (var i = 0; i < contents.Length; i++)
+                {
+                    var groupAccessor = GroupGenerator.MakeAccessor(@group, i);
+                    stringBuilder.Append(groupAccessor);
+                }
+
+                // add implementation of model.control interface, if any
+                stringBuilder.Append("}\n"); // End class
+                stringBuilder.Append("}\n"); // End namespace
+
+                FileAbstraction.WriteAllBytes(targetFile, Encoding.UTF8.GetBytes(stringBuilder.ToString()));
+            }
+            catch (Exception e)
+            {
+                Log.Error("Error while creating source code", e);
+
+                Log.Warn("Warning: could not write source code for message structure " + message + " - " + e.GetType().FullName +
+                            ": " + e.Message);
+            }
         }
 
         /// <summary>
@@ -361,13 +391,9 @@ namespace NHapi.SourceGeneration.Generators
 
         /// <summary> Queries the normative database for a list of segments comprising
         /// the message structure.  The returned list may also contain strings
-        /// that denote repetition and optionality.  Choice indicators (i.e. begin choice,
-        /// next choice, end choice) for alternative segments are not returned as structures, so
-        /// that the class structure allows all choices, but the alternative segments are flagged
-        /// with <see cref="SegmentDef.IsChoice"/>.  The matter of enforcing that only a single
-        /// choice is populated can't be handled by the class structure, and should be handled elsewhere.
+        /// that denote repetition, optionality and choices.
         /// </summary>
-        private static SegmentDef[] GetSegments(string message, string version)
+        private static IReadOnlyList<SegmentDef> ReadSegments(string message, string version)
         {
             var sql = GetSegmentListQuery(message, version);
 
@@ -392,10 +418,7 @@ namespace NHapi.SourceGeneration.Generators
 
             rs.Close();
 
-            // the "choice" directives are not structures, the message class structure has to include all choices,
-            // but we flag the segments within a choice so the parser can accept any of them as the start of a group.
-            // if this is enforced (i.e. exception thrown if >1 choice populated) this will have to be done separately.
-            return ResolveChoices(DatabaseCorrections.CorrectSegments(message, version, definitions));
+            return definitions;
         }
 
         /// <summary> Returns an SQL query with which to get a list of the segments that

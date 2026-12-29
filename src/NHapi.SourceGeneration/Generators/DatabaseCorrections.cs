@@ -29,6 +29,41 @@ namespace NHapi.SourceGeneration.Generators
         }
 
         /// <summary>
+        /// Returns the message structures to generate, each with its section in the standard.
+        /// </summary>
+        /// <param name="version">The HL7 version.</param>
+        /// <param name="messages">The message structures from the database, each with its section.</param>
+        public static IEnumerable<KeyValuePair<string, string>> CorrectMessages(
+            string version,
+            IEnumerable<KeyValuePair<string, string>> messages)
+        {
+            // v2.5.1, 4.13.17: the database lists RDR_RDR twice, once without its section.
+            return version == "2.5.1"
+                ? messages.Where(message => message.Key != "RDR_RDR")
+                    .Concat(new[] { new KeyValuePair<string, string>("RDR_RDR", "4.13.17") })
+                : messages;
+        }
+
+        /// <summary>
+        /// Returns the segments and group markers of a message in order, with corrections where the database is wrong.
+        /// </summary>
+        /// <param name="message">The message structure name.</param>
+        /// <param name="version">The HL7 version.</param>
+        /// <param name="definitions">The segments and group markers from the database.</param>
+        public static IReadOnlyList<SegmentDef> CorrectSegments(
+            string message,
+            string version,
+            IReadOnlyList<SegmentDef> definitions)
+        {
+            return (version, message) switch
+            {
+                ("2.5.1", "RDR_RDR") => GetRdrRdrSegments(), // v2.5.1, 4.13.17
+                ("2.5.1", "RRE_O12") => AddNotesAfterRxe(definitions), // v2.5.1, 4.13.6
+                _ => definitions,
+            };
+        }
+
+        /// <summary>
         /// Returns the name to use for a group that is nested in another group.
         /// </summary>
         /// <param name="message">The message structure name.</param>
@@ -48,30 +83,61 @@ namespace NHapi.SourceGeneration.Generators
         }
 
         /// <summary>
-        /// Returns the segments and group markers of a message in order, with any that the database leaves out.
+        /// Adds the notes after RXE. v2.5 and v2.6 have them, but the database leaves them out in v2.5.1.
         /// </summary>
-        /// <param name="message">The message structure name.</param>
-        /// <param name="version">The HL7 version.</param>
-        /// <param name="definitions">The segments and group markers from the database.</param>
-        public static IReadOnlyList<SegmentDef> CorrectSegments(
-            string message,
-            string version,
-            IReadOnlyList<SegmentDef> definitions)
+        private static IReadOnlyList<SegmentDef> AddNotesAfterRxe(IEnumerable<SegmentDef> definitions)
         {
-            // v2.5.1, 4.13.6: the notes after RXE are missing. v2.5 and v2.6 have them.
-            if (version == "2.5.1" && message == "RRE_O12")
+            var result = definitions.ToList();
+            var next = result.FindIndex(definition => definition.Name == "RXE") + 1;
+            if (next > 0 && result.ElementAtOrDefault(next)?.Name != "NTE")
             {
-                var result = definitions.ToList();
-                var next = result.FindIndex(definition => definition.Name == "RXE") + 1;
-                if (next > 0 && result.ElementAtOrDefault(next)?.Name != "NTE")
-                {
-                    result.Insert(next, new SegmentDef("NTE", string.Empty, false, true, "Notes and Comments"));
-                }
-
-                return result;
+                result.Insert(next, new SegmentDef("NTE", string.Empty, false, true, "Notes and Comments"));
             }
 
-            return definitions;
+            return result;
+        }
+
+        /// <summary>
+        /// Returns the layout of RDR_RDR in v2.5.1, 4.13.17, with the same structure and group names as in v2.5.
+        /// The database mixes it with the one in 5.9.1.1, so its groups aren't nested properly.
+        /// </summary>
+        private static IReadOnlyList<SegmentDef> GetRdrRdrSegments()
+        {
+            return new[]
+            {
+                Segment("MSH", true, false, "Message Header"),
+                Segment("MSA", true, false, "Message Acknowledgment"),
+                Segment("ERR", false, true, "Error"),
+                Segment("SFT", false, true, "Software Segment"),
+                GroupMarker("{", "DEFINITION"),
+                Segment("QRD", true, false, "Original-Style Query Definition"),
+                Segment("QRF", false, false, "Original style query filter"),
+                GroupMarker("[", "PATIENT"),
+                Segment("PID", true, false, "Patient Identification"),
+                Segment("NTE", false, true, "Notes and Comments"),
+                GroupMarker("]", "PATIENT"),
+                GroupMarker("{", "ORDER"),
+                Segment("ORC", true, false, "Common Order"),
+                GroupMarker("[", "ENCODING"),
+                Segment("RXE", true, false, "Pharmacy/Treatment Encoded Order"),
+                Segment("RXR", true, true, "Pharmacy/Treatment Route"),
+                Segment("RXC", false, true, "Pharmacy/Treatment Component Order"),
+                GroupMarker("]", "ENCODING"),
+                GroupMarker("{", "DISPENSE"),
+                Segment("RXD", true, false, "Pharmacy/Treatment Dispense"),
+                Segment("RXR", true, true, "Pharmacy/Treatment Route"),
+                Segment("RXC", false, true, "Pharmacy/Treatment Component Order"),
+                GroupMarker("}", "DISPENSE"),
+                GroupMarker("}", "ORDER"),
+                GroupMarker("}", "DEFINITION"),
+                Segment("DSC", false, false, "Continuation Pointer"),
+            };
+
+            static SegmentDef Segment(string name, bool required, bool repeating, string description) =>
+                new SegmentDef(name, string.Empty, required, repeating, description);
+
+            static SegmentDef GroupMarker(string marker, string groupName) =>
+                new SegmentDef(marker, groupName, true, false, string.Empty);
         }
 
         private static IEnumerable<SegmentElement> GetMissingFields(string segment, string version)
