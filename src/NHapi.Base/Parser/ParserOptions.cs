@@ -77,12 +77,17 @@
         /// <summary>
         /// <para>
         /// If set to <see langword="true"/>, an unescaped subcomponent separator in the first component of
-        /// OBX-5 is read as text when the type of the field is a primitive, such as ST, TX, FT or NM. This is
-        /// useful when parsing messages from systems which do not escape ampersands, for example in web links.
+        /// OBX-5 or MFE-4 is read as text when the type of the field is a primitive, such as ST, TX, FT or NM.
+        /// This is useful when parsing messages from systems which do not escape ampersands, for example in web
+        /// links.
         /// </para>
         /// <para>
         /// If set to <see langword="false"/>, the separator starts a new subcomponent, as the standard
         /// describes. The value of the field is then the text before the first separator.
+        /// </para>
+        /// <para>
+        /// The type of OBX-5 is given by OBX-2, and the type of MFE-4 by the same repetition of MFE-5, from
+        /// v2.3.1. A repetition of MFE-4 without a known type in MFE-5 is not affected.
         /// </para>
         /// <para>
         /// The separator is escaped when the message is encoded, so the message isn't written back exactly as
@@ -108,8 +113,8 @@
         /// </para>
         /// </example>
         /// <remarks>
-        /// The default value is <see langword="false"/>. Only OBX-5 is affected, not every field with a
-        /// primitive type.
+        /// The default value is <see langword="false"/>. Only OBX-5 and MFE-4 are affected, not every field
+        /// with a primitive type.
         /// </remarks>
         public bool EscapeSubcomponentDelimiterInPrimitive { get; set; }
 

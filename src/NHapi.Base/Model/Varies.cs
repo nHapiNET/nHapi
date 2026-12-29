@@ -29,6 +29,7 @@ namespace NHapi.Base.Model
 {
     using System;
     using System.Linq;
+    using System.Threading;
 
     using NHapi.Base.Log;
     using NHapi.Base.Parser;
@@ -188,9 +189,7 @@ namespace NHapi.Base.Model
                 // get unqualified class name
                 var obx2 = (IPrimitive)segment.GetField(2, 0);
                 var joinSubcomponents = parserOptions?.EscapeSubcomponentDelimiterInPrimitive == true;
-                var texts = joinSubcomponents && fieldText != null
-                    ? PipeParser.Split(fieldText, encodingCharacters.RepetitionSeparator)
-                    : null;
+                var texts = joinSubcomponents ? SplitRepetitions(fieldText, encodingCharacters) : null;
 
                 var repetitions = segment.GetField(5);
                 for (var i = 0; i < repetitions.Length; i++)
@@ -205,14 +204,7 @@ namespace NHapi.Base.Model
                     }
 
                     var data = CreateObx5Data(v, obx2, segment, factory, parserOptions);
-                    if (joinSubcomponents && data is IPrimitive)
-                    {
-                        v.SetJoinedData(data, texts?.ElementAtOrDefault(i), encodingCharacters);
-                    }
-                    else
-                    {
-                        v.Data = data;
-                    }
+                    v.SetTypedData(data, joinSubcomponents, texts?.ElementAtOrDefault(i), encodingCharacters);
                 }
             }
             catch (HL7Exception e)
@@ -226,6 +218,167 @@ namespace NHapi.Base.Model
                     ErrorCode.APPLICATION_INTERNAL_ERROR,
                     e);
             }
+        }
+
+        /// <summary>
+        /// Sets the data types of the fields whose type is given by another field of the segment: OBX-5, from
+        /// OBX-2, and MFE-4, from MFE-5. Other segments are left alone.
+        /// </summary>
+        /// <param name="segment"><see cref="ISegment"/> instance.</param>
+        /// <param name="factory"><see cref="IModelClassFactory"/> to be used.</param>
+        /// <param name="parserOptions"><see cref="ParserOptions"/> to be used.</param>
+        /// <param name="fieldTexts">
+        /// The pipe-delimited texts the fields were parsed from, with field 1 at index 1, or
+        /// <see langword="null"/> if there are none.
+        /// </param>
+        /// <param name="encodingCharacters">
+        /// The encoding characters of <paramref name="fieldTexts"/>, or <see langword="null"/> if there are none.
+        /// </param>
+        internal static void FixFieldTypes(
+            ISegment segment,
+            IModelClassFactory factory,
+            ParserOptions parserOptions,
+            string[] fieldTexts,
+            EncodingCharacters encodingCharacters)
+        {
+            if (segment.GetType().FullName.IndexOf("OBX", StringComparison.Ordinal) >= 0)
+            {
+                FixOBX5(segment, factory, parserOptions, fieldTexts?.ElementAtOrDefault(5), encodingCharacters);
+            }
+
+            if (IsMfe(segment))
+            {
+                FixMFE4(segment, factory, parserOptions, fieldTexts?.ElementAtOrDefault(4), encodingCharacters);
+            }
+        }
+
+        /// <summary>
+        /// Makes MFE-4 generic again if an earlier parse gave it a type, because the segment about to be parsed
+        /// into the same object can have another type in MFE-5. The values are kept.
+        /// </summary>
+        /// <param name="segment">The segment, which is left alone if it isn't an MFE.</param>
+        internal static void ClearMFE4Type(ISegment segment)
+        {
+            if (!IsMfe(segment))
+            {
+                return;
+            }
+
+            foreach (var v in segment.GetField(4).OfType<Varies>())
+            {
+                if (v.data is IComposite && !(v.data is GenericComposite))
+                {
+                    v.Data = new GenericComposite(v.Message);
+                }
+                else if (v.data is IPrimitive && !(v.data is GenericPrimitive))
+                {
+                    v.Data = new GenericPrimitive(v.Message);
+                }
+            }
+        }
+
+        private static bool IsMfe(ISegment segment)
+        {
+            return segment.GetType().Name == "MFE";
+        }
+
+        /// <summary>
+        /// Sets the data type of each repetition of MFE-4 to the value of the same repetition of MFE-5, which
+        /// v2.3.1 added. A repetition without a type in MFE-5, or with one that isn't known, is left as it is.
+        /// </summary>
+        private static void FixMFE4(
+            ISegment segment,
+            IModelClassFactory factory,
+            ParserOptions parserOptions,
+            string fieldText,
+            EncodingCharacters encodingCharacters)
+        {
+            // the v2.2 and v2.3 models have a CE and no MFE-5, which asking for it would add to the segment
+            var keys = segment.GetField(4).OfType<Varies>().ToArray();
+            if (keys.Length == 0)
+            {
+                return;
+            }
+
+            var keyTypes = segment.GetField(5);
+            var joinSubcomponents = parserOptions?.EscapeSubcomponentDelimiterInPrimitive == true;
+            var texts = joinSubcomponents ? SplitRepetitions(fieldText, encodingCharacters) : null;
+
+            for (var i = 0; i < keys.Length && i < keyTypes.Length; i++)
+            {
+                var data = CreateMfe4Data(keys[i], keyTypes[i] as IPrimitive, segment, factory);
+                if (data == null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    keys[i].SetTypedData(data, joinSubcomponents, texts?.ElementAtOrDefault(i), encodingCharacters);
+                }
+                catch (HL7Exception e)
+                {
+                    // the value breaks a validation rule of its type
+                    e.SegmentName = segment.GetStructureName();
+                    e.FieldPosition = 4;
+                    throw;
+                }
+                catch (Exception e) when (!IsFatal(e))
+                {
+                    // a custom type which can't take the value, so the field keeps its generic one
+                    Log.Debug($"Can't set the data type of MFE-4: {e.GetType().FullName}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Creates the empty value for one repetition of MFE-4, with the data type MFE-5 gives, or returns
+        /// <see langword="null"/> if there is no such type or it can't be created. A custom factory can throw
+        /// any exception or return any type, and none of them is a reason to reject the message.
+        /// </summary>
+        private static IType CreateMfe4Data(Varies v, IPrimitive mfe5, ISegment segment, IModelClassFactory factory)
+        {
+            if (string.IsNullOrEmpty(mfe5?.Value))
+            {
+                return null;
+            }
+
+            try
+            {
+                var type = factory.GetTypeClass(mfe5.Value, segment.Message.Version);
+                return typeof(IType).IsAssignableFrom(type) ? CreateData(v, type) : null;
+            }
+            catch (Exception e) when (!IsFatal(e))
+            {
+                Log.Debug($"Can't create the data type of MFE-4: {e.GetType().FullName}");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Whether the exception, or one that caused it, means that the process can't safely go on.
+        /// </summary>
+        private static bool IsFatal(Exception exception)
+        {
+            for (var e = exception; e != null; e = e.InnerException)
+            {
+                if (e is OutOfMemoryException || e is AccessViolationException || e is ThreadAbortException)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Splits the text of a field into its repetitions. There are none if there is no text.
+        /// </summary>
+        private static string[] SplitRepetitions(string fieldText, EncodingCharacters encodingCharacters)
+        {
+            return fieldText == null
+                ? new string[0]
+                : PipeParser.Split(fieldText, encodingCharacters.RepetitionSeparator);
         }
 
         /// <summary>
@@ -267,6 +420,14 @@ namespace NHapi.Base.Model
                 throw hl7Exception;
             }
 
+            return CreateData(v, type);
+        }
+
+        /// <summary>
+        /// Creates an empty value of the given type for the field.
+        /// </summary>
+        private static IType CreateData(Varies v, Type type)
+        {
             var constructor = type.GetConstructor(new[] { typeof(IMessage), typeof(string) });
             if (constructor != null)
             {
@@ -389,6 +550,33 @@ namespace NHapi.Base.Model
             if (useDTInsteadOfDTM)
             {
                 obx2.Value = "DT";
+            }
+        }
+
+        /// <summary>
+        /// Replaces the data with a value of the type another field gives, keeping the parsed values.
+        /// </summary>
+        /// <param name="newData">The new, empty value.</param>
+        /// <param name="joinSubcomponents">
+        /// Whether <see cref="ParserOptions.EscapeSubcomponentDelimiterInPrimitive"/> is on.
+        /// </param>
+        /// <param name="text">
+        /// The text this field was parsed from, or <see langword="null"/> if there is none.
+        /// </param>
+        /// <param name="encodingCharacters">The encoding characters of <paramref name="text"/>.</param>
+        private void SetTypedData(
+            IType newData,
+            bool joinSubcomponents,
+            string text,
+            EncodingCharacters encodingCharacters)
+        {
+            if (joinSubcomponents && newData is IPrimitive)
+            {
+                SetJoinedData(newData, text, encodingCharacters);
+            }
+            else
+            {
+                Data = newData;
             }
         }
 
