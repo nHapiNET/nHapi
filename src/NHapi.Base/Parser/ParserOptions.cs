@@ -18,6 +18,7 @@
             XmlNodeNamesToDisableWhitespaceTrimming = new HashSet<string>(StringComparer.Ordinal);
             PrettyPrintEncodedXml = true;
             EscapeAllEscapeCharactersOnEncode = false;
+            UseLegacyXmlGroupNames = false;
         }
 
         /// <summary>
@@ -247,5 +248,36 @@
         /// planned to change to <see langword="true"/> in a future major version.
         /// </remarks>
         public bool EscapeAllEscapeCharactersOnEncode { get; set; }
+
+        /// <summary>
+        /// <para>
+        /// If set to <see langword="true"/>, the <see cref="DefaultXMLParser"/> writes groups with a name of
+        /// four letters or fewer with the element names that nHapi used before 3.3.0, such as <c>GOA</c>,
+        /// <c>GIV</c> and <c>MF</c>.
+        /// </para>
+        /// <para>
+        /// If set to <see langword="false"/>, it writes the names that HL7 defines, such as
+        /// <c>PGL_PC6.GOAL</c>, <c>RGV_O15.GIVE</c> and <c>MFN_M01.MF</c>.
+        /// </para>
+        /// <para>
+        /// Use this when the XML is read by a system with nHapi before 3.3.0. Those versions only know the old
+        /// names, and leave out groups with the right names without an error. Turn it off when all readers have
+        /// been updated.
+        /// </para>
+        /// <para>
+        /// This setting applies only to encoding with <see cref="DefaultXMLParser"/>, which reads both names
+        /// in any case. It has no effect on <see cref="LegacyDefaultXMLParser"/>.
+        /// </para>
+        /// </summary>
+        /// <example>
+        /// <code>
+        /// var options = new ParserOptions { UseLegacyXmlGroupNames = true };
+        /// var xml = new DefaultXMLParser().Encode(message, options);
+        /// </code>
+        /// </example>
+        /// <remarks>
+        /// The default value is <see langword="false"/>. This setting is temporary and will be removed in 4.0.
+        /// </remarks>
+        public bool UseLegacyXmlGroupNames { get; set; }
     }
 }

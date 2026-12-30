@@ -31,7 +31,7 @@ namespace NHapi.Base.Parser
     {
         private static readonly IHapiLog Log = HapiLogFactory.GetHapiLog(typeof(DefaultXMLParser));
 
-        private static readonly HashSet<string> ForceGroupNames = new HashSet<string> { "DIET" };
+        private static readonly HashSet<string> ForceGroupNames = new HashSet<string> { "DIET", "GIVE", "GOAL", "MF", "QBP" };
 
         /// <summary>Creates a new instance of DefaultXMLParser. </summary>
         public DefaultXMLParser()
@@ -102,6 +102,8 @@ namespace NHapi.Base.Parser
         /// <inheritdoc/>
         public override XmlDocument EncodeDocument(IMessage source, ParserOptions parserOptions)
         {
+            parserOptions ??= DefaultParserOptions;
+
             var messageClassName = source.GetType().FullName;
             var messageName = messageClassName!.Substring(messageClassName.LastIndexOf('.') + 1);
 
@@ -175,6 +177,10 @@ namespace NHapi.Base.Parser
         /// If it looks like a segment name (ie: has 3 characters), no change is made.
         /// </para>
         /// </summary>
+        /// <remarks>
+        /// A name alone doesn't always say whether it belongs to a group or a segment. PSG is both in EHC_E02,
+        /// and is treated as a segment here. The parser itself uses the kind of structure, not this method.
+        /// </remarks>
         protected internal static string MakeGroupElementName(string messageName, string className)
         {
             string ret;
@@ -197,6 +203,100 @@ namespace NHapi.Base.Parser
             }
 
             return ret;
+        }
+
+        /// <summary>
+        /// Returns the element name of a group (message name, dot, group name) or of a segment (its three
+        /// letter name, without the number that later occurrences have in the model, so PID for PID2).
+        /// </summary>
+        private static string GetElementName(string messageName, string name, bool isGroup)
+        {
+            if (isGroup)
+            {
+                return $"{messageName}.{name}";
+            }
+
+            if (name.Length <= 3)
+            {
+                return name;
+            }
+
+            for (var i = 3; i < name.Length; i++)
+            {
+                if (!char.IsDigit(name[i]))
+                {
+                    return MakeGroupElementName(messageName, name);
+                }
+            }
+
+            return name.Substring(0, 3);
+        }
+
+        /// <summary>
+        /// Returns the element name that earlier versions wrote for a group with a name of four letters or
+        /// fewer (GOA for GOAL), or null if the group has a longer name.
+        /// </summary>
+        private static string GetShortGroupElementName(string groupName)
+        {
+            if (groupName.Length > 4)
+            {
+                return null;
+            }
+
+            return groupName.Length == 4 ? groupName.Substring(0, 3) : groupName;
+        }
+
+        /// <summary>
+        /// Returns the element name to write for a group. This is the name that earlier versions wrote if
+        /// <see cref="ParserOptions.UseLegacyXmlGroupNames"/> is set.
+        /// </summary>
+        private static string GetGroupElementNameToWrite(string messageName, string groupName, ParserOptions parserOptions)
+        {
+            // earlier versions already wrote the right name for DIET
+            var shortName = parserOptions.UseLegacyXmlGroupNames && !groupName.Equals("DIET", StringComparison.Ordinal)
+                ? GetShortGroupElementName(groupName)
+                : null;
+
+            return shortName ?? GetElementName(messageName, groupName, true);
+        }
+
+        /// <summary>
+        /// Is <paramref name="elementName"/> the short element name of one of the groups in
+        /// <paramref name="groupObject"/>?
+        /// </summary>
+        private static bool IsShortGroupElementName(IGroup groupObject, string elementName)
+        {
+            foreach (var name in groupObject.Names)
+            {
+                if (elementName.Equals(GetShortGroupElementName(name), StringComparison.Ordinal)
+                    && groupObject.IsGroup(name))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Does the element contain fields (GIV.1 in GIV)? If so it's a segment, and not a group that has
+        /// the same short name.
+        /// </summary>
+        private static bool ContainsFields(XmlNode element)
+        {
+            var elementName = element.LocalName;
+            for (var child = element.FirstChild; child != null; child = child.NextSibling)
+            {
+                if (child.NodeType == XmlNodeType.Element)
+                {
+                    var childName = child.LocalName;
+                    return childName.Length > elementName.Length
+                        && childName[elementName.Length] == '.'
+                        && childName.StartsWith(elementName, StringComparison.Ordinal);
+                }
+            }
+
+            return false;
         }
 
         /// <summary> Populates the given group object with data from the given group element, ignoring
@@ -226,7 +326,7 @@ namespace NHapi.Base.Parser
                 var childName = nextChildName;
                 if (groupObject.IsGroup(nextChildName))
                 {
-                    childName = MakeGroupElementName(groupObject.Message.GetStructureName(), nextChildName);
+                    childName = GetElementName(messageName, nextChildName, true);
                 }
 
                 unparsedElementList.Remove(childName);
@@ -246,6 +346,13 @@ namespace NHapi.Base.Parser
 
             foreach (var segmentName in unparsedElementList)
             {
+                if (IsShortGroupElementName(groupObject, segmentName)
+                    && GetSegmentElements(groupElement, groupObject, segmentName).Count == 0)
+                {
+                    // these were all groups, and have been parsed
+                    continue;
+                }
+
                 var segmentIndexName = groupObject.AddNonstandardSegment(segmentName);
                 ParseReps(groupElement, groupObject, messageName, segmentName, segmentIndexName, parserOptions);
             }
@@ -271,7 +378,9 @@ namespace NHapi.Base.Parser
                     var reps = groupObject.GetAll(name);
                     foreach (var rep in reps)
                     {
-                        var elementName = MakeGroupElementName(messageName, name);
+                        var elementName = rep is IGroup
+                            ? GetGroupElementNameToWrite(messageName, name, parserOptions)
+                            : GetElementName(messageName, name, false);
                         var childElement =
                             groupElement.OwnerDocument!.CreateElement(elementName, NameSpace);
 
@@ -306,9 +415,17 @@ namespace NHapi.Base.Parser
             string childIndexName,
             ParserOptions parserOptions)
         {
-            var groupElementName = MakeGroupElementName(messageName, childName);
-            var reps = GetChildElementsByTagName(groupElement, groupElementName);
-            Log.Debug($"# of elements matching {MakeGroupElementName(messageName, childName)}: {reps.Count}");
+            var isGroup = groupObject.IsGroup(childIndexName);
+
+            // a segment name of more than four characters (ZZZ10) isn't a valid element name, so it must not be
+            // read from the elements of the segment that it's a later occurrence of (ZZZ)
+            var elementName = isGroup || childName.Length <= 4
+                ? GetElementName(messageName, childName, isGroup)
+                : MakeGroupElementName(messageName, childName);
+            var reps = isGroup
+                ? GetGroupElements(groupElement, elementName, GetShortGroupElementName(childName))
+                : GetSegmentElements(groupElement, groupObject, elementName);
+            Log.Debug($"# of elements matching {elementName}: {reps.Count}");
 
             if (groupObject.IsRepeating(childIndexName))
             {
@@ -364,8 +481,27 @@ namespace NHapi.Base.Parser
             Log.Debug("Parsed element: " + theElem.Name);
         }
 
-        // includes direct children only
-        private IList<XmlElement> GetChildElementsByTagName(XmlElement theElement, string theName)
+        // includes direct children only, with either name, in document order
+        private IList<XmlElement> GetGroupElements(XmlElement theElement, string theName, string theShortName)
+        {
+            return GetChildElements(
+                theElement,
+                child => child.LocalName.Equals(theName, StringComparison.Ordinal)
+                    || (theShortName != null
+                        && child.LocalName.Equals(theShortName, StringComparison.Ordinal)
+                        && !ContainsFields(child)));
+        }
+
+        // includes direct children only, without the groups that have the same short name
+        private IList<XmlElement> GetSegmentElements(XmlElement theElement, IGroup groupObject, string theName)
+        {
+            return GetChildElements(
+                theElement,
+                child => child.LocalName.Equals(theName, StringComparison.Ordinal)
+                    && (ContainsFields(child) || !IsShortGroupElementName(groupObject, theName)));
+        }
+
+        private IList<XmlElement> GetChildElements(XmlElement theElement, Predicate<XmlNode> matches)
         {
             var result = new List<XmlElement>(10);
             var children = theElement.ChildNodes;
@@ -373,7 +509,7 @@ namespace NHapi.Base.Parser
             for (var i = 0; i < children.Count; i++)
             {
                 var child = children[i];
-                if (child.NodeType != XmlNodeType.Element || !child.LocalName.Equals(theName, StringComparison.Ordinal))
+                if (child.NodeType != XmlNodeType.Element || !matches(child))
                 {
                     continue;
                 }
