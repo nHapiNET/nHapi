@@ -294,8 +294,12 @@
             string childIndexName,
             ParserOptions parserOptions)
         {
-            var reps = GetChildElementsByTagName(groupElement, MakeGroupElementName(messageName, childName));
-            Log.Debug("# of elements matching " + MakeGroupElementName(messageName, childName) + ": " + reps.Count);
+            var elementName = MakeGroupElementName(messageName, childName);
+
+            // this parser shortens group names of four letters (GOA for GOAL), but the right name is read as well
+            var groupName = groupObject.IsGroup(childIndexName) ? messageName + "." + childName : elementName;
+            var reps = GetChildElementsByTagName(groupElement, elementName, groupName);
+            Log.Debug("# of elements matching " + elementName + ": " + reps.Count);
 
             if (groupObject.IsRepeating(childIndexName))
             {
@@ -337,7 +341,7 @@
         }
 
         // includes direct children only
-        private IList GetChildElementsByTagName(XmlElement theElement, string theName)
+        private IList GetChildElementsByTagName(XmlElement theElement, string theName, string theOtherName)
         {
             IList result = new ArrayList(10);
             var children = theElement.ChildNodes;
@@ -345,7 +349,8 @@
             for (var i = 0; i < children.Count; i++)
             {
                 var child = children.Item(i);
-                if (Convert.ToInt16(child.NodeType) == (short)XmlNodeType.Element && child.Name.Equals(theName))
+                if (Convert.ToInt16(child.NodeType) == (short)XmlNodeType.Element
+                    && (child.Name.Equals(theName) || child.Name.Equals(theOtherName)))
                 {
                     result.Add(child);
                 }
