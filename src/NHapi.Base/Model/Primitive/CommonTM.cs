@@ -346,12 +346,7 @@ namespace NHapi.Base.Model.Primitive
                         omitOffsetFg = offsetExists ? 'n' : 'y';
                         valueRenamed = timeVal;
                     }
-                    catch (DataTypeException e)
-                    {
-                        // TODO: this will remove the stack trace - is that correct?
-                        throw e;
-                    }
-                    catch (Exception e)
+                    catch (Exception e) when (!(e is DataTypeException))
                     {
                         throw new DataTypeException("An unexpected exception occurred", e);
                     }
@@ -391,12 +386,7 @@ namespace NHapi.Base.Model.Primitive
                     omitOffsetFg = 'y';
                     valueRenamed = DataTypeUtil.PreAppendZeroes(value, 2);
                 }
-                catch (DataTypeException e)
-                {
-                    // TODO: this will remove the stack trace - is that correct?
-                    throw e;
-                }
-                catch (Exception e)
+                catch (Exception e) when (!(e is DataTypeException))
                 {
                     throw new DataTypeException(e.Message);
                 }
@@ -455,12 +445,7 @@ namespace NHapi.Base.Model.Primitive
                     GMTOffset = value;
                     omitOffsetFg = 'n';
                 }
-                catch (DataTypeException e)
-                {
-                    // TODO: this will remove the stack trace - is that correct?
-                    throw e;
-                }
-                catch (Exception e)
+                catch (Exception e) when (!(e is DataTypeException))
                 {
                     throw new DataTypeException("An unexpected exception occurred", e);
                 }
@@ -557,12 +542,7 @@ namespace NHapi.Base.Model.Primitive
                 tm.Offset = calOffset;
                 val = tm.Value;
             }
-            catch (DataTypeException e)
-            {
-                // TODO: this will remove the stack trace - is that correct?
-                throw e;
-            }
-            catch (Exception e)
+            catch (Exception e) when (!(e is DataTypeException))
             {
                 throw new DataTypeException("An unexpected exception occurred", e);
             }
@@ -605,12 +585,7 @@ namespace NHapi.Base.Model.Primitive
                 omitOffsetFg = 'y';
                 valueRenamed = valueRenamed + DataTypeUtil.PreAppendZeroes(min, 2);
             }
-            catch (DataTypeException e)
-            {
-                // TODO: this will remove the stack trace - is that correct?
-                throw e;
-            }
-            catch (Exception e)
+            catch (Exception e) when (!(e is DataTypeException))
             {
                 throw new DataTypeException(e.Message);
             }
@@ -682,12 +657,7 @@ namespace NHapi.Base.Model.Primitive
                 omitOffsetFg = 'y';
                 valueRenamed = valueRenamed + DataTypeUtil.PreAppendZeroes(Second, 2) + fractString;
             }
-            catch (DataTypeException e)
-            {
-                // TODO: this will remove the stack trace - is that correct?
-                throw e;
-            }
-            catch (Exception e)
+            catch (Exception e) when (!(e is DataTypeException))
             {
                 throw new DataTypeException("An unexpected exception occurred", e);
             }

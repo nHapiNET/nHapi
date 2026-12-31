@@ -17,8 +17,8 @@ using NHapi.Model.V251.Message;
 /// validation rules on every set.
 /// </summary>
 /// <remarks>
-/// <see cref="DefaultValidation"/> binds no rule to NM, one <see cref="SizeRule"/> to ID and two rules
-/// to FT.
+/// <see cref="DefaultValidation"/> binds no rule to NM, one <see cref="SizeRule"/> to ID, one
+/// <see cref="TrimLeadingWhitespace"/> to ST and two rules to FT.
 /// </remarks>
 [MemoryDiagnoser]
 [JsonExporterAttribute.FullCompressed]
@@ -41,6 +41,8 @@ public class PrimitiveValueBenchmarks
 
     private FT ft;
 
+    private ST st;
+
     [GlobalSetup]
     public void GlobalSetup()
     {
@@ -49,6 +51,7 @@ public class PrimitiveValueBenchmarks
         this.nm = new NM(message);
         this.id = new ID(message);
         this.ft = new FT(message);
+        this.st = new ST(message);
 
         // Three rules for FT in one version, beside bindings for FT in other versions.
         var manyRules = new DefaultValidation();
@@ -105,6 +108,18 @@ public class PrimitiveValueBenchmarks
     public void SetFtValue()
     {
         this.ft.Value = "text";
+    }
+
+    [Benchmark]
+    public void SetStValue()
+    {
+        this.st.Value = "Smith";
+    }
+
+    [Benchmark]
+    public void SetStValueWithLeadingWhitespace()
+    {
+        this.st.Value = "  Smith";
     }
 
     private sealed class CustomBinding : RuleBinding

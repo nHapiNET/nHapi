@@ -677,6 +677,74 @@ namespace NHapi.Base.NUnit.Model.Primitive
         }
         #endregion
 
+        #region Stack traces
+        [Test]
+        public void Value_InvalidMonth_StackTraceStartsWhereValidationFailed()
+        {
+            // Arrange
+            var ts = new CommonTS();
+
+            // Act
+            var exception = Assert.Throws<DataTypeException>(() => ts.Value = "20061304");
+
+            // Assert
+            Assert.That(exception.StackTrace, Does.Contain(nameof(CommonDT)));
+        }
+
+        [Test]
+        public void Offset_InvalidOffset_StackTraceStartsWhereValidationFailed()
+        {
+            // Arrange
+            var ts = new CommonTS("200607041230");
+
+            // Act
+            var exception = Assert.Throws<DataTypeException>(() => ts.Offset = 2500);
+
+            // Assert
+            Assert.That(exception.StackTrace, Does.Contain(nameof(CommonTM)));
+        }
+
+        [Test]
+        public void SetDatePrecision_InvalidMonth_StackTraceStartsWhereValidationFailed()
+        {
+            // Arrange
+            var ts = new CommonTS();
+
+            // Act
+            var exception = Assert.Throws<DataTypeException>(() => ts.SetDatePrecision(2006, 13, 4));
+
+            // Assert
+            Assert.That(exception.StackTrace, Does.Contain(nameof(CommonDT)));
+        }
+
+        [Test]
+        public void SetDateMinutePrecision_InvalidMinute_StackTraceStartsWhereValidationFailed()
+        {
+            // Arrange
+            var ts = new CommonTS();
+
+            // Act
+            var exception = Assert.Throws<DataTypeException>(() => ts.SetDateMinutePrecision(2006, 7, 4, 12, 60));
+
+            // Assert
+            Assert.That(exception.StackTrace, Does.Contain(nameof(CommonTM)));
+        }
+
+        [Test]
+        public void SetDateSecondPrecision_InvalidSecond_StackTraceStartsWhereValidationFailed()
+        {
+            // Arrange
+            var ts = new CommonTS();
+
+            // Act
+            var exception = Assert.Throws<DataTypeException>(
+                () => ts.SetDateSecondPrecision(2006, 7, 4, 12, 30, 60));
+
+            // Assert
+            Assert.That(exception.StackTrace, Does.Contain(nameof(CommonTM)));
+        }
+        #endregion
+
         #region SetDatePrecision
         [Test]
         public void SetDatePrecision_ValidDate_SetsValue()

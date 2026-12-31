@@ -54,20 +54,21 @@ namespace NHapi.Base.Validation.Implementation
         /// <inheritdoc />
         public virtual string Correct(string originalValue)
         {
-            string trmValue = null;
-            if (originalValue != null)
+            if (originalValue == null)
             {
-                var stringChr = originalValue.ToCharArray();
-                for (var i = 0; i < stringChr.Length && trmValue == null; i++)
+                return null;
+            }
+
+            for (var i = 0; i < originalValue.Length; i++)
+            {
+                if (!char.IsWhiteSpace(originalValue[i]))
                 {
-                    if (!char.IsWhiteSpace(stringChr[i]))
-                    {
-                        trmValue = new string(stringChr, i, stringChr.Length - i);
-                    }
+                    // returns the same instance when there is nothing to trim
+                    return originalValue.Substring(i);
                 }
             }
 
-            return trmValue;
+            return null;
         }
 
         /// <inheritdoc />

@@ -151,11 +151,7 @@ namespace NHapi.Base.Model.Primitive
                         Day = day;
                         valueRenamed = value;
                     }
-                    catch (DataTypeException e)
-                    {
-                        throw e;
-                    }
-                    catch (Exception e)
+                    catch (Exception e) when (!(e is DataTypeException))
                     {
                         throw new DataTypeException("An unexpected exception occurred", e);
                     }
@@ -201,11 +197,7 @@ namespace NHapi.Base.Model.Primitive
                     Day = 0;
                     valueRenamed = Convert.ToString(value, CultureInfo.InvariantCulture);
                 }
-                catch (DataTypeException e)
-                {
-                    throw e;
-                }
-                catch (Exception e)
+                catch (Exception e) when (!(e is DataTypeException))
                 {
                     throw new DataTypeException("An unexpected exception occurred", e);
                 }
@@ -248,11 +240,7 @@ namespace NHapi.Base.Model.Primitive
                 dt.SetYearMonthDayPrecision(calYear, calMonth, calDay);
                 val = dt.Value;
             }
-            catch (DataTypeException e)
-            {
-                throw e;
-            }
-            catch (Exception e)
+            catch (Exception e) when (!(e is DataTypeException))
             {
                 throw new DataTypeException("An unexpected exception occurred", e);
             }
@@ -296,11 +284,7 @@ namespace NHapi.Base.Model.Primitive
                 Day = 0;
                 valueRenamed = Convert.ToString(yr, CultureInfo.InvariantCulture) + DataTypeUtil.PreAppendZeroes(mnth, 2);
             }
-            catch (DataTypeException e)
-            {
-                throw e;
-            }
-            catch (Exception e)
+            catch (Exception e) when (!(e is DataTypeException))
             {
                 throw new DataTypeException("An unexpected exception occurred", e);
             }
@@ -341,11 +325,7 @@ namespace NHapi.Base.Model.Primitive
                 Day = dy;
                 valueRenamed = Convert.ToString(yr, CultureInfo.InvariantCulture) + DataTypeUtil.PreAppendZeroes(mnth, 2) + DataTypeUtil.PreAppendZeroes(dy, 2);
             }
-            catch (DataTypeException e)
-            {
-                throw e;
-            }
-            catch (Exception e)
+            catch (Exception e) when (!(e is DataTypeException))
             {
                 throw new DataTypeException("An unexpected exception occurred", e);
             }

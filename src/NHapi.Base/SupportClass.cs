@@ -29,6 +29,7 @@ namespace NHapi.Base
     /// This interface should be implemented by any class whose instances are intended
     /// to be executed by a thread.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use a 'System.Threading.ThreadStart' delegate instead.")]
     public interface IThreadRunnable
     {
         /// <summary>
@@ -43,6 +44,7 @@ namespace NHapi.Base
     /// <summary>
     /// This interface will manage errors during the parsing of a XML document.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.Schema.ValidationEventHandler' for validation problems and 'System.Xml.XmlException' for parse errors instead.")]
     public interface IXmlSaxErrorHandler
     {
         /// <summary>
@@ -69,6 +71,7 @@ namespace NHapi.Base
     /// <summary>
     /// This class is used to encapsulate a source of Xml code in an single class.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.XmlReader.Create' instead.")]
     public class XmlSourceSupport
     {
         private Stream bytes;
@@ -151,6 +154,7 @@ namespace NHapi.Base
     /// <summary>
     /// Basic interface for resolving entities.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.XmlResolver' instead.")]
     public interface IXmlSaxEntityResolver
     {
         /// <summary>
@@ -167,6 +171,7 @@ namespace NHapi.Base
     /// <summary>
     /// This interface will manage the Content events of a XML document.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.XmlReader' instead.")]
     public interface IXmlSaxContentHandler
     {
         /// <summary>
@@ -249,6 +254,7 @@ namespace NHapi.Base
     /// <summary>
     /// This interface is created to emulate the SAX Locator interface behavior.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.XmlReader' instead.")]
     public interface IXmlSaxLocator
     {
         /// <summary>
@@ -281,6 +287,7 @@ namespace NHapi.Base
     /// <summary>
     /// This class is created for emulates the SAX LocatorImpl behaviors.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.XmlReader' instead.")]
     public class XmlSaxLocatorImpl : IXmlSaxLocator
     {
         /// <summary>
@@ -393,6 +400,7 @@ namespace NHapi.Base
     /// <summary>
     /// This interface will manage the Content events of a XML document.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.XmlReader' instead.")]
     public interface IXmlSaxLexicalHandler
     {
         /// <summary>
@@ -444,6 +452,7 @@ namespace NHapi.Base
     /// <summary>
     /// This class will manage all the parsing operations emulating the SAX parser behavior.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.XmlReader' instead.")]
     public class SaxAttributesSupport
     {
         private ArrayList MainList;
@@ -858,6 +867,7 @@ namespace NHapi.Base
     /// This exception is thrown by the XmlSaxDocumentManager in the SetProperty and SetFeature
     /// methods if a property or method couldn't be found.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.NotSupportedException' instead.")]
     public class ManagerNotRecognizedException : Exception
     {
         /// <summary>
@@ -876,6 +886,7 @@ namespace NHapi.Base
     /// This exception is thrown by the XmlSaxDocumentManager in the SetProperty and SetFeature methods
     /// if a property or method couldn't be supported.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.NotSupportedException' instead.")]
     public class ManagerNotSupportedException : Exception
     {
         /// <summary>
@@ -893,6 +904,7 @@ namespace NHapi.Base
     /// <summary>
     /// This class provides the base implementation for the management of XML documents parsing.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.XmlReader' instead.")]
     public class XmlSaxDefaultHandler : IXmlSaxContentHandler, IXmlSaxErrorHandler, IXmlSaxEntityResolver
     {
         /// <summary>
@@ -1046,6 +1058,7 @@ namespace NHapi.Base
     /// <summary>
     /// This class provides the base implementation for the management of XML documents parsing.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.XmlReader' instead.")]
     public class XmlSaxParserAdapter : XmlSAXDocumentManager, IXmlSaxContentHandler
     {
         /// <summary>
@@ -1151,6 +1164,7 @@ namespace NHapi.Base
     /// <summary>
     /// Emulates the SAX parsers behaviours.
     /// </summary>
+    [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Xml.XmlReader' instead.")]
     public class XmlSAXDocumentManager
     {
         protected bool isValidating;
@@ -2089,6 +2103,7 @@ namespace NHapi.Base
         /// <summary>
         /// SupportClass for the Stack class.
         /// </summary>
+        [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.Stack<T>' instead.")]
         public class StackSupport
         {
             /// <summary>
@@ -2163,6 +2178,7 @@ namespace NHapi.Base
             /// <param name="c">Collection where the new element will be added.</param>
             /// <param name="obj">Object to add.</param>
             /// <returns>true.</returns>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.List<T>' instead.")]
             public static bool Add(ICollection c, object obj)
             {
                 bool added = false;
@@ -2198,6 +2214,7 @@ namespace NHapi.Base
             /// <param name="target">Collection where the new elements will be added.</param>
             /// <param name="c">Collection whose elements will be added.</param>
             /// <returns>Returns true if at least one element was added, false otherwise.</returns>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.List<T>.AddRange' instead.")]
             public static bool AddAll(ICollection target, ICollection c)
             {
                 IEnumerator e = new ArrayList(c).GetEnumerator();
@@ -2233,6 +2250,7 @@ namespace NHapi.Base
             /// Removes all the elements from the collection.
             /// </summary>
             /// <param name="c">The collection to remove elements.</param>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.List<T>' instead.")]
             public static void Clear(ICollection c)
             {
                 // Reflection. Invoke "Clear" method or "clear" method for proprietary classes
@@ -2260,6 +2278,7 @@ namespace NHapi.Base
             /// <param name="c">The collection to check.</param>
             /// <param name="obj">The object to locate in the collection.</param>
             /// <returns>true if the element is in the collection.</returns>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.List<T>' instead.")]
             public static bool Contains(ICollection c, object obj)
             {
                 bool contains = false;
@@ -2291,6 +2310,7 @@ namespace NHapi.Base
             /// <param name="target">The collection to check.</param>
             /// <param name="c">Collection whose elements would be checked for containment.</param>
             /// <returns>true id the target collection contains all the elements of the specified collection.</returns>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Linq.Enumerable.All' instead.")]
             public static bool ContainsAll(ICollection target, ICollection c)
             {
                 IEnumerator e = c.GetEnumerator();
@@ -2364,6 +2384,7 @@ namespace NHapi.Base
             /// <param name="target">Collection where the elements will be removed.</param>
             /// <param name="c">Elements to remove from the target collection.</param>
             /// <returns>true.</returns>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.List<T>.RemoveAll' instead.")]
             public static bool RemoveAll(ICollection target, ICollection c)
             {
                 ArrayList al = ToArrayList(c);
@@ -2405,6 +2426,7 @@ namespace NHapi.Base
             /// <param name="target">Collection where the elements will be removed.</param>
             /// <param name="c">Elements to be retained in the target collection.</param>
             /// <returns>true.</returns>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.List<T>.RemoveAll' instead.")]
             public static bool RetainAll(ICollection target, ICollection c)
             {
                 IEnumerator e = new ArrayList(target).GetEnumerator();
@@ -2443,6 +2465,7 @@ namespace NHapi.Base
             /// Returns an array containing all the elements of the collection.
             /// </summary>
             /// <returns>The array containing all the elements of the collection.</returns>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.ICollection.CopyTo' instead.")]
             public static object[] ToArray(ICollection c)
             {
                 int index = 0;
@@ -2491,6 +2514,7 @@ namespace NHapi.Base
             /// </summary>
             /// <param name="c">The ICollection instance to be converted.</param>
             /// <returns>An ArrayList instance in which its elements are the elements of the ICollection instance.</returns>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.List<T>' instead.")]
             public static ArrayList ToArrayList(ICollection c)
             {
                 ArrayList tempArrayList = new ArrayList();
@@ -2539,11 +2563,13 @@ namespace NHapi.Base
             {
             }
 
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.HashSet<T>' instead.")]
             public HashSetSupport(ICollection c)
             {
                 AddAll(c);
             }
 
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.HashSet<T>' instead.")]
             public HashSetSupport(int capacity)
                 : base(capacity)
             {
@@ -2571,6 +2597,7 @@ namespace NHapi.Base
             /// </summary>
             /// <param name="c">Collection where the new elements will be added.</param>
             /// <returns>Returns true if at least one element was added, false otherwise.</returns>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Collections.Generic.HashSet<T>.UnionWith' instead.")]
             public bool AddAll(ICollection c)
             {
                 IEnumerator e = new ArrayList(c).GetEnumerator();
@@ -2697,6 +2724,7 @@ namespace NHapi.Base
                 /// <param name="calendar">The calendar to get its current date and time.</param>
                 /// <returns>A System.DateTime value that indicates the current date and time for the
                 /// calendar given.</returns>
+                [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.DateTime' instead.")]
                 public DateTime GetDateTime(Calendar calendar)
                 {
                     if (this[calendar] != null)
@@ -2964,6 +2992,7 @@ namespace NHapi.Base
                 /// </summary>
                 /// <param name="calendar">The calendar to get its first day of the week.</param>
                 /// <returns>A System.DayOfWeek value indicating the first day of the week.</returns>
+                [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Globalization.DateTimeFormatInfo.FirstDayOfWeek' instead.")]
                 public DayOfWeek GetFirstDayOfWeek(Calendar calendar)
                 {
                     if (this[calendar] != null)
@@ -2993,6 +3022,7 @@ namespace NHapi.Base
                 /// <param name="calendar">The calendar to set its first day of the week.</param>
                 /// <param name="firstDayOfWeek">A System.DayOfWeek value indicating the first day of the week
                 /// to be set.</param>
+                [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Globalization.DateTimeFormatInfo.FirstDayOfWeek' instead.")]
                 public void SetFirstDayOfWeek(Calendar calendar, DayOfWeek firstDayOfWeek)
                 {
                     if (this[calendar] != null)
@@ -3061,6 +3091,7 @@ namespace NHapi.Base
         /// <summary>
         /// Support class used to handle threads.
         /// </summary>
+        [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.Threading.Thread' instead.")]
         public class ThreadClass : IThreadRunnable
         {
             /// <summary>
@@ -3434,6 +3465,7 @@ namespace NHapi.Base
             /// <summary>
             /// Remaining tokens count.
             /// </summary>
+            [Obsolete("nHapi no longer uses this and it will be removed in v4. Use 'System.String.Split' instead.")]
             public int Count
             {
                 get

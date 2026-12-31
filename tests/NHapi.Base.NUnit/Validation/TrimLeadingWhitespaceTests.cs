@@ -83,6 +83,37 @@ namespace NHapi.Base.NUnit.Validation
             Assert.That(result, Is.EqualTo("hello"));
         }
 
+        [TestCase("\u00A0\u2003hello", "hello")]
+        [TestCase("\r\n\v\f hello", "hello")]
+        [TestCase("\u200Bhello", "\u200Bhello")]
+        [TestCase(" hello  world ", "hello  world ")]
+        [TestCase(" \uD83D\uDE00 ", "\uD83D\uDE00 ")]
+        public void Correct_VariousInput_TrimsOnlyLeadingWhitespace(string value, string expected)
+        {
+            // Arrange
+            var sut = new TrimLeadingWhitespace();
+
+            // Act
+            var result = sut.Correct(value);
+
+            // Assert
+            Assert.That(result, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Correct_NothingToTrim_ReturnsSameInstance()
+        {
+            // Arrange
+            var value = new string('x', 5);
+            var sut = new TrimLeadingWhitespace();
+
+            // Act
+            var result = sut.Correct(value);
+
+            // Assert
+            Assert.That(result, Is.SameAs(value));
+        }
+
         [Test]
         public void Correct_AllWhitespace_ReturnsNull()
         {

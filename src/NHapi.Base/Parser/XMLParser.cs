@@ -85,6 +85,7 @@ namespace NHapi.Base.Parser
         public virtual IEnumerable<string> KeepAsOriginalNodes { get; set; } = new List<string>();
 
         /// <summary>Test harness. </summary>
+        [Obsolete("This test harness will be removed in v4. Use the 'Encode' and 'Parse' methods of a parser instead.")]
         [STAThread]
         public static void Main(string[] args)
         {

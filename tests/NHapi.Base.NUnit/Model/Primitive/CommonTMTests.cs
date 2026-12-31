@@ -467,6 +467,19 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Assert
             AssertSameParts(tm, new CommonTM(earlier));
         }
+
+        [Test]
+        public void SetHourMinSecondPrecision_InvalidHour_StackTraceStartsWhereValidationFailed()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act
+            var exception = Assert.Throws<DataTypeException>(() => sut.SetHourMinSecondPrecision(24, 0, 0F));
+
+            // Assert
+            Assert.That(exception.StackTrace, Does.Contain("ValidateHour"));
+        }
         #endregion
 
         #region GetGMTOffsetAsTimeSpan
@@ -548,6 +561,19 @@ namespace NHapi.Base.NUnit.Model.Primitive
             // Assert
             AssertSameParts(tm, new CommonTM(earlier));
         }
+
+        [Test]
+        public void HourPrecision_InvalidHour_StackTraceStartsWhereValidationFailed()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act
+            var exception = Assert.Throws<DataTypeException>(() => sut.HourPrecision = 24);
+
+            // Assert
+            Assert.That(exception.StackTrace, Does.Contain("ValidateHour"));
+        }
         #endregion
 
         #region SetHourMinutePrecision
@@ -593,6 +619,19 @@ namespace NHapi.Base.NUnit.Model.Primitive
 
             // Assert
             AssertSameParts(tm, new CommonTM(earlier));
+        }
+
+        [Test]
+        public void SetHourMinutePrecision_InvalidHour_StackTraceStartsWhereValidationFailed()
+        {
+            // Arrange
+            var sut = new CommonTM();
+
+            // Act
+            var exception = Assert.Throws<DataTypeException>(() => sut.SetHourMinutePrecision(24, 0));
+
+            // Assert
+            Assert.That(exception.StackTrace, Does.Contain("ValidateHour"));
         }
         #endregion
 
