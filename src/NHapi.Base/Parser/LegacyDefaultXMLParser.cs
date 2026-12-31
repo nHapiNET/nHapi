@@ -44,6 +44,7 @@
         }
 
         /// <summary>Test harness. </summary>
+        [Obsolete("This test harness will be removed in v4. Use the 'Encode' and 'Parse' methods of a parser instead.")]
         [STAThread]
         public static void Main(string[] args)
         {
