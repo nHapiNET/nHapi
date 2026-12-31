@@ -6,6 +6,8 @@
 namespace NHapi.Base.NUnit.Model.Primitive
 {
     using System;
+    using System.Collections.Generic;
+    using System.Globalization;
 
     using global::NUnit.Framework;
 
@@ -72,5 +74,51 @@ namespace NHapi.Base.NUnit.Model.Primitive
                 Assert.That(dt.Day, Is.EqualTo(29));
             });
         }
+
+        [TestCaseSource(nameof(InvalidDates))]
+        public void InvalidDate_ThrowsItsOwnExceptionUnwrapped(Action act, string expectedMessage)
+        {
+            // Act
+            var exception = Assert.Throws<DataTypeException>(() => act());
+
+            // Assert
+            Assert.Multiple(() =>
+            {
+                Assert.That(exception.Message, Does.StartWith(expectedMessage));
+                Assert.That(exception.InnerException, Is.Null);
+            });
+        }
+
+#pragma warning disable SA1201
+        private static IEnumerable<TestCaseData> InvalidDates()
+        {
+            const string invalidLength = "The length of the DT datatype value does not conform";
+            const string invalidYear = "The input year value must be four digits long";
+
+            yield return Case(nameof(CommonDT.Value), () => new CommonDT().Value = "2025043", invalidLength);
+            yield return Case(nameof(CommonDT.YearPrecision), () => new CommonDT().YearPrecision = 999, invalidYear);
+            yield return Case(
+                nameof(CommonDT.SetYearMonthPrecision),
+                () => new CommonDT().SetYearMonthPrecision(999, 1),
+                invalidYear);
+            yield return Case(
+                nameof(CommonDT.SetYearMonthDayPrecision),
+                () => new CommonDT().SetYearMonthDayPrecision(999, 1, 1),
+                invalidYear);
+            yield return Case(nameof(CommonDT.ToHl7DTFormat), FormatYear999, invalidYear);
+        }
+
+        private static TestCaseData Case(string member, Action act, string expectedMessage)
+        {
+            return new TestCaseData(act, expectedMessage).SetArgDisplayNames(member);
+        }
+
+        private static void FormatYear999()
+        {
+            var calendar = new GregorianCalendar();
+            SupportClass.CalendarManager.manager.SetDateTime(calendar, new DateTime(999, 1, 1));
+            CommonDT.ToHl7DTFormat(calendar);
+        }
+#pragma warning restore SA1201
     }
 }

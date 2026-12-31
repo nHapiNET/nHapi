@@ -333,13 +333,7 @@ namespace NHapi.Base.Model.Primitive
                     }
 
                     // end try
-                    catch (DataTypeException e)
-                    {
-                        throw e;
-                    }
-
-                    // end catch
-                    catch (Exception e)
+                    catch (Exception e) when (!(e is DataTypeException))
                     {
                         throw new DataTypeException("An unexpected exception occurred", e);
                     } // end catch
@@ -393,13 +387,7 @@ namespace NHapi.Base.Model.Primitive
                     time.Offset = value;
                     tm = time;
                 }
-                catch (DataTypeException e)
-                {
-                    throw e;
-                }
-
-                // end catch
-                catch (Exception e)
+                catch (Exception e) when (!(e is DataTypeException))
                 {
                     throw new DataTypeException("An unexpected exception occurred", e);
                 } // end catch
@@ -588,13 +576,7 @@ namespace NHapi.Base.Model.Primitive
             }
 
             // end try
-            catch (DataTypeException e)
-            {
-                throw e;
-            }
-
-            // end catch
-            catch (Exception e)
+            catch (Exception e) when (!(e is DataTypeException))
             {
                 throw new DataTypeException("An unexpected exception occurred", e);
             } // end catch
@@ -635,13 +617,7 @@ namespace NHapi.Base.Model.Primitive
             }
 
             // end try
-            catch (DataTypeException e)
-            {
-                throw e;
-            }
-
-            // end catch
-            catch (Exception e)
+            catch (Exception e) when (!(e is DataTypeException))
             {
                 throw new DataTypeException("An unexpected exception occurred", e);
             } // end catch
@@ -676,13 +652,7 @@ namespace NHapi.Base.Model.Primitive
             }
 
             // end try
-            catch (DataTypeException e)
-            {
-                throw e;
-            }
-
-            // end catch
-            catch (Exception e)
+            catch (Exception e) when (!(e is DataTypeException))
             {
                 throw new DataTypeException("An unexpected exception occurred", e);
             } // end catch
@@ -723,13 +693,7 @@ namespace NHapi.Base.Model.Primitive
             }
 
             // end try
-            catch (DataTypeException e)
-            {
-                throw e;
-            }
-
-            // end catch
-            catch (Exception e)
+            catch (Exception e) when (!(e is DataTypeException))
             {
                 throw new DataTypeException("An unexpected exception occurred", e);
             } // end catch
