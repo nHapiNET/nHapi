@@ -27,7 +27,6 @@
 namespace NHapi.Base.Util
 {
     using System;
-    using System.Text.RegularExpressions;
 
     using NHapi.Base.Model;
 
@@ -36,24 +35,6 @@ namespace NHapi.Base.Util
     /// </author>
     public class SegmentFinder : MessageNavigator
     {
-        [System.Diagnostics.CodeAnalysis.SuppressMessage(
-            "StyleCop.CSharp.NamingRules",
-            "SA1310:Field names should not contain underscore",
-            Justification = "Because these are constants and not just fields there is a rule clash.")]
-        private const string VALID_PATTERN = "[\\w\\*\\?]*";
-
-        [System.Diagnostics.CodeAnalysis.SuppressMessage(
-            "StyleCop.CSharp.NamingRules",
-            "SA1310:Field names should not contain underscore",
-            Justification = "Because these are constants and not just fields there is a rule clash.")]
-        private const string LITERAL_UNBOUNDED = "\\*";
-
-        [System.Diagnostics.CodeAnalysis.SuppressMessage(
-            "StyleCop.CSharp.NamingRules",
-            "SA1310:Field names should not contain underscore",
-            Justification = "Because these are constants and not just fields there is a rule clash.")]
-        private const string LITERAL_OPTIONAL = "\\?";
-
         /// <summary> Creates a new instance of SegmentFinder.</summary>
         /// <param name="root">the scope of searches -- may be a whole message or only a branch.
         /// </param>
@@ -83,6 +64,10 @@ namespace NHapi.Base.Util
         /// (eg "P*" or "*ID" or "???" or "P??" would match on PID).
         /// </param>
         /// <param name="rep">the repetition of the segment to return.</param>
+        /// <exception cref="HL7Exception">
+        /// If no segment after the current position matches the pattern, or if the pattern isn't the exact name of one and
+        /// contains anything other than letters, digits, underscores and the wildcards * and ?.
+        /// </exception>
         public virtual ISegment FindSegment(string namePattern, int rep)
         {
             IStructure s;
@@ -106,6 +91,10 @@ namespace NHapi.Base.Util
         }
 
         /// <summary> As findSegment(), but will only return a group.</summary>
+        /// <exception cref="HL7Exception">
+        /// If no group after the current position matches the pattern, or if the pattern isn't the exact name of one and
+        /// contains anything other than letters, digits, underscores and the wildcards * and ?.
+        /// </exception>
         public virtual IGroup FindGroup(string namePattern, int rep)
         {
             IStructure s;
@@ -141,6 +130,10 @@ namespace NHapi.Base.Util
         /// (eg "P*" or "*ID" or "???" or "P??" would match on PID).
         /// </param>
         /// <param name="rep">the repetition of the segment to return.</param>
+        /// <exception cref="HL7Exception">
+        /// If no segment at the current level matches the pattern, or if the pattern isn't the exact name of one and
+        /// contains anything other than letters, digits, underscores and the wildcards * and ?.
+        /// </exception>
         public virtual ISegment GetSegment(string namePattern, int rep)
         {
             var s = GetStructure(namePattern, rep);
@@ -163,6 +156,10 @@ namespace NHapi.Base.Util
         }
 
         /// <summary> As getSegment() but will only return a group.</summary>
+        /// <exception cref="HL7Exception">
+        /// If no group at the current level matches the pattern, or if the pattern isn't the exact name of one and
+        /// contains anything other than letters, digits, underscores and the wildcards * and ?.
+        /// </exception>
         public virtual IGroup GetGroup(string namePattern, int rep)
         {
             var s = GetStructure(namePattern, rep);
@@ -174,6 +171,73 @@ namespace NHapi.Base.Util
             return group;
         }
 
+        /// <summary> Rejects an invalid pattern, once no structure has turned out to have exactly that name.</summary>
+        private static void ThrowIfInvalid(string pattern)
+        {
+            if (!IsValidPattern(pattern))
+            {
+                throw new HL7Exception(
+                    $"The pattern {pattern} is not valid.  Only [\\w\\*\\?]* allowed.",
+                    ErrorCode.APPLICATION_INTERNAL_ERROR);
+            }
+        }
+
+        /// <summary> Tests whether the pattern has only letters, digits, underscores and wildcards.</summary>
+        private static bool IsValidPattern(string pattern)
+        {
+            foreach (var c in pattern)
+            {
+                if (!char.IsLetterOrDigit(c) && c != '_' && c != '*' && c != '?')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Matches a whole name, where * is any number of characters and ? is one character.
+        /// </summary>
+        private static bool MatchesWildcards(string pattern, string candidate)
+        {
+            var p = 0;
+            var c = 0;
+            var lastStar = -1;
+            var resumeAt = 0;
+
+            while (c < candidate.Length)
+            {
+                if (p < pattern.Length && pattern[p] == '*')
+                {
+                    lastStar = p++;
+                    resumeAt = c;
+                }
+                else if (p < pattern.Length && (pattern[p] == '?' || pattern[p] == candidate[c]))
+                {
+                    p++;
+                    c++;
+                }
+                else if (lastStar >= 0)
+                {
+                    // let the last * take one more character and try again from there
+                    p = lastStar + 1;
+                    c = ++resumeAt;
+                }
+                else
+                {
+                    return false;
+                }
+            }
+
+            while (p < pattern.Length && pattern[p] == '*')
+            {
+                p++;
+            }
+
+            return p == pattern.Length;
+        }
+
         /// <summary> Returns the first matching structure AFTER the current position.</summary>
         private IStructure FindStructure(string namePattern, int rep)
         {
@@ -181,7 +245,18 @@ namespace NHapi.Base.Util
 
             while (s == null)
             {
-                var currentNameInParent = Iterate(false, false);
+                string currentNameInParent;
+                try
+                {
+                    currentNameInParent = Iterate(false, false);
+                }
+                catch (HL7Exception)
+                {
+                    // there is nothing left to search
+                    ThrowIfInvalid(namePattern);
+                    throw;
+                }
+
                 var currentName = GetCurrentStructure(0).GetStructureName();
                 if (Matches(namePattern, currentName) || Matches(namePattern, currentNameInParent))
                 {
@@ -213,6 +288,7 @@ namespace NHapi.Base.Util
 
             if (s == null)
             {
+                ThrowIfInvalid(namePattern);
                 throw new HL7Exception($"Can't find {namePattern} as a direct child", ErrorCode.APPLICATION_INTERNAL_ERROR);
             }
 
@@ -228,15 +304,12 @@ namespace NHapi.Base.Util
                 return true;
             }
 
-            if (!Regex.IsMatch(pattern, VALID_PATTERN))
+            if (candidate == null)
             {
-                throw new ArgumentException($"The pattern {pattern} is not valid.  Only [\\w\\*\\?]* allowed.");
+                throw new ArgumentNullException(nameof(candidate));
             }
 
-            pattern = Regex.Replace(pattern, LITERAL_UNBOUNDED, ".*");
-            pattern = Regex.Replace(pattern, LITERAL_OPTIONAL, ".");
-
-            return Regex.IsMatch(candidate, $"^{pattern}$");
+            return IsValidPattern(pattern) && MatchesWildcards(pattern, candidate);
         }
     }
 }
